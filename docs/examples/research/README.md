@@ -1,5 +1,9 @@
 # 연구용 회로 작성 및 검증
 
+## Codex 앱 조회와 운영자 stdio
+
+재시작한 Codex 앱의 개발용 `2.2.0.dev0` 읽기 전용 연결에서 기존 AMP DC·AC 비교, PM0 계획·적용 기록 및 저장된 OA·Netlist 관측을 확인했습니다. 등록 인버터의 실제 DC 실행과 MOS 동작점 조회는 별도의 운영자 stdio 연결에서 확인했습니다. 각 연결의 도구와 입력은 `tools/list`에서 확인합니다. [운영자 연결 안내](../../POST_01_OPERATOR_SETUP.md)
+
 ## 검증 가능한 synthetic 예제
 
 `inverter.synthetic.json`은 `ResearchCircuit` 형식의 필드 완비 합성 사례입니다. `TestPdk`, 두 MOS, D/G/S/B, DUT와 testbench, 심볼, 펄스 입력, DC 분석, gm 관측을 담아 Python validator에 전달할 수 있습니다. GPDK090이나 논문 회로의 셀·CDF·전기적 근거는 제공하지 않습니다. 이 파일은 design registry 문서와 다른 구조라서 `design validate --registry` 입력으로 사용하지 않습니다.
@@ -14,12 +18,12 @@ uv run --locked python -c "from pathlib import Path; from cadence_mcp_bridge.res
 
 ## 설치 MCP에서 시작하는 순서
 
-연결한 stdio 클라이언트에서 `tools/list`로 도구를 확인합니다. 아래는 각 `tools/call`의 도구 이름과 인수 조합입니다. `definition`에는 예제 파일을 파싱한 JSON 객체를 사용합니다. `output_library`에는 계획할 새 작업용 라이브러리 이름을 넣습니다.
+연결한 stdio 클라이언트에서 `tools/list`로 도구를 확인합니다. 아래는 `tools/call`의 도구와 인수를 나타낸 의사 코드입니다. 반환값은 MCP 응답의 `structuredContent`를 뜻합니다. `definition`에는 예제 파일을 파싱한 JSON 객체를 사용합니다. `output_library`에는 계획할 새 작업용 라이브러리 이름을 넣습니다.
 
 ```text
-cadence_validate_research_circuit({"request": {"definition": definition}})
+validation = cadence_validate_research_circuit({"request": {"definition": definition}})
 cadence_plan_research_mos_block({"request": {
-  "definition": definition, "expected_binding": definition.binding,
+  "definition": validation.definition, "expected_binding": validation.definition.binding,
   "expected_definition_sha256": validation.definition_sha256, "output_library": output_library
 }})
 ```
@@ -34,7 +38,8 @@ plan = cadence_plan_operation({"request": request})
 key = {"operation_id": uuid, "expected_plan_sha256": plan.plan_sha256}
 cadence_submit_operation({"submission": {"operation_id": uuid,
   "expected_plan_sha256": plan.plan_sha256, "request": request}})
-cadence_operation_status({"request": key})
+status = cadence_operation_status({"request": key})
+# SUCCEEDED 상태를 확인한 뒤 결과를 조회합니다.
 cadence_operation_result({"request": key})
 ```
 
@@ -42,7 +47,7 @@ cadence_operation_result({"request": key})
 
 ## 결과 조회와 Netlist 확인 예
 
-등록된 DC operation에서 OP 읽기는 아래 입력만 받습니다. `device_op_catalog_path`와 `device_op_catalog_sha256`는 operator context에 함께 고정된 설정이며 요청에 경로나 파일 내용을 직접 전달하지 않습니다. 이 도구는 보존 결과를 읽기만 합니다.
+등록된 DC operation에서 OP 읽기는 아래 입력만 받습니다. 등록된 OP 카탈로그를 사용하며 요청에는 등록 ID와 작업 식별자만 전달합니다. 이 도구는 보존 결과를 읽기만 합니다.
 
 ```text
 cadence_research_device_op_result({
@@ -80,13 +85,12 @@ cadence-mcp-bridge operator-candidates assemble-research-registration `
 
 출력은 운영자가 검토할 등록 후보입니다. 이후 활성화된 대상과 권한을 갖춘 context에서 위의 MCP 계획·제출·조회 절차를 사용합니다.
 
-## 버전별 구현과 검증 상태
+## 현재 검증 상태
 
-| 기능 | 구현·MCP 연결 상태 | 검증 수준과 근거 | 관련 커밋/PR | 남은 입력 또는 작업 |
-|---|---|---|---|---|
-| 등록된 분석과 동일 ID 조회 | 개발용 stdio MCP에서 계획·제출·상태·결과 조회 | 설치본에서 합성 DC 실행 1회. 재제출·반복 조회·없는 결과 조회 후 추가 예약과 실행 0회 | `e548621` | 실제 연구 revision, 등록한 분석·reader 및 실행 범위 |
-| 회로 정의·MOS 블록 | MCP에서 선언 검증·계획·증거 비교. 운영자 코드에서 DUT·심볼·테스트벤치를 생성하고 CLI에서 등록 후보 조립 | 실제 GPDK090 인버터의 세 뷰 저장, 별도 Cadence 프로세스의 배치·연결·속성 재조회, 전체 테스트벤치의 Spectre DC Netlist 생성 확인. 이전 사본의 NMOS 좌표 불일치도 독립 재조회에서 검출 | `9a8ac69`, [PR 172](https://github.com/Phjrab/cadence-mcp-bridge/pull/172) | 실제 생성 사례는 Source9 형식의 2 MOS·단일 finger 인버터. 새 분석 실행에는 해당 revision에 등록한 reader와 운영자 실행 권한 필요 |
-| MOS 변경과 저장값 | MCP에서 등록된 변경을 계획하고 증거를 비교. 실제 자동 편집은 운영자가 대상과 범위를 고정한 Cadence 경로에서 실행 | 작업용 AMP에서 PM0의 폭·접합 관련 명시 속성 6개를 제거하고 저장. 독립 재개방에서 W/FW 120 nm, L 1 µm, Minimum을 확인. 기준 20 µm 회로와 두 실제 실행 Netlist를 비교했을 때 PM0의 `w/as/ad/ps/pd`만 변경. 동일한 모델·온도·Bias에서 사본의 DC 정적 공급전력과 AC 10 Hz 차동 이득을 측정하고 기존 기준 회로 결과와 대조 | `1ceed52`, [PR 172](https://github.com/Phjrab/cadence-mcp-bridge/pull/172) | 저장 시 도형 갱신 카운터가 변경되어 최초 편집 요청은 `OUTCOME_UNKNOWN`으로 보존. 별도 읽기 전용 관측과 해당 사본의 DC·AC 실행으로 저장값과 성능을 확인. 범용 MCP 자동 편집은 후속 작업 |
-| AC·DC·OP | MCP에서 복소 이득·unity 교차·부호 있는 공급전력·등록 소자 OP 조회 | 설치 합성 입력에서 교차와 DC 2 mW 확인. OP 예제에서 id −3 µA와 gm 누락 사유 반환. 기존 AMP Bias 두 값의 실제 DC/AC·CLI 비교는 이전 실측 | `65f1ffd`, `e548621`, [PR 171](https://github.com/Phjrab/cadence-mcp-bridge/pull/171) | 실제 OTA 관측 경로·소자 OP catalog·전류 방향. 위상여유는 별도의 검증된 loop-gain 조건 필요 |
-| TRAN 구간 측정 | MCP에서 원래 저장된 표본으로 delay·slew·settling·평균 공급전력을 평가. CLI는 크기가 제한된 파일 출력 지원 | 설치된 reader의 합성 전류 포함 결과에서 평균 3 mW, 전류 없는 버전에서는 미평가 확인. 표시용 축소 파형은 정밀 지표에서 제외 | `4c153f8`, `5012914`, `e548621` | 실제 공급전류 selector·부호, 등록된 native reader와 해상도 확인 |
-| 작업용 Layout | 기존 조회·fork·편집·저장·재개방·diff 도구 유지 | 이전 실제 Cadence 작업용 Layout에서 instance 이동, 도형·연결 pin 추가 후 재개방. 동일 ID 재호출 시 추가 실행 0회 | [PR 167](https://github.com/Phjrab/cadence-mcp-bridge/pull/167) | 연구 회로 Layout·DRC·LVS·PEX는 별도 단계 |
+| 대상 | 확인한 결과 | 범위 |
+| --- | --- | --- |
+| 정정 2 MOS 인버터 | 실제 저장·독립 재개방·구조화 검증과 Netlist 확인. 운영자 stdio MCP를 거친 Spectre DC 한 점에서 VDD 1 V, Vin 0 V, Vout 약 1.000 V. 기존 DC에서 두 MOS의 OP 14개를 반복 조회 | DC 한 점이며 `region`은 모델 의미가 미확정인 원시 코드 |
+| 별도 Source9 인버터 TRAN | 기존 실측 원본으로 지연, 10–90% 출력 기울기, 입력 기준 안정화 시간 확인 | 저장 표본 기반 추정. 공급전류가 보존되지 않아 TRAN 평균 전력은 미평가 |
+| 기존 14 MOS AMP와 4497 사본 | 실제 기준·사본의 DC 정적 공급전력과 AC 10 Hz 차동 이득 비교. 설치 CLI에서 기존 결과 네 건을 대조하고 Codex 앱에서 저장 비교 조회. [PR #172](https://github.com/Phjrab/cadence-mcp-bridge/pull/172) | 성능 목표와 후보 선택은 미설정 |
+| 14 MOS AMP의 새 작업 사본 | PM0 폭 20 µm → 120 nm, 길이 1 µm와 Minimum 유지. 실제 저장, 독립 재개방 및 Netlist 확인. 최종 설치본이 보존 응답 재검증. [PR #174](https://github.com/Phjrab/cadence-mcp-bridge/pull/174) · [CI](https://github.com/Phjrab/cadence-mcp-bridge/actions/runs/45136923307) | 편집 요청은 `OUTCOME_UNKNOWN`, 별도 관측은 `VERIFIED`. 새 사본 Spectre 측정은 미실행 |
+| 작업용 Layout | 실제 Cadence에서 instance 이동, 도형·연결 pin 추가, 저장·재개방 확인. [PR #167](https://github.com/Phjrab/cadence-mcp-bridge/pull/167) | 연구 OTA Layout·DRC·LVS·PEX는 별도 단계 |
