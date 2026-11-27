@@ -1,3 +1,9 @@
+## Virtuoso Library Browser for project circuits
+
+For every circuit created or retained for the user on the Cadence VM, register its persistent OA library in the `cds.lib` used by the user's ordinary Virtuoso session. This also covers testbenches and saved design variants. Reuse an existing mapping to the same directory. Preserve existing library definitions and includes, and give new libraries distinct names when an earlier version must remain accessible. Job-local library maps and disposable analysis copies serve the native jobs only.
+
+Before handing over a circuit, verify that the normal session resolves the library name to the intended persistent directory and that the reported `library/cell/view` exists for the DUT and its testbench, when present. Give those names to the user. Open schematic windows on request.
+
 ## Active layout MVP scope, 2026-11-11
 
 The current direct user instruction prioritizes actual owned layout editing:
