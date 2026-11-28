@@ -2251,6 +2251,17 @@
                   }
                 ],
                 "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -2804,6 +2815,152 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "const": 1,
+                "default": 1,
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "ResearchCircuit": {
             "additionalProperties": false,
             "properties": {
@@ -3012,6 +3169,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -3037,6 +3245,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -3427,6 +3776,17 @@
                   }
                 ],
                 "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3980,6 +4340,152 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "const": 1,
+                "default": 1,
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "ResearchCircuit": {
             "additionalProperties": false,
             "properties": {
@@ -4175,6 +4681,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -4200,6 +4757,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -4621,6 +5319,17 @@
                   }
                 ],
                 "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -5174,6 +5883,152 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "const": 1,
+                "default": 1,
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "ResearchCircuit": {
             "additionalProperties": false,
             "properties": {
@@ -5399,6 +6254,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -5424,6 +6330,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -5722,6 +6769,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -6198,6 +7256,152 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "const": 1,
+                "default": 1,
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "RevisionBinding": {
             "additionalProperties": false,
             "properties": {
@@ -6297,6 +7501,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -6322,6 +7577,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -6651,6 +8047,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -7332,6 +8739,152 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "const": 1,
+                "default": 1,
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "ReopenedChild": {
             "additionalProperties": false,
             "properties": {
@@ -7668,6 +9221,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -7693,6 +9297,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
