@@ -48,6 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=__version__)
     subparsers = parser.add_subparsers(dest="command")
+    from cadence_mcp_bridge.prelayout_options import add_parser as add_prelayout_parser
+
+    add_prelayout_parser(subparsers)
     subparsers.add_parser(
         "config-check",
         help="Validate configuration without connecting to Cadence.",
@@ -470,6 +473,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
+    if arguments.command == "prelayout":
+        from cadence_mcp_bridge.prelayout_cli import run_cli
+
+        return run_cli(arguments)
     if arguments.command == "operator-research-generation":
         if arguments.generation_action == "prepare":
             if arguments.registration is not None:

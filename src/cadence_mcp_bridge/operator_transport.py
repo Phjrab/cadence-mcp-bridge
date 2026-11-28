@@ -7,6 +7,8 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any
 
+from cadence_mcp_bridge.prelayout_timing import active_fixed_trace
+
 _FIXED_LIMIT = 1048576
 _REPAIR_INVENTORY_LIMIT = 16777216
 
@@ -41,6 +43,8 @@ def _run_bounded(
 ) -> tuple[int, bytes, bytes]:
     if len(request) > limit or not 1 <= limit <= ceiling or not 0 < timeout <= 60:
         raise ValueError("fixed_transport_bounds")
+    trace = active_fixed_trace()
+    started_ns = time.perf_counter_ns() if trace is not None else 0
     process = subprocess.Popen(
         argv,
         stdin=subprocess.PIPE,
@@ -49,6 +53,23 @@ def _run_bounded(
         env=environment,
         shell=False,
     )
+    if trace is None:
+        return _drain_process(process, request, timeout, limit)
+    try:
+        result = _drain_process(process, request, timeout, limit)
+    except Exception as exc:
+        reason = str(exc)
+        if reason not in {"fixed_transport_output_limit", "fixed_transport_unavailable_or_timeout"}:
+            reason = type(exc).__name__
+        trace.finished(argv, started_ns, len(request), error=reason)
+        raise
+    trace.finished(argv, started_ns, len(request), result=result)
+    return result
+
+
+def _drain_process(
+    process: subprocess.Popen[bytes], request: bytes, timeout: float, limit: int
+) -> tuple[int, bytes, bytes]:
     assert process.stdin is not None and process.stdout is not None and process.stderr is not None
     writer = process.stdin
 

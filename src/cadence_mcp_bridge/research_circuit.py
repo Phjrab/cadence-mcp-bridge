@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from cadence_mcp_bridge._native_rendering import partition_input, static_fingerprint
+from cadence_mcp_bridge._readable_wire_skill import PRELUDE as READABLE_PRELUDE
 from cadence_mcp_bridge.domain_provisioning import _closed_document
 from cadence_mcp_bridge.generic_ade import LIMIT as ADE_INPUT_LIMIT
 from cadence_mcp_bridge.m2_cdf import parse_frame
@@ -25,6 +26,7 @@ from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.native_registration import RegistrationObservation
 from cadence_mcp_bridge.native_runtime import NativeLibrary, RemotePath
 from cadence_mcp_bridge.schematic_plan import RevisionBinding
+from cadence_mcp_bridge.schematic_readability import Readability, render_routes
 from cadence_mcp_bridge.variable_contracts import (
     BindingName,
     Digest,
@@ -283,6 +285,7 @@ class Circuit(VariableModel):
     instances: Annotated[tuple[Instance, ...], Field(min_length=1, max_length=128)]
     wires: Annotated[tuple[Wire, ...], Field(max_length=512)] = ()
     symbol: Symbol | None = None
+    readability: Readability | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def connectivity(self) -> Self:
@@ -524,7 +527,7 @@ def _placed_at(inst: Component, x: int) -> bool:
     return inst.placement == Placement(origin=Point(x=str(x), y="0"))
 
 
-def _inverter_bench(bench: Circuit, dut: str) -> bool:
+def _inverter_bench(bench: Circuit, dut: str, *, fixed_positions: bool = True) -> bool:
     devices = {inst.name: inst for inst in bench.instances}
     if set(devices) != {"DUT", "VDD", "VIN", "CL"}:
         return False
@@ -562,8 +565,12 @@ def _inverter_bench(bench: Circuit, dut: str) -> bool:
             source.ac_magnitude_v == "0" and source.ac_phase_deg == "0"
             for source in (supply, stimulus)
         )
-        and all(
-            _placed_at(inst, index * 4) for index, inst in enumerate((ref, supply, stimulus, cap))
+        and (
+            not fixed_positions
+            or all(
+                _placed_at(inst, index * 4)
+                for index, inst in enumerate((ref, supply, stimulus, cap))
+            )
         )
     )
 
@@ -636,6 +643,8 @@ def adapt_owned_inverter(
         len(cells) != 2
         or dut.wires
         or bench.wires
+        or dut.readability is not None
+        or bench.readability is not None
         or bench.symbol is not None
         or not _inverter_symbol(dut)
         or not _inverter_bench(bench, dut.name)
@@ -804,6 +813,22 @@ class MosBlockEvidence(VariableModel):
     netlisted: Annotated[tuple[NetlistedCircuit, ...], Field(min_length=1, max_length=31)]
 
 
+def _expected_display_wires(cell: Circuit) -> tuple[Wire, ...]:
+    if cell.readability is None:
+        return cell.wires
+    from cadence_mcp_bridge.schematic_readability import plan_readable
+
+    grid = Decimal(cell.readability.style.grid)
+
+    def point(xy: tuple[int, int]) -> Point:
+        return Point(x=format(xy[0] * grid, "f"), y=format(xy[1] * grid, "f"))
+
+    return tuple(
+        Wire(net=edge.net, points=(point(edge.start), point(edge.stop)))
+        for edge in plan_readable(cell, cell.readability).segments
+    )
+
+
 def _reopened_circuit(cell: Circuit, output_library: str) -> ReopenedCircuit:
     instances: list[ReopenedMos | ReopenedChild] = []
     for inst in cell.instances:
@@ -835,7 +860,7 @@ def _reopened_circuit(cell: Circuit, output_library: str) -> ReopenedCircuit:
         name=cell.name,
         nets=cell.nets,
         ports=cell.ports,
-        wires=cell.wires,
+        wires=_expected_display_wires(cell),
         symbol=cell.symbol,
         instances=tuple(instances),
     )
@@ -876,7 +901,9 @@ def _netlisted_circuit(cell: Circuit, cells: dict[str, Circuit]) -> NetlistedCir
     )
 
 
-def _reopened_identity(cell: ReopenedCircuit) -> tuple[object, ...]:
+def _reopened_identity(
+    cell: ReopenedCircuit, readability: Readability | None = None
+) -> tuple[object, ...]:
     def instance_identity(inst: ReopenedMos | ReopenedChild) -> tuple[object, ...]:
         common = (inst.kind, inst.name, inst.placement, inst.connections)
         if isinstance(inst, ReopenedChild):
@@ -891,6 +918,23 @@ def _reopened_identity(cell: ReopenedCircuit) -> tuple[object, ...]:
             inst.fingers,
         )
 
+    wire_identity: object
+    if readability:
+        from cadence_mcp_bridge.schematic_readability import Segment, wire_spans
+
+        def ticks(point: Point) -> tuple[int, int]:
+            x, y = (Decimal(v) / Decimal(readability.style.grid) for v in (point.x, point.y))
+            if x != int(x) or y != int(y):
+                raise ValueError("off-grid reopened readable wire")
+            return int(x), int(y)
+
+        wire_identity = wire_spans(
+            Segment(net=wire.net, start=ticks(a), stop=ticks(b))
+            for wire in cell.wires
+            for a, b in zip(wire.points, wire.points[1:], strict=False)
+        )
+    else:
+        wire_identity = sorted(cell.wires, key=canonical_digest)
     return (
         cell.name,
         sorted(cell.nets),
@@ -898,7 +942,7 @@ def _reopened_identity(cell: ReopenedCircuit) -> tuple[object, ...]:
         cell.symbol.lower_left,
         cell.symbol.upper_right,
         sorted(cell.symbol.pins, key=lambda pin: pin.port),
-        sorted(cell.wires, key=canonical_digest),
+        wire_identity,
         [instance_identity(inst) for inst in sorted(cell.instances, key=lambda inst: inst.name)],
     )
 
@@ -947,9 +991,14 @@ def verify_owned_mos_block(
     cells = {cell.name: cell for cell in plan.circuits}
     reopened = sorted(evidence.reopened, key=lambda cell: cell.name)
     expected = sorted(plan.circuits, key=lambda cell: cell.name)
-    if [_reopened_identity(cell) for cell in reopened] != [
-        _reopened_identity(_reopened_circuit(cell, plan.output_library)) for cell in expected
-    ]:
+    if [
+        _reopened_identity(cell, cells[cell.name].readability)
+        for cell in reopened
+        if cell.name in cells
+    ] != [
+        _reopened_identity(_reopened_circuit(cell, plan.output_library), cell.readability)
+        for cell in expected
+    ] or len(reopened) != len(expected):
         raise ValueError("reopened MOS block topology or attributes mismatch")
     netlisted = sorted(evidence.netlisted, key=lambda cell: cell.name)
     if [_netlisted_identity(cell) for cell in netlisted] != [
@@ -1199,7 +1248,7 @@ def _block_generation_parts(
         for port in cell.ports:
             args = f"{q(port.name)} {q(port.direction)}"
             create.append(f"m2Port(cv {args} {port.origin.x} {port.origin.y})")
-            if verify_schematic_port_positions:
+            if verify_schematic_port_positions or cell.readability:
                 check = (
                     f"m2BlockSchematicPort(cv {args} {q(port.net)} {port.origin.x} {port.origin.y})"
                 )
@@ -1281,9 +1330,14 @@ def _block_generation_parts(
                 reopen.append(f"m2BlockTargetProperties({args} t)")
             for link in inst.links:
                 args = f"{q(link.terminal)} {q(link.net)}"
-                create.append(f"m2Wire(cv inst {args})")
+                if cell.readability is None:
+                    create.append(f"m2Wire(cv inst {args})")
                 reopen.append(f"m2Net(cv {inst_name} {args})")
                 initial_checks.append(f"m2Net(cv {inst_name} {args})")
+        draw, checks = render_routes(cell)
+        create.extend(draw)
+        initial_checks.extend(checks)
+        reopen.extend(checks)
         lo, hi = symbol.lower_left, symbol.upper_right
         create.extend(
             (
@@ -1356,7 +1410,12 @@ def render_owned_mos_block(
             (
                 _PRELUDE,
                 _BLOCK_PRELUDE,
-                *([_SCHEMATIC_PORT_CHECK] if verify_schematic_port_positions else []),
+                *([READABLE_PRELUDE] if any(c.readability for c in plan.circuits) else []),
+                *(
+                    [_SCHEMATIC_PORT_CHECK]
+                    if verify_schematic_port_positions or any(c.readability for c in plan.circuits)
+                    else []
+                ),
                 *([_TARGET_PROPERTY_CHECK] if has_target_properties else []),
                 "procedure(m2BlockRun() let((cv inst net fig master)",
                 *body,

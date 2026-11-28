@@ -1,0 +1,245 @@
+"""Run an isolated prelayout campaign client against an immutable local definition."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from cadence_mcp_bridge.analysis_store import AnalysisStore
+from cadence_mcp_bridge.candidate_cli import read_candidate_document
+from cadence_mcp_bridge.errors import BridgeError
+from cadence_mcp_bridge.prelayout_campaign import (
+    CampaignBackend,
+    CampaignInput,
+    CampaignSupervisor,
+    Checkpoint,
+    stage_request,
+)
+from cadence_mcp_bridge.prelayout_fixture import HostFixture, PlanningBackend
+from cadence_mcp_bridge.prelayout_metrics import CostMeter, response_size
+from cadence_mcp_bridge.prelayout_search import SearchDefinition, SearchObservation, propose_round
+from cadence_mcp_bridge.variable_contracts import canonical_digest
+
+
+def summary(state: Checkpoint, known_revision: str | None = None) -> dict[str, Any]:
+    revision = canonical_digest(state)
+    if known_revision == revision:
+        return {"campaign_id": state.inputs.campaign_id, "revision": revision, "changed": False}
+    pending = state.pending
+    latest = state.observations[-1] if state.observations else None
+    return {
+        "campaign_id": state.inputs.campaign_id,
+        "revision": revision,
+        "mode": state.mode,
+        "round": state.round_index,
+        "closed_candidates": len(state.observations),
+        "queued_candidates": len(state.queue),
+        "retained_count": len(state.inputs.retained),
+        "stop_reason": state.stopped,
+        "detail": state.last_reason,
+        "phase": state.phase,
+        "pending_operation": pending.operation_id if pending else None,
+        "next_candidate": state.queue[0].candidate_id if state.queue else None,
+        "analysis_slots_claimed": state.attempts_claimed,
+        "last_observation": (
+            {
+                "candidate_id": latest.candidate_id,
+                "status": latest.status,
+                "metrics": latest.metrics,
+                "artifact_sha256": latest.artifact_sha256,
+            }
+            if latest
+            else None
+        ),
+    }
+
+
+def drive(supervisor: CampaignSupervisor, campaign_id: str, *, steps: int = 100) -> Checkpoint:
+    state = supervisor.read(campaign_id)
+    for _ in range(steps):
+        if state.stopped:
+            break
+        updated = supervisor.advance(campaign_id)
+        # A durable job may be running. Return control with its ID, never poll in a tight loop.
+        if updated == state or updated.pending is not None:
+            return updated
+        state = updated
+    return state
+
+
+def prepare_geometry(args: argparse.Namespace, state: Checkpoint) -> dict[str, Any]:
+    from hashlib import sha256
+
+    from cadence_mcp_bridge.prelayout_native import (
+        PrelayoutNativeRegistration,
+        compile_search_candidate,
+        render_prelayout_native_edits,
+    )
+    from cadence_mcp_bridge.schematic_plan import RevisionBinding
+
+    if not state.queue or not args.native_registration or not args.owned_child:
+        raise ValueError("geometry preparation requires a planned point, registration and child")
+    if state.mode == "host_fixture":
+        raise ValueError("synthetic fixture cannot prepare native geometry")
+    path, pin = args.native_registration
+    registration = PrelayoutNativeRegistration.model_validate_json(
+        read_candidate_document(Path(path), expected_sha256=pin)
+    )
+    path, pin = args.owned_child
+    child = RevisionBinding.model_validate_json(
+        read_candidate_document(Path(path), expected_sha256=pin)
+    )
+    plan = compile_search_candidate(registration, child, state.inputs.definition, state.queue[0])
+    program = render_prelayout_native_edits(registration, plan)
+    return {
+        "campaign_id": state.inputs.campaign_id,
+        "candidate_id": state.queue[0].candidate_id,
+        "plan": plan.model_dump(mode="json"),
+        "plan_sha256": plan.plan_sha256,
+        "program_sha256": sha256(program).hexdigest(),
+        "program_bytes": len(program),
+        "execution_authorized": False,
+    }
+
+
+def final_report(state: Checkpoint) -> dict[str, Any]:
+    rows = (*state.inputs.retained, *state.observations)
+    plan = propose_round(state.inputs.definition, rows)
+    return {
+        **summary(state),
+        "frontier": plan.frontier,
+        "results": [
+            {
+                "candidate_id": row.candidate_id,
+                "round": row.round_index,
+                "values": row.values,
+                "metrics": row.metrics,
+                "status": row.status,
+                "artifact_sha256": row.artifact_sha256,
+                "source_execution_ids": row.execution_ids,
+            }
+            for row in rows
+        ],
+        "decisions": [d.model_dump(mode="json") for d in state.decisions],
+        "planned": [p.model_dump(mode="json") for p in state.queue],
+        "stage_request": (
+            stage_request(state).model_dump(mode="json")
+            if state.queue and not state.stopped
+            else None
+        ),
+        "pending_predecessors": state.pending.predecessors if state.pending else (),
+    }
+
+
+def _serve(supervisor: CampaignSupervisor, campaign_id: str) -> None:
+    from mcp.server.mcpserver import MCPServer
+    from mcp.types import ToolAnnotations
+
+    server = MCPServer(name="cadence-prelayout", log_level="WARNING")
+    read = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+    @server.tool(annotations=read, structured_output=True)
+    def cadence_prelayout_status(known_revision: str | None = None) -> dict[str, Any]:
+        """Read the selected campaign. An unchanged checkpoint returns only its reference."""
+        return summary(supervisor.read(campaign_id), known_revision)
+
+    @server.tool(structured_output=True)
+    async def cadence_prelayout_advance() -> dict[str, Any]:
+        """Advance the already configured local campaign up to its next decision or wait."""
+        import asyncio
+
+        from cadence_mcp_bridge.prelayout_timing import trace_fixed_calls
+
+        current = CampaignSupervisor(supervisor.store, supervisor.backend, supervisor.clock)
+        with trace_fixed_calls(current.meter) as trace, current.meter.phase("orchestration"):
+            state = await asyncio.to_thread(drive, current, campaign_id)
+        return {**summary(state), "cost": current.meter.snapshot(), "transport": trace.snapshot()}
+
+    server.run("stdio")
+
+
+def run_cli(args: argparse.Namespace) -> int:
+    meter = CostMeter()
+    transport_cost = {}
+    try:
+        with meter.phase("source"):
+            data = read_candidate_document(args.definition)
+            definition = SearchDefinition.model_validate_json(data)
+            backend: CampaignBackend
+            seeds: tuple[SearchObservation, ...]
+            if args.host_fixture:
+                backend = HostFixture(definition)
+                seeds = (backend.seed(),)
+            else:
+                backend = PlanningBackend()
+                seeds = TypeAdapter(tuple[SearchObservation, ...]).validate_json(
+                    read_candidate_document(args.retained)
+                )
+        inputs = CampaignInput(
+            campaign_id=args.campaign_id,
+            definition=definition,
+            retained=seeds,
+            spectre_ceiling=args.spectre_ceiling,
+            deadline_seconds=args.deadline_seconds,
+        )
+        store = AnalysisStore(args.journal)
+        if args.native_catalog and args.host_fixture:
+            raise ValueError("host fixture cannot use a native catalog")
+        native_backend = None
+        if args.native_catalog:
+            from cadence_mcp_bridge.prelayout_operator import operator_backend
+
+            path, pin = args.native_catalog
+            native_backend, catalog = operator_backend(Path(path), pin, inputs, store)
+            backend = native_backend
+        supervisor = CampaignSupervisor(store, backend, meter=meter)
+        if args.action == "init":
+            with meter.phase("plan"):
+                state = supervisor.create(inputs)
+        else:
+            state = supervisor.read(inputs.campaign_id)
+            if state.inputs != inputs:
+                raise ValueError("resume requires original inputs, limits and mode")
+            if args.action == "enroll":
+                from cadence_mcp_bridge.prelayout_operator import enroll_next
+
+                if native_backend is None or not state.queue or state.stopped or state.pending:
+                    raise ValueError(
+                        "enroll requires an untouched planned stage and a native catalog"
+                    )
+                enroll_next(native_backend, catalog, stage_request(state))
+            if args.action == "serve":
+                _serve(supervisor, inputs.campaign_id)
+                return 0
+            if args.action in ("run", "advance"):
+                from cadence_mcp_bridge.prelayout_timing import trace_fixed_calls
+
+                with trace_fixed_calls(meter) as trace, meter.phase("orchestration"):
+                    state = drive(
+                        supervisor,
+                        inputs.campaign_id,
+                        steps=(1 if args.action == "advance" else 100),
+                    )
+                transport_cost = {"transport": trace.snapshot()}
+        with meter.phase("report"):
+            if args.action == "prepare-geometry":
+                payload = prepare_geometry(args, state)
+            else:
+                payload = final_report(state) if args.action == "report" else summary(state)
+            size = response_size(payload)
+        print(
+            json.dumps(
+                {**payload, **transport_cost, "cost": meter.snapshot(), "payload_size": size},
+                ensure_ascii=True,
+                allow_nan=False,
+            )
+        )
+        return 0
+    except (OSError, ValueError, BridgeError) as error:
+        print(str(error), file=sys.stderr)
+        return 2

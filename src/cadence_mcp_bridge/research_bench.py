@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from cadence_mcp_bridge._native_rendering import partition_input, statements
+from cadence_mcp_bridge._readable_wire_skill import PRELUDE as READABLE_PRELUDE
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.m2_cdf import parse_frame
 from cadence_mcp_bridge.m2_inverter import _quote
@@ -31,6 +32,7 @@ from cadence_mcp_bridge.research_circuit import (
     render_owned_mos_block,
     render_research_positioned_instance,
 )
+from cadence_mcp_bridge.schematic_readability import render_routes
 from cadence_mcp_bridge.variable_contracts import (
     BindingName,
     Digest,
@@ -180,7 +182,11 @@ def _check_bench(bench: Circuit, dut: str) -> None:
             # Check the shared inverter contract with its original timing profile.
             device = device.model_copy(update={"pulse": _REFERENCE_INVERTER_PULSE})
         devices.append(device)
-    if not _inverter_bench(bench.model_copy(update={"instances": tuple(devices)}), dut):
+    if not _inverter_bench(
+        bench.model_copy(update={"instances": tuple(devices)}),
+        dut,
+        fixed_positions=bench.readability is None,
+    ):
         raise ValueError("unsupported Source9 testbench components or connectivity")
 
 
@@ -528,7 +534,8 @@ def render_research_bench(
         saved_positions.append(saved_position)
         create.extend(f"m2Param(inst {q(key)} {q(value)})" for key, value in props.items())
         links = device.connections
-        create.extend(f"m2Wire(cv inst {q(key)} {q(net)})" for key, net in links.items())
+        if plan.bench.readability is None:
+            create.extend(f"m2Wire(cv inst {q(key)} {q(net)})" for key, net in links.items())
         origin = device.placement.origin
         reopen.append(
             f"inst=m2BlockInstance(cv {q(name)} {q(master.library)} {q(master.cell)} "
@@ -556,19 +563,24 @@ def render_research_bench(
     reopened = f"RESEARCH_BENCH_REOPENED_CHECKED|{expected_plan_sha256}|{plan.bench.name}"
     block_saved = f"MOS_BLOCK_SAVED|{plan.dut_plan_sha256}"
     block_reopened = f"MOS_BLOCK_REOPENED_CHECKED|{plan.dut_plan_sha256}"
+    draw, checks = render_routes(plan.bench)
+    create.extend(draw)
+    reopen.extend(checks)
     create.append("m2Require(schCheck(cv))")
+    create.extend(checks)
     create.extend(saved_positions)
     create.extend(connection_checks)
     create.extend(("m2Require(dbSave(cv)) dbClose(cv)", f'printf("{saved}\\n")'))
     reopen.extend(("dbClose(cv)", f'printf("{reopened}\\n")'))
+    prelude = READABLE_PRELUDE if draw and READABLE_PRELUDE not in dut.generate else ""
     return ResearchBenchScripts(
         plan_sha256=dut.plan_sha256,
         bench_plan_sha256=expected_plan_sha256,
         bench_cell=plan.bench.name,
         save_markers=(saved, block_saved),
         reopen_markers=(reopened, block_reopened),
-        generate=_insert_before_marker(dut.generate, create, block_saved),
-        reopen=_insert_before_marker(dut.reopen, reopen, block_reopened),
+        generate=prelude + _insert_before_marker(dut.generate, create, block_saved),
+        reopen=prelude + _insert_before_marker(dut.reopen, reopen, block_reopened),
     )
 
 

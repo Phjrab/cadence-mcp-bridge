@@ -1,0 +1,201 @@
+"""Independent electrical-graph and drawing audit for the compiled wire list."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import TYPE_CHECKING
+
+from cadence_mcp_bridge.schematic_readability import (
+    XY,
+    Drawing,
+    Readability,
+    _electrical,
+    _inside,
+    _master,
+    _overlap,
+    _segment_box,
+)
+
+if TYPE_CHECKING:
+    from cadence_mcp_bridge.research_circuit import Circuit
+
+
+def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None:
+    if drawing.semantic_sha256 != _electrical(cell):
+        raise ValueError("drawing electrical identity mismatch")
+    frames = {f.master: f for f in profile.symbols}
+    slots = {s.instance: s for s in profile.slots}
+    contacts: dict[XY, str] = {}
+    for i in cell.instances:
+        x, y = drawing.origins[i.name]
+        for pin in frames[_master(i, slots[i.name])].pins:
+            contacts[x + pin.at[0], y + pin.at[1]] = i.connections[pin.terminal]
+    contacts.update((drawing.ports[p.name], p.net) for p in cell.ports)
+    graphs: dict[str, dict[XY, set[XY]]] = defaultdict(dict)
+    segments = drawing.segments
+    crossings = set()
+    named: dict[str, set[XY]] = defaultdict(set)
+    for label in drawing.labels:
+        seg = label.segment
+        if seg not in segments or seg.stop != label.at:
+            raise ValueError("label is detached from named conductor")
+        named[seg.net].add(label.at)
+    for index, seg in enumerate(segments):
+        p, q = seg.start, seg.stop
+        if (p[0] == q[0]) == (p[1] == q[1]) or seg.net not in cell.nets:
+            raise ValueError("zero, diagonal or unexpected wire")
+        graph = graphs[seg.net]
+        if q in graph.get(p, set()):
+            raise ValueError("duplicate wire edge")
+        graph.setdefault(p, set()).add(q)
+        graph.setdefault(q, set()).add(p)
+        box = _segment_box(p, q)
+        for other in segments[:index]:
+            a, b = other.start, other.stop
+            other_box = _segment_box(a, b)
+            if not _overlap(box, other_box):
+                continue
+            shared = {p, q} & {a, b}
+            if (p[0] == q[0]) == (a[0] == b[0]) and (
+                len(shared) != 1
+                or any(_inside(box, v) for v in {a, b} - shared)
+                or any(_inside(other_box, v) for v in {p, q} - shared)
+            ):
+                raise ValueError("overlapping conductor segments")
+            if shared:
+                if seg.net != other.net:
+                    raise ValueError("foreign conductors meet at endpoint")
+                continue
+            point = (p[0], a[1]) if p[0] == q[0] else (a[0], p[1])
+            if point in (p, q, a, b) or seg.net == other.net:
+                raise ValueError("unresolved wire junction")
+            crossings.add(point)
+        if any(_overlap(box, label.bounds) for label in drawing.labels):
+            raise ValueError("wire under reserved label text")
+    if crossings != set(drawing.crossings):
+        raise ValueError("nonconnecting crossing inventory mismatch")
+    junctions = set()
+    for net in cell.nets:
+        graph = graphs[net]
+        expected = {p for p, n in contacts.items() if n == net}
+        if not expected.issubset(graph):
+            raise ValueError("required wire contact missing")
+        unseen = set(graph)
+        while unseen:
+            component = set()
+            stack = [next(iter(unseen))]
+            while stack:
+                node = stack.pop()
+                if node in component:
+                    continue
+                component.add(node)
+                stack.extend(graph[node] - component)
+                adjacent = len(graph[node])
+                if adjacent > 2:
+                    junctions.add(node)
+                if adjacent == 1 and node not in expected and node not in named[net]:
+                    raise ValueError("dangling wire without pin or label")
+            if not (component & expected and component & named[net]):
+                raise ValueError("unnamed or orphan wire island")
+            unseen.difference_update(component)
+            if unseen and net not in profile.label_nets:
+                raise ValueError("local signal split into disconnected islands")
+    if junctions != set(drawing.junctions):
+        raise ValueError("junction inventory mismatch")
+
+
+def verify_native_shape_rows(
+    rows: list[str], profile: Readability, drawing: Drawing
+) -> dict[str, int]:
+    """Check C1's retained READABLE_SHAPE rows. The caller authenticates the complete capture."""
+    import json
+    import re
+    from collections import Counter
+    from decimal import Decimal
+
+    from cadence_mcp_bridge.schematic_readability import Segment, wire_spans
+
+    scalar = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+    pair = re.compile(rf"\(({scalar}) ({scalar})\)")
+    grid = Decimal(profile.style.grid)
+
+    def pt(x: Decimal, y: Decimal) -> XY:
+        if x / grid != int(x / grid) or y / grid != int(y / grid):
+            raise ValueError("off-grid native point")
+        return int(x / grid), int(y / grid)
+
+    def coords(text: str) -> list[tuple[Decimal, Decimal]]:
+        if not text.startswith("(") or not text.endswith(")"):
+            raise ValueError("native point array missing")
+        inner = text[1:-1]
+        matches = list(pair.finditer(inner))
+        if not matches or inner != " ".join(m.group() for m in matches):
+            raise ValueError("invalid native point array")
+        return [(Decimal(m[1]), Decimal(m[2])) for m in matches]
+
+    if len(rows) > 4096 or any(len(row) > 4096 for row in rows):
+        raise ValueError("shape frame exceeds bounds")
+    lines: list[Segment] = []
+    wire_objects = 0
+    labels = []
+    junctions = []
+    for row in rows:
+        if not row.startswith("READABLE_SHAPE|"):
+            continue
+        fields = row.split("|")
+        if len(fields) == 8 and fields[1] == "FIGURE":
+            _, _, net, kind, layer, purpose, bbox, points = fields
+            if layer != '"wire"':
+                continue
+            if purpose != '"drawing"':
+                raise ValueError("unexpected wire figure")
+            if kind == '"ellipse"':
+                low, high = coords(bbox)
+                if low[0] >= high[0] or high[0] - low[0] != high[1] - low[1]:
+                    raise ValueError("invalid junction dot")
+                junctions.append(pt((low[0] + high[0]) / 2, (low[1] + high[1]) / 2))
+            elif kind in ('"line"', '"path"'):
+                wire_objects += 1
+                vertices = [pt(x, y) for x, y in coords(points)]
+                if len(vertices) < 2:
+                    raise ValueError("empty native edge")
+                lines.extend(
+                    Segment(net=json.loads(net), start=a, stop=b)
+                    for a, b in zip(vertices, vertices[1:], strict=False)
+                )
+            else:
+                raise ValueError("unrecognized wire figure")
+        elif len(fields) == 10 and fields[1] == "LABEL":
+            _, _, net, layer, purpose, text, anchor, justify, height, parent = fields
+            if layer != '"wire"':
+                continue
+            netname = json.loads(net)
+            xy = pair.fullmatch(anchor)
+            if (
+                purpose != '"label"'
+                or not xy
+                or text != net
+                or not re.fullmatch(r'\("(line|path)" ' + re.escape(net) + r"\)", parent)
+            ):
+                raise ValueError("wire label has no matching conductor")
+            labels.append(
+                (netname, pt(Decimal(xy[1]), Decimal(xy[2])), json.loads(justify), Decimal(height))
+            )
+        else:
+            raise ValueError("malformed native shape")
+    actual = wire_spans(lines)
+    if actual != wire_spans(drawing.segments):
+        raise ValueError("native named wire coverage differs")
+    if Counter(junctions) != Counter(drawing.junctions):
+        raise ValueError("native junction dots differ")
+    if Counter(labels) != Counter(
+        (label.segment.net, label.at, label.justify, grid * profile.style.text_height)
+        for label in drawing.labels
+    ):
+        raise ValueError("native wire labels differ")
+    return {
+        "wire_objects": wire_objects,
+        "named_spans": len(actual),
+        "junctions": len(junctions),
+        "labels": len(labels),
+    }
