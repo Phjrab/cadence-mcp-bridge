@@ -52,14 +52,19 @@ KIND = "STANDARD_VM_CONFIRMED_NATIVE_RUNTIME"
 REGISTRATION_DOCUMENT_LIMIT = 128 * 1024
 
 
-def source_assets() -> dict[str, bytes]:
+def source_assets(*, prelayout_geometry: bool = False) -> dict[str, bytes]:
     # Python 2.6 compile(bytes) does not apply file universal-newline handling.
     # Normalize only package source line endings before hashing/export, never
     # remote authenticated bytes. The installer binds the identical projection.
-    return {
+    assets = {
         name: files("cadence_mcp_bridge").joinpath(source).read_bytes().replace(b"\r\n", b"\n")
         for name, source in SOURCES.items()
     }
+    if prelayout_geometry:
+        from cadence_mcp_bridge.prelayout_geometry_bundle import geometry_provider_source
+
+        assets["provider.py"] = geometry_provider_source(assets["provider.py"])
+    return assets
 
 
 class NativeLibrary(EnvironmentModel):
@@ -212,7 +217,13 @@ def projection(context: ExecutionContext, registration: NativeRegistration) -> d
     }
 
 
-def bundle(context: ExecutionContext, registration_path: Path, output: Path) -> dict[str, object]:
+def bundle(
+    context: ExecutionContext,
+    registration_path: Path,
+    output: Path,
+    *,
+    prelayout_geometry: bool = False,
+) -> dict[str, object]:
     registration = NativeRegistration.model_validate_json(
         bounded_document(registration_path, maximum_bytes=REGISTRATION_DOCUMENT_LIMIT)
     )
@@ -220,7 +231,7 @@ def bundle(context: ExecutionContext, registration_path: Path, output: Path) -> 
     if hashlib.sha256(profile_raw).hexdigest() != context.binding.environment_sha256:
         raise OperationRejected("native_runtime_environment_changed")
     compiled = projection(context, registration)
-    assets = source_assets()
+    assets = source_assets(prelayout_geometry=prelayout_geometry)
     assets.update({"profile.json": profile_raw, "registration.json": _canonical(compiled)})
     manifest = {
         "schema_version": 3,
@@ -267,6 +278,8 @@ def setup_runtime(
     action: str,
     operator_authority: str | None = None,
     previous_manifest_sha256: str | None = None,
+    *,
+    prelayout_geometry: bool = False,
 ) -> dict[str, object]:
     if action not in ("stage", "activate", "inspect", "revoke", "update", "preflight"):
         raise OperationRejected("native_setup_fixed_action")
@@ -289,7 +302,7 @@ def setup_runtime(
     }
     known = {
         name: hashlib.sha256(raw).hexdigest()
-        for name, raw in source_assets().items()
+        for name, raw in source_assets(prelayout_geometry=prelayout_geometry).items()
     }
     # All source assets must match this installed package before any contact.
     manifest, profile, registration = setup.inventory(assets, expected, known)  # type: ignore[no-untyped-call]

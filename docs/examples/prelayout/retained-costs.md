@@ -4,14 +4,14 @@ Measure cold verification, warm snapshot retrieval and conditional polling separ
 
 ## Campaign orchestration
 
-The public campaign CLI ran the same synthetic inverter experiment through separate temporary journals. Each variant used the same campaign ID, input bytes, geometry proposals, DC/OP screening and AC evaluation. Both completed three candidates under six fixture analysis-stage slots. All four invocation sequences produced identical candidate IDs, artifacts, measurements, decisions and frontier, with comparison digest `c3e7f8d42a2f304e2c7f1d438051323a9a5c73ab8f43e1d6291ace06198e95b0`. This timing includes initialization, planning, saved checkpoints and the final report. It includes zero VM calls, OCEAN or Spectre starts and reservations.
+The public campaign CLI ran the same synthetic inverter experiment through separate temporary journals. Each variant used the same campaign ID, input bytes, geometry proposals, DC/OP screening and AC evaluation. Both completed three candidates under six fixture analysis-stage slots. All four invocation sequences produced identical candidate IDs, artifacts, measurements, decisions and frontier, with comparison digest `1725403d1435852faaa6560c0421996914dfdb35bc78a9b71abb06ec5ff5431a`. This timing includes initialization, planning, saved checkpoints and the final report. It includes zero VM calls, OCEAN or Spectre starts and reservations.
 
 | Host invocation | Client calls | Wall time | Response bytes including final report | Estimated output tokens |
 | --- | ---: | ---: | ---: | ---: |
-| One stage per call, interpreter reused | 15 | 2.914 s | 21,623 | 5,411 |
-| Bounded drive, interpreter reused | 3 | 1.017 s | 9,621 | 2,406 |
-| One stage per call, fresh CLI process | 15 | 53.446 s | 21,643 | 5,416 |
-| Bounded drive, fresh CLI process | 3 | 11.147 s | 9,624 | 2,407 |
+| One stage per call, interpreter reused | 15 | 2.633 s | 28,335 | 7,089 |
+| Bounded drive, interpreter reused | 3 | 0.856 s | 11,235 | 2,809 |
+| One stage per call, fresh CLI process | 15 | 51.088 s | 28,352 | 7,093 |
+| Bounded drive, fresh CLI process | 3 | 10.984 s | 11,237 | 2,811 |
 
 The grouped CLI made one initialization call, one run call and one final report call. Starting a fresh CLI for every stage includes argument parsing, interpreter startup and module imports. The same-interpreter control measures that component separately. These are single end-to-end samples from the working tree. The analytic fixture supplies electrical responses. Native solver wall time and actual LLM token usage were unavailable.
 

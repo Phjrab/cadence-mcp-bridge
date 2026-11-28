@@ -32,6 +32,18 @@ def summary(state: Checkpoint, known_revision: str | None = None) -> dict[str, A
         return {"campaign_id": state.inputs.campaign_id, "revision": revision, "changed": False}
     pending = state.pending
     latest = state.observations[-1] if state.observations else None
+    baseline_values = {v.name: v.baseline for v in state.inputs.definition.variables}
+    base = next(
+        (
+            row
+            for row in state.inputs.retained
+            if row.values == baseline_values and row.status == "COMPLETE"
+        ),
+        None,
+    )
+    op_keys = list(dict.fromkeys(v.op_key for v in state.inputs.definition.variables if v.op_key))[
+        :8
+    ]
     return {
         "campaign_id": state.inputs.campaign_id,
         "revision": revision,
@@ -51,6 +63,18 @@ def summary(state: Checkpoint, known_revision: str | None = None) -> dict[str, A
                 "candidate_id": latest.candidate_id,
                 "status": latest.status,
                 "metrics": latest.metrics,
+                "reference_candidate": base.candidate_id if base else None,
+                "delta_from_reference": (
+                    {
+                        key: value - base.metrics[key]
+                        for key, value in latest.metrics.items()
+                        if key in base.metrics
+                    }
+                    if base and latest.conditions_sha256 == base.conditions_sha256
+                    else {}
+                ),
+                "operating_points": {key: latest.op[key] for key in op_keys if key in latest.op},
+                "disposition": state.decisions[-1].observed if state.decisions else None,
                 "artifact_sha256": latest.artifact_sha256,
             }
             if latest
@@ -119,6 +143,7 @@ def final_report(state: Checkpoint) -> dict[str, Any]:
                 "round": row.round_index,
                 "values": row.values,
                 "metrics": row.metrics,
+                "operating_points": row.op,
                 "status": row.status,
                 "artifact_sha256": row.artifact_sha256,
                 "source_execution_ids": row.execution_ids,

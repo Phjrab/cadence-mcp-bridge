@@ -20,6 +20,7 @@ from cadence_mcp_bridge.prelayout_native import (
     PrelayoutNativeStageTransport,
     PrelayoutStageEnrollment,
 )
+from cadence_mcp_bridge.prelayout_timing import active_fixed_trace
 from cadence_mcp_bridge.research_measurements import (
     AcGainDefinition,
     DeviceOpQuery,
@@ -276,6 +277,9 @@ class NativeAnalysisTransport:
                 request.operation_id, slot.evidence, expected_plan_sha256=slot.plan.plan_sha256
             )
         )
+        trace = active_fixed_trace()
+        if trace is not None and not prospective:
+            trace.cache_lookup(match is not None)
         rid = request.operation_id if match is None else str(match["execution_id"])
         plan = slot.plan.plan_sha256 if match is None else str(match["plan_sha256"])
         query = NativeOperationQuery(operation_id=rid, expected_plan_sha256=plan)

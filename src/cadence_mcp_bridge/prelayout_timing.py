@@ -29,6 +29,10 @@ class FixedCallTrace:
         self._bytes: Counter[str] = Counter()
         self._guest: dict[str, tuple[str, dict[str, Any]]] = {}
 
+    def cache_lookup(self, hit: bool) -> None:
+        with self._lock:
+            self._meter.counts["cache_hits" if hit else "cache_misses"] += 1
+
     def finished(
         self,
         argv: list[str],

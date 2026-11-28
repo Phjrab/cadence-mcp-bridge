@@ -118,6 +118,7 @@ def test_fresh_solver_timestamp_joins_diagnostic_after_terminal_without_resubmit
     native, initial, raw = seed(configured)
     normalized = b"// Generated on: old\nparameters BIAS=0.32\n"
     executed = normalized.replace(b"old", b"new")
+
     def digest(data):
         return hashlib.sha256(data).hexdigest()
 

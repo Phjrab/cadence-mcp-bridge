@@ -116,7 +116,12 @@ async def check_resumed_mcp(root: Path, definition: Path, ceiling: int) -> dict[
         done = advanced.structured_content
     async with Client(server) as client:
         replay = await client.call_tool("cadence_prelayout_advance", {})
-        assert replay.structured_content == done and not replay.is_error
+        assert not replay.is_error
+        replayed = replay.structured_content
+        assert {k: v for k, v in replayed.items() if k not in ("cost", "transport")} == {
+            k: v for k, v in done.items() if k not in ("cost", "transport")
+        }
+        assert replayed["transport"]["fixed_calls"] == {"ssh": 0, "local": 0}
     return {
         "tools": [tool.name for tool in tools.tools], "campaign_id": CAMPAIGN,
         "partial_revision": partial["revision"], "reconciled_final_revision": done["revision"],
