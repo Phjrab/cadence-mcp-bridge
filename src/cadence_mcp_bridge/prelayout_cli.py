@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -94,6 +96,40 @@ def drive(supervisor: CampaignSupervisor, campaign_id: str, *, steps: int = 100)
             return updated
         state = updated
     return state
+
+
+def run_until_terminal(
+    supervisor: CampaignSupervisor, campaign_id: str, sleep: Callable[[float], None] = time.sleep
+) -> Checkpoint:
+    """Wait for known running jobs in the CLI, without spending another admission."""
+    delay = 1.0
+    previous_id = None
+    while True:
+        try:
+            state = drive(supervisor, campaign_id)
+        except (TimeoutError, ConnectionError):
+            state = supervisor.read(campaign_id)
+            if state.pending is None:
+                raise
+            reason = "transport_interrupted_after_claim"
+        else:
+            if (
+                state.pending is None
+                or not state.pending_result
+                or state.pending_result.status != "PENDING"
+            ):
+                return state
+            reason = "awaiting_original_job"
+        remaining = state.started + state.inputs.deadline_seconds - supervisor.clock()
+        if remaining <= 0:
+            return state
+        assert state.pending is not None
+        if previous_id != state.pending.operation_id:
+            delay = 1.0
+            previous_id = state.pending.operation_id
+        supervisor.meter.retry_reasons[reason] += 1
+        sleep(min(delay, remaining))
+        delay = min(30.0, delay * 2)
 
 
 def prepare_geometry(args: argparse.Namespace, state: Checkpoint) -> dict[str, Any]:
@@ -255,11 +291,10 @@ def run_cli(args: argparse.Namespace) -> int:
                         ):
                             raise ValueError("geometry recovery needs its pending native stage")
                         resume_geometry(native_backend, catalog, state.pending)
-                    state = drive(
-                        supervisor,
-                        inputs.campaign_id,
-                        steps=(100 if args.action == "run" else 1),
-                    )
+                    if args.action == "run":
+                        state = run_until_terminal(supervisor, inputs.campaign_id)
+                    else:
+                        state = drive(supervisor, inputs.campaign_id, steps=1)
                 transport_cost = {"transport": trace.snapshot()}
         with meter.phase("report"):
             if args.action == "prepare-geometry":

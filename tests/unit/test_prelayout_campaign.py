@@ -11,7 +11,7 @@ from cadence_mcp_bridge.prelayout_campaign import (
     StageRequest,
     StageResult,
 )
-from cadence_mcp_bridge.prelayout_cli import drive, summary
+from cadence_mcp_bridge.prelayout_cli import drive, run_until_terminal, summary
 from cadence_mcp_bridge.prelayout_fixture import HostFixture
 from cadence_mcp_bridge.prelayout_search import SearchDefinition
 
@@ -57,6 +57,30 @@ def test_resume_retains_lost_reply_and_request_identity(tmp_path: Path) -> None:
     assert reopened.create(inputs) == state
     with pytest.raises(InvalidInputError):
         reopened.create(inputs.model_copy(update={"spectre_ceiling": 2}))
+
+
+def test_cli_waits_on_original_pending_job_after_lost_reply(tmp_path: Path) -> None:
+    submitted = []
+    looked_up = []
+    sleeps = []
+
+    class SlowGeometry(HostFixture):
+        def submit(self, request):
+            submitted.append(request.operation_id)
+            raise TimeoutError("lost reply after admission")
+
+        def lookup(self, request):
+            looked_up.append(request.operation_id)
+            result = super().lookup(request)
+            return (
+                result if len(looked_up) == 2 else result.model_copy(update={"status": "PENDING"})
+            )
+
+    runner, _ = fixture(tmp_path, spectre=0, backend=SlowGeometry)
+    result = run_until_terminal(runner, CID, sleeps.append)
+    assert len(submitted) == 1 and looked_up == submitted * 2
+    assert sleeps == [1.0, 2.0]
+    assert result.stopped == "spectre_budget" and result.phase == "dc_op"
 
 
 def test_two_clients_can_only_submit_one_stage(tmp_path: Path) -> None:

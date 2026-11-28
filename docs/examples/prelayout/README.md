@@ -12,7 +12,7 @@ python -m cadence_mcp_bridge @example run
 python -m cadence_mcp_bridge @example report
 ```
 
-이 예제는 명시적인 합성 응답으로 DC 탈락, AC 평가, 다음 라운드 선택과 종료 조건을 시험합니다. 한 단계씩 확인하려면 `advance`, 다음 대기 또는 종료까지 진행하려면 `run`을 사용합니다. 별도 표준입출력 MCP 클라이언트는 동일 인자에 `serve`를 붙여 시작합니다. 제공 도구는 `cadence_prelayout_status`와 `cadence_prelayout_advance`입니다. 상태 조회에 직전 `revision`을 주면 변경 없는 응답을 짧게 받을 수 있습니다.
+이 예제는 명시적인 합성 응답으로 DC 탈락, AC 평가, 다음 라운드 선택과 종료 조건을 시험합니다. 한 단계씩 확인하려면 `advance`, 실행 중인 작업을 자동으로 조회하며 계속 진행하려면 `run`을 사용합니다. `run`은 같은 작업을 1초부터 최대 30초 간격으로 조회하며 캠페인의 기한을 지킵니다. 실행 결과가 불명확하거나 추출 증거가 부족하면 원래 ID를 남깁니다. 별도 표준입출력 MCP 클라이언트는 동일 인자에 `serve`를 붙여 시작합니다. 제공 도구는 `cadence_prelayout_status`와 `cadence_prelayout_advance`입니다. 상태 조회에 직전 `revision`을 주면 변경 없는 응답을 짧게 받을 수 있습니다.
 
 ## 실제 회로 연결
 
