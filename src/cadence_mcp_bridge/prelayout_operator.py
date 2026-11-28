@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from cadence_mcp_bridge.analysis_store import AnalysisStore
 from cadence_mcp_bridge.candidate_cli import read_candidate_document
@@ -16,8 +17,14 @@ from cadence_mcp_bridge.prelayout_analysis import (
     CandidateLocalFailure,
     NativeAnalysisTransport,
 )
-from cadence_mcp_bridge.prelayout_campaign import CampaignInput, StageRequest
-from cadence_mcp_bridge.prelayout_geometry_source import GeometrySource, RetainedGeometryTransport
+from cadence_mcp_bridge.prelayout_campaign import CampaignInput, StageRequest, StageResult
+from cadence_mcp_bridge.prelayout_geometry_executor import MultiGeometryProvider, OwnedGeometryJob
+from cadence_mcp_bridge.prelayout_geometry_runner import InstalledGeometryRunner
+from cadence_mcp_bridge.prelayout_geometry_source import (
+    GeometryAnalysisEvidence,
+    GeometrySource,
+    RetainedGeometryTransport,
+)
 from cadence_mcp_bridge.prelayout_native import (
     PrelayoutNativeBackend,
     PrelayoutNativeBackendIdentity,
@@ -51,6 +58,11 @@ class RegisteredPointAnalysis(VariableModel):
     geometry_operation_id: OperationId
     slot: AnalysisSlot
 
+    @property
+    def diagnostic_sha256(self) -> str:
+        join = self.slot.input_join
+        return join.diagnostic_sha256 if join else self.slot.evidence.effective_input_sha256
+
 
 class CampaignCatalog(VariableModel):
     candidate_failures: dict[OperationId, CandidateLocalFailure] = Field(
@@ -60,10 +72,89 @@ class CampaignCatalog(VariableModel):
     campaign_policy_sha256: Digest
     enrollments: dict[OperationId, PrelayoutStageEnrollment] = Field(max_length=48)
     geometry: dict[OperationId, GeometrySource] = Field(max_length=16)
+    geometry_writers: dict[OperationId, OwnedGeometryJob] = Field(
+        default_factory=dict, max_length=16
+    )
     analyses: dict[OperationId, RegisteredPointAnalysis] = Field(max_length=32)
     op_sources: dict[OperationId, DeviceOpSourceBinding] = Field(
         default_factory=dict, max_length=32
     )
+
+    @model_validator(mode="after")
+    def distinct_jobs(self) -> Self:
+        if (
+            self.geometry.keys() & self.geometry_writers.keys()
+            or len(self.geometry) + len(self.geometry_writers) > 16
+        ):
+            raise ValueError("each geometry operation requires one source and one provider")
+        for key in self.geometry_writers:
+            enrollment = self.enrollments.get(key)
+            if (
+                enrollment is None
+                or enrollment.operation_id != key
+                or enrollment.phase != "geometry"
+            ):
+                raise ValueError("geometry writer requires an exact operator geometry enrollment")
+        return self
+
+
+class RegisteredGeometry:
+    def __init__(
+        self,
+        retained: RetainedGeometryTransport,
+        owned: MultiGeometryProvider | None,
+        jobs: set[str],
+    ) -> None:
+        self.retained = retained
+        self.owned = owned
+        self.jobs = jobs
+
+    def _provider(self, key: str) -> RetainedGeometryTransport | MultiGeometryProvider:
+        if key in self.jobs and self.owned is not None:
+            return self.owned
+        return self.retained
+
+    def preflight(self, enrollment: PrelayoutStageEnrollment, request: StageRequest) -> bool:
+        return self._provider(request.operation_id).preflight(enrollment, request)
+
+    def lookup(
+        self, enrollment: PrelayoutStageEnrollment, request: StageRequest
+    ) -> StageResult | None:
+        provider = self._provider(request.operation_id)
+        result = provider.lookup(enrollment, request)
+        if (
+            result is not None
+            and result.status == "UNKNOWN"
+            and isinstance(provider, MultiGeometryProvider)
+        ):
+            return provider.reconcile(enrollment, request)
+        return result
+
+    def submit_once(
+        self, enrollment: PrelayoutStageEnrollment, request: StageRequest
+    ) -> StageResult:
+        return self._provider(request.operation_id).submit_once(enrollment, request)
+
+    def analysis_evidence(self, key: str, mode: Literal["dc", "ac"]) -> GeometryAnalysisEvidence:
+        return self._provider(key).analysis_evidence(key, mode)
+
+
+class OperatorCampaignBackend(PrelayoutNativeBackend):
+    geometry: RegisteredGeometry
+
+    def resume_geometry(
+        self, enrollment: PrelayoutStageEnrollment, request: StageRequest
+    ) -> StageResult:
+        if (
+            request.phase != "geometry"
+            or self._resolved(request) != enrollment
+            or request.operation_id not in self.geometry.jobs
+        ):
+            raise ValueError(
+                "detached continuation requires the original enrolled geometry request"
+            )
+        assert self.geometry.owned is not None
+        return self.geometry.owned.resume_reopen(enrollment, request)
 
 
 def operator_backend(
@@ -80,7 +171,25 @@ def operator_backend(
         anchor.binding.analysis_journal.resolve() != store.path.resolve()
     ):
         raise ValueError("campaign requires its pinned policy and registered durable journal")
-    geometry = RetainedGeometryTransport(inputs.definition, catalog.geometry)
+    owned = None
+    if catalog.geometry_writers:
+        if any(
+            catalog.enrollments[key].runner_sha256 != anchor.binding.runner_sha256
+            for key in catalog.geometry_writers
+        ):
+            raise ValueError("geometry enrollment belongs to a different installed runner")
+        owned = MultiGeometryProvider(
+            inputs.definition,
+            catalog.geometry_writers,
+            InstalledGeometryRunner(anchor),
+            store,
+            store.path.with_suffix(".geometry"),
+        )
+    geometry = RegisteredGeometry(
+        RetainedGeometryTransport(inputs.definition, catalog.geometry),
+        owned,
+        set(catalog.geometry_writers),
+    )
     slots = {}
     for key, item in catalog.analyses.items():
         slot = item.slot
@@ -95,7 +204,20 @@ def operator_backend(
             raise ValueError("analysis scope belongs to another resource domain")
         if slot.plan.analysis == "tran":
             raise ValueError("prelayout campaign supports DC/OP and AC")
+        if (
+            item.geometry_operation_id not in catalog.geometry
+            and item.geometry_operation_id not in catalog.geometry_writers
+        ):
+            raise ValueError("analysis refers to an unregistered geometry operation")
+        slots[key] = (slot, native)
+
+    def verify_geometry(key: str) -> None:
+        item = catalog.analyses[key]
+        slot = item.slot
+        assert slot.plan.analysis in ("dc", "ac")
         handoff = geometry.analysis_evidence(item.geometry_operation_id, slot.plan.analysis)
+        if slot.input_join:
+            slot.input_join.verified_diagnostic(slot.plan.analysis, handoff.saved_revision_sha256)
         if (
             handoff.conditions_sha256,
             handoff.geometry_artifact_sha256,
@@ -110,7 +232,7 @@ def operator_backend(
             inputs.definition.conditions_sha256,
             slot.geometry_receipt_sha256,
             slot.evidence.netlisted_dut_sha256,
-            slot.evidence.effective_input_sha256,
+            item.diagnostic_sha256,
             slot.evidence.save_receipt_sha256,
             slot.evidence.reopen_receipt_sha256,
             slot.evidence.netlist_receipt_sha256,
@@ -118,17 +240,34 @@ def operator_backend(
             slot.evidence.applied_device_values_sha256,
         ):
             raise ValueError("registered experiment differs from verified geometry inputs")
-        slots[key] = (slot, native)
-    backend = PrelayoutNativeBackend(
+
+    backend = OperatorCampaignBackend(
         PrelayoutNativeBackendIdentity(
             campaign_policy_sha256=catalog.campaign_policy_sha256,
             resource_domain_sha256=anchor.resource_domain_sha256,
             operator_context_sha256=anchor.context_sha256,
         ),
         store,
-        NativeAnalysisTransport(geometry, slots, catalog.op_sources, catalog.candidate_failures),
+        NativeAnalysisTransport(
+            geometry,
+            slots,
+            catalog.op_sources,
+            catalog.candidate_failures,
+            verify_geometry=verify_geometry,
+        ),
+        reviewed=catalog.enrollments,
     )
+    backend.geometry = geometry
     return backend, catalog
+
+
+def resume_geometry(
+    backend: PrelayoutNativeBackend, catalog: CampaignCatalog, request: StageRequest
+) -> StageResult:
+    entry = catalog.enrollments.get(request.operation_id)
+    if entry is None or not isinstance(backend, OperatorCampaignBackend):
+        raise ValueError("no reviewed owned geometry continuation for this request")
+    return backend.resume_geometry(entry, request)
 
 
 def enroll_next(

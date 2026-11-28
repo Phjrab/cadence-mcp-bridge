@@ -44,5 +44,6 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
             "serve",
             "prepare-geometry",
             "enroll",
+            "resume-geometry",
         ),
     )

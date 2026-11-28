@@ -216,14 +216,24 @@ def run_cli(args: argparse.Namespace) -> int:
             if args.action == "serve":
                 _serve(supervisor, inputs.campaign_id)
                 return 0
-            if args.action in ("run", "advance"):
+            if args.action in ("run", "advance", "resume-geometry"):
                 from cadence_mcp_bridge.prelayout_timing import trace_fixed_calls
 
                 with trace_fixed_calls(meter) as trace, meter.phase("orchestration"):
+                    if args.action == "resume-geometry":
+                        from cadence_mcp_bridge.prelayout_operator import resume_geometry
+
+                        if (
+                            native_backend is None
+                            or not state.pending
+                            or state.pending.phase != "geometry"
+                        ):
+                            raise ValueError("geometry recovery needs its pending native stage")
+                        resume_geometry(native_backend, catalog, state.pending)
                     state = drive(
                         supervisor,
                         inputs.campaign_id,
-                        steps=(1 if args.action == "advance" else 100),
+                        steps=(100 if args.action == "run" else 1),
                     )
                 transport_cost = {"transport": trace.snapshot()}
         with meter.phase("report"):

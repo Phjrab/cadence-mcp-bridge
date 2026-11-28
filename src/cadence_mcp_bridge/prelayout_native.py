@@ -425,28 +425,49 @@ def verify_prelayout_observations(
     reopened: PrelayoutObservation,
 ) -> None:
     """Verify exact saved/reopened snapshots from a single owned native edit."""
+    verify_prelayout_save_only(registration, plan, binding, before, saved)
+    if (
+        reopened.stage != "reopened"
+        or reopened.receipt_sha256 in (before.receipt_sha256, saved.receipt_sha256)
+        or (reopened.operation_id, reopened.plan_sha256, reopened.scope_sha256)
+        != (binding.operation_id, plan.plan_sha256, binding.scope_sha256)
+        or reopened.source_preservation_sha256 != binding.source_preservation_sha256
+        or reopened.footprint_sha256 != registration.source_footprint_sha256
+        or reopened.testbench_revision_sha256 != saved.testbench_revision_sha256
+        or saved.revision_sha256 != reopened.revision_sha256
+        or saved.devices != reopened.devices
+    ):
+        raise ValueError("save/reopen identity or source custody differs from the owned candidate")
+
+
+def verify_prelayout_save_only(
+    registration: PrelayoutNativeRegistration,
+    plan: PrelayoutNativePlan,
+    binding: PrelayoutOwnedBinding,
+    before: PrelayoutObservation,
+    saved: PrelayoutObservation,
+) -> None:
+    """Reject an invalid native save before dispatching the independently owned reopen."""
     _verified_plan(registration, plan)
     common = (binding.operation_id, plan.plan_sha256, binding.scope_sha256)
     if (
         binding.plan_sha256 != plan.plan_sha256
         or binding.owned_library == registration.devices[0].source_library
         or binding.owned_cell != registration.devices[0].source_cell
-        or (before.stage, saved.stage, reopened.stage) != ("baseline", "saved", "reopened")
-        or len({row.receipt_sha256 for row in (before, saved, reopened)}) != 3
+        or (before.stage, saved.stage) != ("baseline", "saved")
+        or before.receipt_sha256 == saved.receipt_sha256
         or any(
             (row.operation_id, row.plan_sha256, row.scope_sha256) != common
             or row.source_preservation_sha256 != binding.source_preservation_sha256
             or row.footprint_sha256 != registration.source_footprint_sha256
-            for row in (before, saved, reopened)
+            for row in (before, saved)
         )
         or before.revision_sha256 != binding.owned_view_tree_sha256
         or saved.revision_sha256 in (before.revision_sha256, registration.baseline.revision_sha256)
-        or saved.revision_sha256 != reopened.revision_sha256
-        or saved.devices != reopened.devices
     ):
-        raise ValueError("save/reopen identity or source custody differs from the owned candidate")
+        raise ValueError("save identity or source custody differs from the owned candidate")
     flat = registration.devices[0].testbench_cell == registration.devices[0].source_cell
-    for observation in (before, saved, reopened):
+    for observation in (before, saved):
         expected_bench = observation.revision_sha256 if flat else binding.owned_bench_tree_sha256
         if observation.testbench_revision_sha256 != expected_bench:
             raise ValueError("testbench changed across sizing stages")
@@ -646,9 +667,11 @@ class PrelayoutNativeBackend:
         identity: PrelayoutNativeBackendIdentity,
         store: AnalysisStore,
         transport: PrelayoutNativeStageTransport,
+        reviewed: Mapping[str, PrelayoutStageEnrollment] | None = None,
     ) -> None:
         self._store = store
         self._transport = transport
+        self._reviewed = reviewed
         self.binding_sha256 = canonical_digest(identity)
 
     def enroll(self, request: StageRequest, enrollment: PrelayoutStageEnrollment) -> None:
@@ -737,6 +760,14 @@ class PrelayoutNativeBackend:
 
     def available(self, request: StageRequest) -> bool:
         enrollment = self._resolved(request)
+        if self._reviewed is not None:
+            record = self._reviewed.get(request.operation_id)
+            if record is None:
+                return False
+            self._check_enrollment(request, record)
+            if enrollment != record:
+                self.enroll(request, record)
+                enrollment = record
         return enrollment is not None and self._transport.preflight(enrollment, request)
 
     def lookup(self, request: StageRequest) -> StageResult:

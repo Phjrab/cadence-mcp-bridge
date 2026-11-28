@@ -500,5 +500,22 @@ def test_native_stage_lookup_never_spends_and_submit_reuses_original_claim(tmp_p
     assert backend.submit(request).reason == "dispatch reply lost"
     assert reopened.lookup(request) == reopened.submit(request)
     assert transport.dispatches == 1
+    fresh_store = AnalysisStore(tmp_path / "reviewed.sqlite")
+    automatic = PrelayoutNativeBackend(
+        identity, fresh_store, transport, reviewed={request.operation_id: enrolled}
+    )
+    assert not automatic.available(later)
+    assert not fresh_store.path.exists()
+    assert automatic.available(request)
+    assert automatic.lookup(request) == reopened.lookup(request)
+    assert transport.dispatches == 1
+    conflicting = PrelayoutNativeBackend(
+        identity,
+        fresh_store,
+        transport,
+        reviewed={request.operation_id: enrolled.model_copy(update={"scope_sha256": "0" * 64})},
+    )
+    with pytest.raises(ValueError, match="cannot be replaced"):
+        conflicting.available(request)
     with pytest.raises(ValueError, match="different stage inputs"):
         backend.lookup(request.model_copy(update={"phase": "dc_op"}))

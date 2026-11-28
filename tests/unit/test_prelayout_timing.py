@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from cadence_mcp_bridge import _native_eda_worker as stock_worker
 from cadence_mcp_bridge import _prelayout_guest_timing as guest
 from cadence_mcp_bridge import operator_transport
 from cadence_mcp_bridge.prelayout_metrics import CostMeter
@@ -49,6 +50,37 @@ def test_prelaunch_failure_is_not_counted():
     with trace_fixed_calls(CostMeter()) as trace, pytest.raises(OSError):
         operator_transport.run_fixed(["no-such-transport-prelayout-118"], b"", dict(os.environ))
     assert trace.snapshot()["fixed_calls"] == {"ssh": 0, "local": 0}
+
+
+def test_observer_at_stock_program_launch_and_completion(tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    work.mkdir()
+    journal = SimpleNamespace(
+        job=str(tmp_path), work=str(work), operation_id="example", plan_sha="1" * 64
+    )
+    accounting = SimpleNamespace(sync_directory=lambda path: None)
+    worker = stock_worker.EdaWorker(SimpleNamespace(accounting=accounting), None, None, None, None)
+    session = SimpleNamespace(check=lambda: None)
+    popen = subprocess.Popen
+
+    def local_popen(argv, **kwargs):
+        kwargs.pop("preexec_fn")  # The Windows test process has no POSIX process group.
+        return popen(argv, **kwargs)
+
+    monkeypatch.setattr(stock_worker.subprocess, "Popen", local_popen)
+    monkeypatch.setattr(stock_worker.os, "setsid", lambda: None, raising=False)
+    monkeypatch.setattr(worker, "process_identity", lambda pid: pid)
+    monkeypatch.setattr(worker, "group_active", lambda process, identity: process.poll() is None)
+    monkeypatch.setattr(worker, "measure_live", lambda *args: None)
+    monkeypatch.setattr(worker, "size", lambda job: (1024, 1024, "digest"))
+    with guest.observe_worker(worker, "example", journal.plan_sha) as report:
+        worker.program(
+            session, journal, [sys.executable, "-I", "-c", "print(42)"], "netlist", 5, 8192
+        )
+    assert (work / "netlist.stdout").read_bytes().strip() == b"42"
+    (row,) = report["programs"]
+    assert row["outcome"] == "completed" and row["started"]
+    assert 0 <= row["observed_child_ns"] <= row["program_wall_ns"]
 
 
 class SampleWorker:

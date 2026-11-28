@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from hashlib import sha256
 from typing import Literal
 
@@ -14,6 +14,7 @@ from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.native_service import NativeOperationQuery, NativeOperationService
 from cadence_mcp_bridge.operator_operations import OperationPlan, OperationProgress
 from cadence_mcp_bridge.prelayout_campaign import StageRequest, StageResult
+from cadence_mcp_bridge.prelayout_input_join import ExecutedInputJoin
 from cadence_mcp_bridge.prelayout_metrics import ExperimentCache, ExperimentEvidence, result_digest
 from cadence_mcp_bridge.prelayout_native import (
     PrelayoutNativeStageTransport,
@@ -102,6 +103,7 @@ class AnalysisSlot(VariableModel):
     geometry_receipt_sha256: Digest
     plan: OperationPlan
     evidence: ExperimentEvidence
+    input_join: ExecutedInputJoin | None = None
     scalars: dict[LogicalId, ScalarSelector] = Field(default_factory=dict, max_length=64)
     op_fields: dict[LogicalId, OpSelector] = Field(default_factory=dict, max_length=448)
     op_registration: LogicalId | None = None
@@ -112,6 +114,10 @@ class AnalysisSlot(VariableModel):
 
     @model_validator(mode="after")
     def consistent(self) -> AnalysisSlot:
+        if self.input_join and self.evidence.effective_input_sha256 != (
+            self.input_join.executed_sha256 or self.input_join.normalized.sha256
+        ):
+            raise ValueError("experiment input differs from enrolled native input evidence")
         if self.plan.analysis not in ("dc", "ac") or (
             self.plan.resource_domain_sha256,
             self.plan.ledger_ref,
@@ -182,11 +188,13 @@ class NativeAnalysisTransport:
         slots: Mapping[str, tuple[AnalysisSlot, NativeOperationService]],
         op_sources: Mapping[str, DeviceOpSourceBinding],
         candidate_failures: Mapping[str, CandidateLocalFailure] | None = None,
+        verify_geometry: Callable[[str], None] | None = None,
     ) -> None:
         self.geometry = geometry
         self.slots = slots
         self.op_sources = op_sources
         self.candidate_failures = candidate_failures or {}
+        self.verify_geometry = verify_geometry
 
     def _slot(
         self, enrollment: PrelayoutStageEnrollment, request: StageRequest
@@ -218,6 +226,8 @@ class NativeAnalysisTransport:
             raise ValueError("analysis does not bind this candidate and original geometry receipt")
         if (request.phase, slot.plan.analysis) not in (("dc_op", "dc"), ("ac", "ac")):
             raise ValueError("analysis phase does not match fixed plan")
+        if self.verify_geometry is not None:
+            self.verify_geometry(request.operation_id)
         native.current()
         return slot, native
 
@@ -257,8 +267,14 @@ class NativeAnalysisTransport:
     ) -> StageResult | None:
         journal = native.lifecycle.store
         cache = ExperimentCache(journal)
-        match = cache.lookup(
-            request.operation_id, slot.evidence, expected_plan_sha256=slot.plan.plan_sha256
+        join = slot.input_join
+        prospective = join is not None and join.executed_sha256 is None
+        match = (
+            None
+            if prospective
+            else cache.lookup(
+                request.operation_id, slot.evidence, expected_plan_sha256=slot.plan.plan_sha256
+            )
         )
         rid = request.operation_id if match is None else str(match["execution_id"])
         plan = slot.plan.plan_sha256 if match is None else str(match["plan_sha256"])
@@ -304,21 +320,52 @@ class NativeAnalysisTransport:
                     reason=phase,
                     artifact_sha256=status.progress.provider_receipt_sha256,
                 )
-            report = await cache.capture_result(native, rid, plan, slot.evidence)
+            from cadence_mcp_bridge.result_reports import capture
+
+            report = await capture(native, rid, plan)
         else:
             from cadence_mcp_bridge.result_reports import capture
 
             report = await capture(native, rid, plan)
             if result_digest(report) != match["result_content_sha256"]:
                 raise ValueError("recaptured result differs from original indexed content")
+        evidence = slot.evidence
+        if join is not None:
+            if report.plan.analysis not in ("dc", "ac"):
+                raise ValueError("native input join requires a DC or AC report")
+            try:
+                join.verify(
+                    report.plan.analysis, report.execution_input_sha256, evidence.saved_dut_sha256
+                )
+            except FileNotFoundError:
+                return StageResult(
+                    operation_id=request.operation_id,
+                    request_sha256=slot.request_sha256,
+                    status="EXTRACTION_FAILED",
+                    artifact_sha256=report.extraction_receipt_sha256,
+                    reason="awaiting retained execution input witness",
+                )
+            projected = report.model_copy(
+                update={"execution_input_sha256": evidence.effective_input_sha256}
+            )
+            if conditions_digest(projected) != evidence.report_conditions_sha256:
+                raise ValueError("execution differs from enrolled measurement conditions")
+            evidence = evidence.model_copy(
+                update={
+                    "effective_input_sha256": report.execution_input_sha256,
+                    "report_conditions_sha256": conditions_digest(report),
+                }
+            )
         if _scientific_plan(report.plan) != _scientific_plan(slot.plan) or (
             report.execution_input_sha256,
             conditions_digest(report),
         ) != (
-            slot.evidence.effective_input_sha256,
-            slot.evidence.report_conditions_sha256,
+            evidence.effective_input_sha256,
+            evidence.report_conditions_sha256,
         ):
             raise ValueError("authenticated result differs from the verified input and conditions")
+        if match is None:
+            cache._record_verified(report, evidence)
         metrics = _scalars(slot, report)
         missing = sorted(slot.scalars.keys() - metrics.keys())
         op: dict[str, float] = {}

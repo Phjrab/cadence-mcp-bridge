@@ -1,6 +1,8 @@
 """Fixed operator plans, true journal replay, and authenticated finite failure disposition."""
 
 import asyncio
+import hashlib
+import json
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
@@ -19,7 +21,9 @@ from cadence_mcp_bridge.prelayout_analysis import (
     _scalars,
 )
 from cadence_mcp_bridge.prelayout_campaign import StageRequest
+from cadence_mcp_bridge.prelayout_input_join import ExecutedInputJoin
 from cadence_mcp_bridge.prelayout_native import PrelayoutStageEnrollment
+from cadence_mcp_bridge.prelayout_retained import ReportLeaf
 from cadence_mcp_bridge.prelayout_search import SearchProposal
 from cadence_mcp_bridge.variable_contracts import canonical_digest
 
@@ -106,6 +110,64 @@ def test_fresh_submit_uses_current_plan_and_cache_hits_never_spend(configured):
     with pytest.raises(ValueError, match="recaptured result"):
         transport.lookup(other_entry, second)
     assert len(provider.calls) == 1
+
+
+def test_fresh_solver_timestamp_joins_diagnostic_after_terminal_without_resubmit(
+    configured, tmp_path
+):
+    native, initial, raw = seed(configured)
+    normalized = b"// Generated on: old\nparameters BIAS=0.32\n"
+    executed = normalized.replace(b"old", b"new")
+    def digest(data):
+        return hashlib.sha256(data).hexdigest()
+
+    raw["execution_input_sha256"] = digest(executed)
+    projected = make_report(initial, raw).model_copy(
+        update={"execution_input_sha256": digest(normalized)}
+    )
+    proof = evidence(projected)
+
+    def leaf(name, data):
+        path = tmp_path / name
+        path.write_bytes(data)
+        return ReportLeaf(path=path, sha256=digest(data))
+
+    custody = leaf(
+        "model.json",
+        json.dumps(
+            {
+                "source_views": {"dut": proof.saved_dut_sha256},
+                "validated_modes": {
+                    "dc": {
+                        "raw_sha256": "c" * 64,
+                        "normalized_model_only_sha256": digest(normalized),
+                    }
+                },
+            }
+        ).encode(),
+    )
+    join = ExecutedInputJoin(
+        diagnostic_sha256="c" * 64,
+        normalized=leaf("normalized.scs", normalized),
+        model_custody=custody,
+        executed_path=tmp_path / "used.scs",
+    )
+    request, slot, entry = stage(initial.plan, proof)
+    slot = AnalysisSlot.model_validate({**dict(slot), "input_join": join})
+    entry = entry.model_copy(update={"scope_sha256": canonical_digest(slot)})
+    provider = SyntheticProvider(native.context)
+    native.lifecycle.provider = provider
+    provider.phase = "SUCCEEDED"
+
+    async def retained(rid, plan):
+        return provider.jobs[rid], {**raw, "operation_id": rid, "plan_sha256": plan.plan_sha256}
+
+    native.provider.report_result = AsyncMock(side_effect=retained)
+    transport = NativeAnalysisTransport(Mock(), {request.operation_id: (slot, native)}, {})
+    assert transport.submit_once(entry, request).status == "EXTRACTION_FAILED"
+    join.executed_path.write_bytes(executed)
+    assert transport.lookup(entry, request).status == "SUCCEEDED"
+    assert provider.authorizations == 1 and len(provider.calls) == 1
 
 
 def test_wrong_plan_receipt_and_conditions_cannot_authorize_new_work(configured):
