@@ -86,6 +86,17 @@ def test_only_opt_in_bundle_changes_provider_source():
     )
 
 
+def test_public_geometry_ledger_ref_resolves_to_the_stock_private_counter():
+    guest = {"__name__": "_test_registered_geometry_guest"}
+    exec(compile(source_assets(prelayout_geometry=True)["provider.py"], "provider", "exec"), guest)
+    from cadence_mcp_bridge import _shared_reservations as accounting
+
+    matches = guest["_g_ledger_matches"]
+    assert matches("shared-ledger", "sim-mcp-v2-jobs/counter.json", accounting)
+    assert not matches("sim-mcp-v2-jobs/counter.json", "sim-mcp-v2-jobs/counter.json", accounting)
+    assert not matches("shared-ledger", "jobs/unrelated-counter.json", accounting)
+
+
 def test_two_phases_have_balanced_fixed_only_templates():
     registration, _, _, plan, binding, *_ = fixture()
     assets = geometry_phase_assets(registration, plan, binding, "AmplifierTb")

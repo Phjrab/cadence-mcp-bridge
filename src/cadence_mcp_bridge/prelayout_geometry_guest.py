@@ -70,6 +70,12 @@ def _g_doc(raw):
     return value
 
 
+def _g_ledger_matches(public_ref, observed_path, accounting):
+    # The public logical reference and the stock private counter path have
+    # different spellings. Neither may be used as a caller-selected path.
+    return public_ref == accounting.LEDGER_REF and observed_path == accounting.LEDGER
+
+
 def _g_absolute(path):
     _g_need(
         isinstance(path, _G_TEXT)
@@ -883,7 +889,7 @@ class _GeometryAction(object):
                 uid == os.getuid()
                 and root == self.root
                 and domain["resource_domain_sha256"] == self.frame["resource_domain_sha256"]
-                and domain["ledger_ref"] == self.frame["ledger_ref"],
+                and _g_ledger_matches(self.frame["ledger_ref"], domain["ledger_ref"], self.acct),
                 "resource_domain",
             )
             approval = self.root + "/prelayout-geometry-grants-v1/" + self.scope["approval_sha256"]
