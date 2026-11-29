@@ -28,5 +28,7 @@ python -m cadence_mcp_bridge @example report
 
 - [소자 범위, 목표, 선택 기준](search-definitions.md)
 - [응답 크기와 시간 측정 방법](retained-costs.md)
+- [한 명령으로 후보 평가·재개](../../prelayout-workflow.md)
+- [실행 전 가설 저장과 실측 후 판정](sizing-decisions.md)
 - [원격 왕복과 실행 단계별 계측](operation-timing.md)
 - [스케메틱 배치, 배선, 화면 영역과 검증](../../SCHEMATIC_READABILITY.md)

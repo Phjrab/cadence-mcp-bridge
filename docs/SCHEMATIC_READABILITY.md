@@ -16,6 +16,10 @@ The profile groups instances by stage and assigns relative rows and columns. Ori
 
 ## What the checks observe
 
+### Compact OTA and other analog cells
+
+Overview estimates use the canvas size, actual D/S contact span, and instance-note height. The host SVG uses measured contact locations for its simplified MOS outlines. Its stage detail crops include the corresponding annotation lanes. Capture the reopened editor for actual color, text size and pixel visibility. Compare a differential-group detail and a whole-circuit overview at equal viewport sizes before and after editing. Keep separate records for saved OA checks, independently generated netlist equivalence and screen observations.
+
 The planner treats symbols and conservative label extents as obstacles, reserves contact escapes, and routes local signals as connected Manhattan trees. Power, common bias and distant nets may have named islands. Every island must include a declared terminal and live label. A separate host graph check rejects orphan conductors, unnamed islands, shorts, ambiguous T contacts and positive-length overlaps. Crossings across different nets are legal only in the interiors of two perpendicular conductors.
 
 The native writer creates the planned segments using `schCreateWire` and attaches their names with `schCreateWireLabel`. After `schCheck`, every terminal net must match the definition. The reader opens the saved view read-only, compares observed per-net horizontal and vertical coverage, physical labels, screen-independent symbol positions and pin centers. Collinear OA line splits and merges with identical electrical names preserve the coverage. Shorts, gaps, off-grid conductors and extra wire length fail. Existing effective Spectre-input comparison is a further independent check.
