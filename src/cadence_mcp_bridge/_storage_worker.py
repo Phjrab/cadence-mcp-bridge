@@ -474,7 +474,7 @@ def fresh_ledger(io, root, counter, lock_held=True):
     if anchor["schema_version"] == 1:
         registry = private_directory(io, root, "reservation-identity")
         try:
-            for version in (7, 8, 9, 10, 11, 12, 13):
+            for version in (7, 8, 9, 10, 11, 12, 13, 14):
                 try:
                     read_json(io, registry, "result-policy-v%d.json" % version, 8192, private=True)
                 except OSError as failure:
