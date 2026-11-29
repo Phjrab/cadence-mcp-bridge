@@ -33,4 +33,4 @@ The private site package provides a data-only preparation command. Its input dec
 
 Its output identifies the immutable manifest, journal and two candidate-scoped approval requests. The site's authorized operator provisions these before the first execution. Keep the manifest and journal together when restarting. Both approvals expire at the supplied time and bind the same candidate.
 
-The registered host supports up to 29 designs and the existing native limit of 48 routes. Each new candidate needs two capacity slots and the live gate checks bytes, storage, exact incumbent material and expiry. A matching schema capacity alone does not enroll a candidate or reserve simulation time.
+The v4 measurement registry supports up to 33 designs and 48 routes. The paper campaign uses 25 existing designs and up to eight additional transient benches. An OTA candidate with DC and AC uses two routes. The live gate checks the actual registration size, available storage, incumbent identities and grant expiry.
