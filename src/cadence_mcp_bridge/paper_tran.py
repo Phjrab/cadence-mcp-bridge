@@ -168,6 +168,8 @@ async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> di
     if previous := journal.result():
         return dict(previous, cache_hit=True)
     route = _route(case)
+    if route.get("reader", {}).get("schema_version") == 4 and case.measurements:
+        raise ValueError("full waveform queries require a dense reader or a separate PSF read")
     if stage := case.generation:
         service = registered_research_generation(
             stage.context.resolve(), leaf_bytes(stage.registration), stage.enrollment_directory
@@ -251,6 +253,29 @@ async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> di
 
 def run_cli(args: argparse.Namespace) -> int:
     try:
+        if args.tran_action in ("bit-reader", "bits"):
+            from cadence_mcp_bridge.paper_clock_bits import (
+                FRAME_BYTES,
+                ClockBitPlan,
+                read_clock_bits,
+                render_clock_reader,
+            )
+
+            bit_plan = ClockBitPlan.model_validate_json(
+                _read_op_artifact(args.plan.absolute(), args.sha256, limit=1 << 20)
+            )
+            if args.tran_action == "bits":
+                frame = _read_op_artifact(
+                    args.frame.absolute(), args.frame_sha256, limit=FRAME_BYTES
+                )
+                result = read_clock_bits(bit_plan, frame, args.frame_sha256)
+                print(json.dumps(result, allow_nan=False))
+            else:
+                program = render_clock_reader(bit_plan).encode("ascii")
+                with args.output.open("xb") as output_file:
+                    output_file.write(program)
+                print(json.dumps({"reader_sha256": hashlib.sha256(program).hexdigest()}))
+            return 0
         if args.tran_action in ("registry", "registry-schema"):
             from cadence_mcp_bridge.paper_tran_registry import TranRegistryGroup, compile_tran_group
 

@@ -325,7 +325,14 @@ class ReaderDefinition(VariableModel):
     nodes: Annotated[tuple[NodeSignal, ...], Field(min_length=1, max_length=8)]
     sources: Annotated[tuple[SourceSignal, ...], Field(max_length=8)]
     transfer: TransferSignal | None
-    maximum_samples: Annotated[int, Field(ge=2, le=4096)]
+    maximum_samples: Annotated[int, Field(ge=2, le=65536)]
+    saved_summary_only: bool = False
+
+    @model_validator(mode="after")
+    def sample_limit(self) -> Self:
+        if self.saved_summary_only != (self.maximum_samples > 4096):
+            raise ValueError("large saved PSF requires a summary-only reader")
+        return self
 
 
 def assemble(
@@ -383,14 +390,15 @@ def assemble(
             json.dumps(
                 dict(
                     schema_version=(
-                        3 if definition.maximum_samples > 256
+                        4 if definition.saved_summary_only
+                        else 3 if definition.maximum_samples > 256
                         else 2 if ade.inputs.analysis == "tran" and definition.sources else 1
                     ),
                     design_id=ade.design_id,
                     analysis_id=ade.analysis_id,
                     ade_registration_sha256=canonical_digest(ade),
                     measurement_contract_sha256=canonical_digest(measurement),
-                    **definition.model_dump(mode="json"),
+                    **definition.model_dump(mode="json", exclude={"saved_summary_only"}),
                 )
             )
         )

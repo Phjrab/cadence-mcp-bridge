@@ -19,7 +19,7 @@ from cadence_mcp_bridge.native_registration import (
     RegistrationProbeRequest,
     assemble,
 )
-from cadence_mcp_bridge.native_runtime import NativeRegistration, bundle, projection
+from cadence_mcp_bridge.native_runtime import NativeRegistration, bundle, projection, source_assets
 from cadence_mcp_bridge.onboarding import _local_path
 from cadence_mcp_bridge.prelayout_operator import ContextPin
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
@@ -44,6 +44,7 @@ class TranRegistryGroup(VariableModel):
     incumbent_declaration: ReportLeaf
     incumbent_compiled: ReportLeaf
     prelayout_geometry: bool = False
+    tran_summary: bool = False
     cases: Annotated[tuple[ObservedTranRoute, ...], Field(min_length=1, max_length=8)]
 
     @model_validator(mode="after")
@@ -120,11 +121,22 @@ def _prepare(group: TranRegistryGroup, stage: Path) -> dict[str, Any]:
     path = stage / "registration.json"
     path.write_bytes(_canonical(declaration))
     native = stage / "native-reviewed"
-    built = bundle(context, path, native, prelayout_geometry=group.prelayout_geometry)
+    built = bundle(
+        context, path, native, prelayout_geometry=group.prelayout_geometry,
+        tran_summary=group.tran_summary,
+    )
     successor = json.loads((native / "manifest.json").read_bytes())
     if successor["files"]["registration.json"]["bytes"] > installer.LIMIT:
         raise ValueError("compiled registration exceeds the native installer's file bound")
     replaced = {**successor["files"], "registration.json": manifest["files"]["registration.json"]}
+    changes = sorted(k for k, v in replaced.items() if manifest["files"].get(k) != v)
+    if group.tran_summary and changes:
+        if changes != ["rendering.py", "worker.py"]:
+            raise ValueError("unexpected summary capability upgrade")
+        prior_assets = source_assets(prelayout_geometry=group.prelayout_geometry)
+        for key in changes:
+            raw = prior_assets[key]
+            replaced[key] = {"sha256": _sha(raw), "bytes": len(raw)}
     if replaced != manifest["files"] or (native / "registration.json").read_bytes() != _canonical(
         projected
     ):
@@ -140,6 +152,7 @@ def _prepare(group: TranRegistryGroup, stage: Path) -> dict[str, Any]:
         "routes": len(rows),
         "declaration_sha256": _sha(path.read_bytes()),
         "compiled_sha256": successor["registration_sha256"],
+        "changed_executables": changes,
         "case_sha256": _sha(_canonical(group.model_dump(mode="json"))),
         "operation_ids": [c.operation_id for c in group.cases],
         "native_effects": 0,

@@ -350,11 +350,15 @@ def build_parser() -> argparse.ArgumentParser:
     native_actions = native.add_subparsers(dest="native_action", required=True)
     native_actions.add_parser("schema")
     native_bundle = native_actions.add_parser("bundle")
+    native_bundle.add_argument("--tran-summary", action="store_true")
+    native_bundle.add_argument("--prelayout-geometry", action="store_true")
     for field in ("settings", "registration", "output"):
         native_bundle.add_argument("--" + field, type=Path, required=True)
     native_bundle.add_argument("--context", required=True)
     for name in ("stage", "activate", "inspect", "revoke", "update", "preflight"):
         command = native_actions.add_parser(name)
+        command.add_argument("--tran-summary", action="store_true")
+        command.add_argument("--prelayout-geometry", action="store_true")
         command.add_argument("--bundle", type=Path, required=True)
         command.add_argument("--expected-manifest-sha256", required=True)
         if name not in ("inspect", "preflight"):
@@ -804,6 +808,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     arguments.native_action,
                     getattr(arguments, "operator_authority", None),
                     getattr(arguments, "previous_manifest_sha256", None),
+                    tran_summary=arguments.tran_summary,
+                    prelayout_geometry=arguments.prelayout_geometry,
                 )
             else:
                 context = next(
@@ -816,7 +822,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 if context is None:
                     raise OperationRejected("native_runtime_unknown_context")
-                native_result = bundle(context, arguments.registration, arguments.output)
+                native_result = bundle(
+                    context, arguments.registration, arguments.output,
+                    tran_summary=arguments.tran_summary,
+                    prelayout_geometry=arguments.prelayout_geometry,
+                )
         except (
             OSError,
             ValueError,

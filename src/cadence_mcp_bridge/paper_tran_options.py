@@ -26,6 +26,15 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     registry.add_argument("--sha256", required=True)
     registry.add_argument("--output", type=Path, required=True)
     commands.add_parser("registry-schema", help="Describe the required registration inputs.")
+    for name in ("bit-reader", "bits"):
+        bit = commands.add_parser(name)
+        bit.add_argument("--plan", type=Path, required=True)
+        bit.add_argument("--sha256", required=True)
+        if name == "bit-reader":
+            bit.add_argument("--output", type=Path, required=True)
+        else:
+            bit.add_argument("--frame", type=Path, required=True)
+            bit.add_argument("--frame-sha256", required=True)
     for name in ("reader", "metrics"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--plan", type=Path, required=True)
