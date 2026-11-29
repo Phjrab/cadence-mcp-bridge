@@ -811,6 +811,8 @@ def retained_successor_snapshot(value, root, lock, version):
         controls.append(os.path.join(registry, accounting.RESULT_POLICY_V10_FILE))
     if version >= 13:
         controls.append(os.path.join(registry, accounting.RESULT_POLICY_V11_FILE))
+    if version >= 14:
+        controls.append(os.path.join(registry, accounting.RESULT_POLICY_V12_FILE))
     seal = os.path.join(registry, "legacy-seal.json")
     if os.path.lexists(seal):
         controls.append(seal)
@@ -1007,6 +1009,8 @@ def main():
         "apply-result-limit-v12",
         "plan-result-limit-v13",
         "apply-result-limit-v13",
+        "plan-result-limit-v14",
+        "apply-result-limit-v14",
     ):
         raise ValueError("fixed_existing_migration_command_required")
     if os.name != "posix":
@@ -1045,6 +1049,10 @@ def main():
         result = retained_successor_plan(data, assets, 13)
     elif sys.argv[1] == "apply-result-limit-v13":
         result = apply_retained_successor(data, assets, 13)
+    elif sys.argv[1] == "plan-result-limit-v14":
+        result = retained_successor_plan(data, assets, 14)
+    elif sys.argv[1] == "apply-result-limit-v14":
+        result = apply_retained_successor(data, assets, 14)
     elif sys.argv[1] in ("inventory-existing", "inventory-legacy-seal"):
         result = plan(data, assets, sys.argv[1] == "inventory-legacy-seal")
     else:

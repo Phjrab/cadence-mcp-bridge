@@ -74,6 +74,12 @@ RESULT_POLICY_V13_SHA = "147b7dc8c204db61c8c90f926bb032ef03030de164083be02eb9f95
 RESULT_POLICY_V13_BASELINE = {
     "campaign_id": "AUTO-PHASE-01", "count": 151, "result_reserved_bytes": 18158190592,
 }
+RESULT_POLICY_V14_FILE = "result-policy-v14.json"
+RESULT_POLICY_V14_BYTES = 18289262592
+RESULT_POLICY_V14_SHA = "cd83b00635b60375ec71c5d2f7b0c553b9f4ca738a8bab0def246997ff4373d1"
+RESULT_POLICY_V14_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 155, "result_reserved_bytes": 18174967808,
+}
 RETAINED_SUCCESSORS = {
     7: (RESULT_POLICY_V7_FILE, RESULT_POLICY_V7_SHA, RESULT_POLICY_V7_BYTES,
         RESULT_POLICY_V7_BASELINE, RESULT_POLICY_FILE, MAX_POLICY_BYTES),
@@ -89,6 +95,8 @@ RETAINED_SUCCESSORS = {
          RESULT_POLICY_V12_BASELINE, RESULT_POLICY_V11_FILE, RESULT_POLICY_V11_BYTES),
     13: (RESULT_POLICY_V13_FILE, RESULT_POLICY_V13_SHA, RESULT_POLICY_V13_BYTES,
          RESULT_POLICY_V13_BASELINE, RESULT_POLICY_V12_FILE, RESULT_POLICY_V12_BYTES),
+    14: (RESULT_POLICY_V14_FILE, RESULT_POLICY_V14_SHA, RESULT_POLICY_V14_BYTES,
+         RESULT_POLICY_V14_BASELINE, RESULT_POLICY_V13_FILE, RESULT_POLICY_V13_BYTES),
 }
 LEGACY_BASE_COUNT = 21
 LEGACY_BASE_BYTES = 1611661312
@@ -254,7 +262,7 @@ def counter_shape(value, manifest=None):
     # A retained journal parses immutable historical counters without consulting
     # today's policy. Live state separately enforces the effective ceiling.
     shape(value, 32, 3088056320,
-          RESULT_POLICY_V13_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V14_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def marker_shape(value, manifest=None):
@@ -264,7 +272,7 @@ def marker_shape(value, manifest=None):
     # starting at the first post-reservation22 /1,745,879,040 values. The
     # unincremented policy baseline is never a valid attempt-reserved marker.
     shape(value, 22, 1745879040,
-          RESULT_POLICY_V13_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V14_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def open_lock(root):
@@ -461,10 +469,13 @@ def effective_policy(root, manifest):
     v11 = os.path.join(root, REGISTRY, RESULT_POLICY_V11_FILE)
     v12 = os.path.join(root, REGISTRY, RESULT_POLICY_V12_FILE)
     v13 = os.path.join(root, REGISTRY, RESULT_POLICY_V13_FILE)
+    v14 = os.path.join(root, REGISTRY, RESULT_POLICY_V14_FILE)
     if manifest["schema_version"] == 2:
-        if any(os.path.lexists(p) for p in (path, v7, v8, v9, v10, v11, v12, v13)):
+        if any(os.path.lexists(p) for p in (path, v7, v8, v9, v10, v11, v12, v13, v14)):
             raise ValueError("reservation_retained_policy_on_fresh_domain")
         return manifest["policy"]
+    if os.path.lexists(v14) and not os.path.lexists(v13):
+        raise ValueError("reservation_retained_v14_predecessor")
     if os.path.lexists(v13) and not os.path.lexists(v12):
         raise ValueError("reservation_retained_v13_predecessor")
     if os.path.lexists(v12) and not os.path.lexists(v11):
@@ -525,7 +536,7 @@ def effective_policy(root, manifest):
     policy["result_ceiling_bytes"] = MAX_POLICY_BYTES
     for version, prior, successor in (
         (7, path, v7), (8, v7, v8), (9, v8, v9), (10, v9, v10), (11, v10, v11), (12, v11, v12),
-        (13, v12, v13),
+        (13, v12, v13), (14, v13, v14),
     ):
         if os.path.lexists(successor):
             retained_successor(root, manifest, prior, successor, version)
@@ -604,7 +615,7 @@ def audit(root, counter, manifest, manifest_sha):
     entries = os.listdir(registry)
     policy_files = (RESULT_POLICY_V7_FILE, RESULT_POLICY_V8_FILE, RESULT_POLICY_V9_FILE,
                     RESULT_POLICY_V10_FILE, RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE,
-                    RESULT_POLICY_V13_FILE)
+                    RESULT_POLICY_V13_FILE, RESULT_POLICY_V14_FILE)
     maximum_entries = 501 + sum(name in entries for name in policy_files)
     if len(entries) > maximum_entries:
         raise ValueError("reservation_identity_inventory_limit")
@@ -614,6 +625,7 @@ def audit(root, counter, manifest, manifest_sha):
             "manifest.json", "legacy-seal.json", RESULT_POLICY_FILE, RESULT_POLICY_V7_FILE,
             RESULT_POLICY_V8_FILE, RESULT_POLICY_V9_FILE, RESULT_POLICY_V10_FILE,
             RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE, RESULT_POLICY_V13_FILE,
+            RESULT_POLICY_V14_FILE,
         ):
             continue
         op = entry[:-5] if entry.endswith(".json") else ""

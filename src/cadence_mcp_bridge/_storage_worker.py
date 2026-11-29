@@ -851,6 +851,7 @@ def snapshot(io, root, is_active, lock_held=True, native_generic=False):
             versions = {
                 17179869184: 3, 17381195776: 4, 17632854016: 5, 17767071744: 6,
                 18169724928: 7, 18183356416: 8, 18200133632: 9, 18222153728: 10,
+                18289262592: 11,
             }
             version = versions[policy["result_ceiling_bytes"]]
     value = dict(
