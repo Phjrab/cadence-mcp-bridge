@@ -28,3 +28,17 @@ Reports use all verified samples when computing extrema, time-weighted means, th
 For a separate read of an existing PSF the `paper-tran reader` action emits a fixed OCEAN program from a pinned `TranVectorPlan`. That plan names the original operation, executed input, terminal receipt, PSF tree and bounded signals. The site operator must independently establish those identities and admit the read. `paper-tran metrics` reads the resulting closed vector file locally, checks its digest and ordered time axis, and applies a matching transient query.
 
 On a repeated read, pass the previous `original_result_sha256` via `--if-result-sha256`. A matching checkpoint returns `UNCHANGED`, the operation ID and the original result digest. A different digest returns the available metrics.
+
+## Register a group of measured circuits
+
+An operator can assemble up to eight transient routes in a single local package. Each case needs a sealed source cell and ADE state, an original diagnostic Spectre input, a stock registration observation, a reader definition and the criterion selected before simulation. The operator first adds the corresponding design, variable, analysis and measurement declarations to a local grantless compiler context. That context pins the active predecessor runtime and the approved PDK and environment.
+
+```sh
+cadence-mcp-bridge native-registration observe --settings compiler.json --context lab --request probe.json --output observation.json
+cadence-mcp-bridge paper-tran registry-schema
+cadence-mcp-bridge paper-tran registry --group group.json --sha256 "$GROUP_SHA256" --output next-runtime
+```
+
+Perform the observation once per physical case and keep the original files. `group.json` names the compiler settings, context ID and context digest, plus the three incumbent artifacts: the native manifest, typed declaration and compiled registration. Each file reference contains an absolute `path` and the SHA-256 of the original bytes. A case contains its UUIDv4, references to the criterion, probe, observation, reader and diagnostic input, and both measured source and ADE tree digests. The schema command prints the complete input format. Set `prelayout_geometry` to the incumbent package's value to retain its executable assets.
+
+The command validates every case against the registered conditions and compares the surviving routes and packaged executables to the predecessor. A successful run publishes the declaration, native package and a proof with route counts and content digests together in a fresh directory. The independent site operator applies the reviewed package, confirms each finite grant and uses `paper-tran run` with the approved operation ID. Using this path on a new installation requires access to the actual PDK, source views, ADE state, authorized stock collector and installed native operator.

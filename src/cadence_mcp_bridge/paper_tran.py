@@ -251,6 +251,17 @@ async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> di
 
 def run_cli(args: argparse.Namespace) -> int:
     try:
+        if args.tran_action in ("registry", "registry-schema"):
+            from cadence_mcp_bridge.paper_tran_registry import TranRegistryGroup, compile_tran_group
+
+            if args.tran_action == "registry-schema":
+                print(json.dumps(TranRegistryGroup.model_json_schema()))
+                return 0
+            group = TranRegistryGroup.model_validate_json(
+                _read_op_artifact(args.group.absolute(), args.sha256, limit=1 << 20)
+            )
+            print(json.dumps(compile_tran_group(group, args.output), allow_nan=False))
+            return 0
         if args.tran_action == "run":
             case = TranCase.model_validate_json(
                 _read_op_artifact(args.recipe.absolute(), args.sha256, limit=1 << 20)

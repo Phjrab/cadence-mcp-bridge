@@ -19,6 +19,13 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--execute", action="store_true")
     mode.add_argument("--if-result-sha256", help="Return only the receipt for an unchanged result.")
+    registry = commands.add_parser(
+        "registry", help="Compile a group of observed transient routes locally."
+    )
+    registry.add_argument("--group", type=Path, required=True)
+    registry.add_argument("--sha256", required=True)
+    registry.add_argument("--output", type=Path, required=True)
+    commands.add_parser("registry-schema", help="Describe the required registration inputs.")
     for name in ("reader", "metrics"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--plan", type=Path, required=True)
