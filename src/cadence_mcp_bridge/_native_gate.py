@@ -23,7 +23,8 @@ PLAN_KEYS = (
     "accounting",
 )
 BINDINGS = ("environment_sha256", "design_sha256", "pdk_sha256")
-AGGREGATE_OCCUPANCY_MAX_NODES = 16384
+# Shared by the native and legacy job trees. Completed jobs remain part of the scan.
+AGGREGATE_OCCUPANCY_MAX_NODES = 32768
 
 
 class ConfirmedGate(object):
