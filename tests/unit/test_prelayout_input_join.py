@@ -3,8 +3,31 @@ import json
 
 import pytest
 
-from cadence_mcp_bridge.prelayout_input_join import ExecutedInputJoin
+from cadence_mcp_bridge.prelayout_input_join import ExecutedInputJoin, _electrical_lines
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf
+
+
+@pytest.mark.parametrize("mode", ["dc", "ac"])
+def test_scope_scratch_alias_to_generated_top_cell(mode):
+    def deck(library, cell):
+        return (
+            f"// Design library name: {library}\n// Design cell name: Grel_{cell}\n"
+            "// Design view name: schematic\n// Library name: OwnedOta\n"
+            "// Cell name: OTA\n// View name: schematic\nsubckt OTA p n\nends OTA\n"
+            f"// Library name: {library}\n// Cell name: Grel_{cell}\n// View name: schematic\n"
+            "DUT (p n) OTA\n"
+        ).encode()
+
+    native = deck("MCP_GREL_Work", "9a419e2f_04fa_4572_b51e_92d96e553614")
+    diag = deck(f"MCP_Prelayout_{mode.upper()}", "38568a72_a4c6_48d5_a72a_1c009ccb6b00")
+    expected = _electrical_lines(diag, mode, diagnostic=True)
+    assert expected == _electrical_lines(native, mode)
+    assert expected != _electrical_lines(native.replace(b"OwnedOta", b"OtherOta"), mode)
+    assert expected != _electrical_lines(
+        native.replace(b"Cell name: OTA", b"Cell name: FAKE"), mode
+    )
+    assert expected != _electrical_lines(native.replace(b"(p n)", b"(n p)"), mode)
+    assert expected != _electrical_lines(diag, "ac" if mode == "dc" else "dc", diagnostic=True)
 
 
 def test_model_only_witness_and_actual_solver_bytes_are_separately_required(tmp_path):

@@ -21,6 +21,7 @@ from cadence_mcp_bridge.prelayout_native import (
     PrelayoutObservation,
     PrelayoutOwnedBinding,
     PrelayoutStageEnrollment,
+    _ota_bench_projection,
     compile_search_candidate,
     plan_prelayout_native,
     prepare_prelayout_edit_program,
@@ -316,6 +317,25 @@ def test_actual_deck_requires_every_mos_and_exact_conditions(mode):
                 deck(mode),
                 mutation,
             )
+
+
+def test_ota_retarget_keeps_every_bench_row_and_control_at_its_position():
+    before = ["subckt self_cascode_ota_17mos VDD VSS inn inp out", "ends self_cascode_ota_17mos"]
+    dut = "DUT (vdd 0 inn inp out) self_cascode_ota_17mos"
+    others = [
+        "VSUP (vdd 0) vsource dc=1 type=dc",
+        "VINN (inn 0) vsource dc=500m mag=-500m",
+        "VINP (inp 0) vsource dc=500m mag=500m",
+        "CL (out 0) capacitor c=0.000000000001",
+    ]
+    options = ["simulatorOptions options temp=27"]
+    baseline = before + [dut] + others + options
+    retarget = before + others + [dut] + options
+    assert _ota_bench_projection(retarget) == baseline
+    assert _ota_bench_projection(before + others[::-1] + [dut] + options) != baseline
+    assert _ota_bench_projection(before + others + options + [dut]) != baseline
+    wrong = [line.replace("mag=-500m", "mag=500m") for line in retarget]
+    assert _ota_bench_projection(wrong) != baseline
 
 
 def test_search_join_recompiles_group_ratio_and_preserves_finite_points():

@@ -39,6 +39,7 @@ from cadence_mcp_bridge.registered_mos_sizing import (
     plan_registered_mos_sizing,
     verify_mos_sizing_save,
 )
+from cadence_mcp_bridge.registered_ota_mos_sizing import _project_ota_bench_order
 from cadence_mcp_bridge.schematic_plan import RevisionBinding
 from cadence_mcp_bridge.variable_contracts import (
     BindingName,
@@ -603,8 +604,27 @@ def verify_prelayout_netlist(
         else:
             _mask_one_device(fixed_original, before_lines, path)
             _mask_one_device(fixed_actual, after_lines, path)
+    assert fixed_original is not None and fixed_actual is not None
+    if (
+        registration.baseline.revision.design_id == "ota17-baseline"
+        and len(registration.devices) == 17
+        and registration.devices[0].source_cell == "self_cascode_ota_17mos"
+        and registration.devices[0].testbench_cell == "self_cascode_ota_tb"
+        and registration.devices[0].target.netlist_path.startswith("DUT/")
+    ):
+        fixed_original = _ota_bench_projection(fixed_original)
+        fixed_actual = _ota_bench_projection(fixed_actual)
     if fixed_original != fixed_actual:
         raise ValueError("candidate changed fixed Netlist statements or hierarchy")
+
+
+def _ota_bench_projection(statements: list[str]) -> list[str]:
+    """Retain every statement; HNL can place the retargeted DUT last in the OTA bench."""
+    end = "ends self_cascode_ota_17mos"
+    if statements.count(end) != 1:
+        raise ValueError("expected one registered OTA definition")
+    position = statements.index(end)
+    return statements[:position] + _project_ota_bench_order(statements[position:])
 
 
 def _mask_one_device(projection: list[str], selected: list[str], path: str) -> None:

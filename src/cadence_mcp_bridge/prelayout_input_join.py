@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -38,20 +39,47 @@ class ExecutedInputJoin(VariableModel):
         if not self.executed_path.exists():
             raise FileNotFoundError("awaiting retained native input")
         actual = _read_op_artifact(self.executed_path, actual_sha256, limit=1 << 18)
-        if _electrical_lines(expected) != _electrical_lines(actual):
+        if _electrical_lines(expected, mode, diagnostic=True) != _electrical_lines(actual, mode):
             raise ValueError("executed input changed a diagnostic statement")
 
 
-def _electrical_lines(raw: bytes) -> list[bytes]:
-    # Preserve position, type and number of comments. Stock HNL dates and owned
-    # scratch cell names can change between netlisting and a fresh solver job.
-    prefixes = (b"// Generated on: ", b"// Design cell name: ", b"// Cell name: ")
-    rows = []
-    for line in raw.replace(b"\r\n", b"\n").split(b"\n"):
-        if line in (
-            b"// Design library name: MCP_GREL_WorkDc",
-            b"// Library name: MCP_GREL_WorkDc",
-        ):
-            line = line.removesuffix(b"Dc")
-        rows.append(next((prefix for prefix in prefixes if line.startswith(prefix)), line))
+def _electrical_lines(
+    raw: bytes, mode: Literal["dc", "ac"], *, diagnostic: bool = False
+) -> list[bytes]:
+    rows = raw.replace(b"\r\n", b"\n").split(b"\n")
+    for idx, line in enumerate(rows):
+        if line.startswith(b"// Generated on: "):
+            rows[idx] = b"// Generated on: "
+    # HNL emits these two complete headers for the same scratch cell. A DUT
+    # library or cell inside a subcircuit is part of the comparison.
+    names = {b"MCP_GREL_Work"}
+    if diagnostic:
+        names.add(b"MCP_Prelayout_" + mode.upper().encode("ascii"))
+        if mode == "dc":
+            names.add(b"MCP_GREL_WorkDc")
+    header = b"// Design library name: "
+    positions = [i for i, row in enumerate(rows) if row.startswith(header)]
+    if len(positions) != 1:
+        return rows
+    pos = positions[0]
+    library = rows[pos][len(header) :]
+    cell = b"// Design cell name: "
+    if (
+        library not in names
+        or pos + 2 >= len(rows)
+        or rows[pos + 2] != b"// Design view name: schematic"
+    ):
+        return rows
+    field = rows[pos + 1]
+    if not field.startswith(cell):
+        return rows
+    value = field[len(cell) :]
+    if not re.fullmatch(rb"Grel_[0-9a-f]{8}(?:_[0-9a-f]{4}){3}_[0-9a-f]{12}", value):
+        return rows
+    block = [b"// Library name: " + library, b"// Cell name: " + value, b"// View name: schematic"]
+    matches = [i for i in range(pos + 3, len(rows) - 2) if rows[i : i + 3] == block]
+    if len(matches) == 1:
+        other = matches[0]
+        rows[pos : pos + 2] = [header, cell]
+        rows[other : other + 2] = [b"// Library name: ", b"// Cell name: "]
     return rows
