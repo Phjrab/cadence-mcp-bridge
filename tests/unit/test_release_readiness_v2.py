@@ -30,6 +30,7 @@ def fixture(tmp_path: Path) -> Path:
         "src/cadence_mcp_bridge/__init__.py",
         "src/cadence_mcp_bridge/models.py",
         "src/cadence_mcp_bridge/measurement_models.py",
+        "docs/schemas/paper-tran-workflow-v1.schema.json",
         "docs/contracts/MCP_FRESH_POLICY_CONSUMER_V1_SNAPSHOT.json",
         "docs/contracts/MCP_STANDARD_VM_RESOURCE_CONSUMER_V2_SNAPSHOT.json",
         "docs/contracts/MCP_V1_COMPATIBILITY_SNAPSHOT.json",
@@ -257,7 +258,8 @@ async def test_current_fresh_output_drift_and_historical_substitution_rejected(
         18_169_724_928, 18_183_356_415, 18_183_356_416, 18_183_356_417,
         18_200_133_631, 18_200_133_632, 18_200_133_633,
         18_222_153_727, 18_222_153_728, 18_222_153_729,
-        18_289_262_591, 18_289_262_593,
+        18_289_262_591, 18_289_262_592, 18_289_262_593,
+        18_293_456_895, 18_293_456_897,
     ],
 )
 async def test_current_storage_ceiling_rejects_stale_and_unreviewed_maximum(maximum: int) -> None:
@@ -273,7 +275,7 @@ async def test_current_storage_ceiling_does_not_allow_other_output_drift() -> No
     schemas = await audit.inventory()
     properties = schemas["cadence_storage_summary"]["outputSchema"]["properties"]
     ceiling = properties["result_ceiling_bytes"]
-    assert ceiling["maximum"] == 18_289_262_592
+    assert ceiling["maximum"] == 18_293_456_896
     ceiling["minimum"] = 0
     with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
         audit.inspect(ROOT, schemas)

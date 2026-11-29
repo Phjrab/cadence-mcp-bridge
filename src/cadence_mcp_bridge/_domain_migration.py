@@ -1010,7 +1010,9 @@ def main():
         "plan-result-limit-v13",
         "apply-result-limit-v13",
         "plan-result-limit-v14",
+        "plan-result-limit-v15",
         "apply-result-limit-v14",
+        "apply-result-limit-v15",
     ):
         raise ValueError("fixed_existing_migration_command_required")
     if os.name != "posix":
@@ -1053,6 +1055,10 @@ def main():
         result = retained_successor_plan(data, assets, 14)
     elif sys.argv[1] == "apply-result-limit-v14":
         result = apply_retained_successor(data, assets, 14)
+    elif sys.argv[1] == "plan-result-limit-v15":
+        result = retained_successor_plan(data, assets, 15)
+    elif sys.argv[1] == "apply-result-limit-v15":
+        result = apply_retained_successor(data, assets, 15)
     elif sys.argv[1] in ("inventory-existing", "inventory-legacy-seal"):
         result = plan(data, assets, sys.argv[1] == "inventory-legacy-seal")
     else:

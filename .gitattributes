@@ -1,4 +1,5 @@
 *.py text eol=lf
+src/cadence_mcp_bridge/_paper_adc_capture.sv text eol=lf
 *.sh text eol=lf
 LICENSE -text
 remote/discovery/wp14-role-discovery.il text eol=lf

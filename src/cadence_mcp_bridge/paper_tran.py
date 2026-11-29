@@ -68,9 +68,12 @@ class TranJournal:
     """One atomic phase claim per ID. A missing reply is reconciled by the original service."""
 
     def __init__(self, path: Path, case: TranCase):
+        self.bind(path, case.submission.operation_id, canonical_digest(case))
+
+    def bind(self, path: Path, operation: str, identity: str) -> None:
         self.store = AnalysisStore(path)
-        self.identity = canonical_digest(case)
-        self.op = case.submission.operation_id
+        self.identity = identity
+        self.op = operation
         with self.store.connection(create=True) as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS paper_tran_cases("
@@ -253,6 +256,10 @@ async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> di
 
 def run_cli(args: argparse.Namespace) -> int:
     try:
+        if args.tran_action in ("workflow", "workflow-schema"):
+            from cadence_mcp_bridge.paper_tran_workflow import workflow_cli
+
+            return workflow_cli(args)
         if args.tran_action in ("bit-reader", "bits"):
             from cadence_mcp_bridge.paper_clock_bits import (
                 FRAME_BYTES,

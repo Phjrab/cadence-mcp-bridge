@@ -387,7 +387,7 @@ def test_v7_rejects_scope_drift_and_broken_predecessor(retained_v7_domain):
         ledger.effective_policy(str(root), anchor)
 
 
-@pytest.mark.parametrize("version", [7, 8, 9, 10, 11, 12, 13, 14])
+@pytest.mark.parametrize("version", [7, 8, 9, 10, 11, 12, 13, 14, 15])
 def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_path, monkeypatch,
                                                       version):
     root, value, anchor, previous_operation, permit, old_receipt = retained_v7_domain
@@ -404,6 +404,8 @@ def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_pa
             amounts[-1] = 4 * 1024**2  # Separate v10 retry and v11 L200 DC.
         elif prior_version in (12, 13):
             amounts = [4 * 1024**2] * (next_count - current_count)  # Retained 4 MiB analyses.
+        elif prior_version == 14:
+            amounts = [4 * 1024**2] * 19 + [size * 1024**2 for size in (16, 12, 5)]
         grant = dict(
             permit,
             grant_sha256=ledger.digest(f"fixture-v{prior_version}".encode("ascii")),
@@ -468,7 +470,7 @@ def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_pa
             "SYNTHETIC FIXTURE ONLY", **flags,
         )
     assert not (tmp_path / "bad-receipt.json").exists()
-    if version in (11, 12, 13, 14):
+    if version in (11, 12, 13, 14, 15):
         _, _, ceiling, baseline, prior_name, _ = ledger.RETAINED_SUCCESSORS[version]
         assert result["result_ceiling_bytes"] == ceiling
         assert result["reservation_cost"] == 0 and result["execution_authorized"] is False
@@ -562,6 +564,26 @@ def test_v14_policy_identity_and_cli_action_choices():
     assert ledger.RESULT_POLICY_V14_BYTES - ledger.RESULT_POLICY_V13_BYTES == 64 * 1024**2
     parser = build_parser()
     for action in ("plan-result-limit-v14", "apply-result-limit-v14"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+def test_v15_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 15,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V15",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V14_SHA,
+        "baseline": {"campaign_id": "AUTO-PHASE-01", "count": 177,
+                     "result_reserved_bytes": 18_289_262_592},
+        "result_ceiling_bytes": 18_293_456_896,
+    }
+    assert proposal["baseline"] == ledger.RESULT_POLICY_V15_BASELINE
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V15_SHA
+    assert ledger.RESULT_POLICY_V15_BYTES - ledger.RESULT_POLICY_V14_BYTES == 4 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v15", "apply-result-limit-v15"):
         with pytest.raises(SystemExit) as exc:
             parser.parse_args(["domain", action, "--help"])
         assert exc.value.code == 0

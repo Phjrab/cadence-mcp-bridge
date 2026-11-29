@@ -21,6 +21,7 @@ from cadence_mcp_bridge.designs import (
     DesignRegistry,
 )
 from cadence_mcp_bridge.measurement_bindings import DesignPowerSpecificationRegistry
+from cadence_mcp_bridge.paper_tran_workflow import PaperWorkflow
 from cadence_mcp_bridge.server import create_server
 from cadence_mcp_bridge.service import CadenceService
 from cadence_mcp_bridge.specification_registry import DesignSpecificationRegistry
@@ -57,6 +58,9 @@ RETAINED_V13_STORAGE_SUMMARY_SHA256 = (
 )
 RETAINED_V14_STORAGE_SUMMARY_SHA256 = (
     "22407cfa3cadc7a2029ec5d67a6d0b2d7a277a70150141306c4698ecc4198955"
+)
+RETAINED_V15_STORAGE_SUMMARY_SHA256 = (
+    "2c5e83b7b0df6fb8da9fab82c2982fdc85f966bf2894aea77070ce08c795ac8b"
 )
 FRESH_CONSUMER_TOOLS = {
     "cadence_amplifier_sweep_result",
@@ -212,9 +216,12 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
     if schema_digest(storage_summary) != RETAINED_V13_STORAGE_SUMMARY_SHA256:
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
     ceiling["maximum"] = 18289262592
+    if schema_digest(storage_summary) != RETAINED_V14_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18293456896
     current_tools["cadence_storage_summary"] = storage_summary
     if (
-        schema_digest(storage_summary) != RETAINED_V14_STORAGE_SUMMARY_SHA256
+        schema_digest(storage_summary) != RETAINED_V15_STORAGE_SUMMARY_SHA256
         or any(schemas.get(name) != current_tools[name] for name in FRESH_CONSUMER_TOOLS)
     ):
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
@@ -414,6 +421,10 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
             model.model_json_schema()
         ):
             raise ValueError("published registry schema changed")
+    if read_json(project / "docs/schemas/paper-tran-workflow-v1.schema.json") != (
+        PaperWorkflow.model_json_schema()
+    ):
+        raise ValueError("published transient workflow schema changed")
     metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     lock = tomllib.loads((project / "uv.lock").read_text(encoding="utf-8"))
     versions = [p["version"] for p in lock["package"] if p["name"] == "cadence-mcp-bridge"]

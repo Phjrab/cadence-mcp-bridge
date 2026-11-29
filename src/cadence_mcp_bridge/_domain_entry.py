@@ -45,7 +45,8 @@ def run(directory, action, expected):
                       "apply-result-limit-v11", "plan-result-limit-v12",
                       "apply-result-limit-v12", "plan-result-limit-v13",
                       "apply-result-limit-v13", "plan-result-limit-v14",
-                      "apply-result-limit-v14") or len(expected) != 64 or
+                      "apply-result-limit-v14", "plan-result-limit-v15",
+                      "apply-result-limit-v15") or len(expected) != 64 or
             any(c not in "0123456789abcdef" for c in expected) or
             not os.path.isabs(directory) or os.path.realpath(directory) != directory):
         raise ValueError("migration_entry_binding")

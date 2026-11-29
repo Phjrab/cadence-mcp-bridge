@@ -128,6 +128,7 @@ def prepare(
     result_limit_v12: bool = False,
     result_limit_v13: bool = False,
     result_limit_v14: bool = False,
+    result_limit_v15: bool = False,
 ) -> dict[str, object]:
     environment, data = load_environment(_local_path(profile))
     assets, _, expected = contents()
@@ -137,7 +138,7 @@ def prepare(
     action = "inventory-legacy-seal" if seal else "inventory-existing"
     successors = (
         result_limit_v7, result_limit_v8, result_limit_v9, result_limit_v10, result_limit_v11,
-        result_limit_v12, result_limit_v13, result_limit_v14,
+        result_limit_v12, result_limit_v13, result_limit_v14, result_limit_v15,
     )
     if any(successors):
         if seal or result_limit or sum(successors) != 1:
@@ -170,6 +171,7 @@ def _transport(
         "plan-result-limit-v12", "apply-result-limit-v12",
         "plan-result-limit-v13", "apply-result-limit-v13",
         "plan-result-limit-v14", "apply-result-limit-v14",
+        "plan-result-limit-v15", "apply-result-limit-v15",
     } and entry_source is None:
         raise ValueError("fixed_domain_entry_not_bound")
     if output.exists() or not output.parent.is_dir():
@@ -202,7 +204,9 @@ def _transport(
         "plan-result-limit-v13",
         "apply-result-limit-v13",
         "plan-result-limit-v14",
+        "plan-result-limit-v15",
         "apply-result-limit-v14",
+        "apply-result-limit-v15",
     }
     if action not in allowed:
         raise ValueError("fixed_domain_action_required")
@@ -231,7 +235,9 @@ def _transport(
             "plan-result-limit-v13",
             "apply-result-limit-v13",
             "plan-result-limit-v14",
+            "plan-result-limit-v15",
             "apply-result-limit-v14",
+            "apply-result-limit-v15",
         }
         else "setup.py"
     )
@@ -275,6 +281,7 @@ def _transport(
         "apply-result-limit-v12",
         "apply-result-limit-v13",
         "apply-result-limit-v14",
+        "apply-result-limit-v15",
     }:
         from cadence_mcp_bridge import _shared_reservations as accounting
 
@@ -346,6 +353,7 @@ def _transport(
         "plan-result-limit-v10", "plan-result-limit-v11", "plan-result-limit-v12",
         "plan-result-limit-v13",
         "plan-result-limit-v14",
+        "plan-result-limit-v15",
     }:
         from cadence_mcp_bridge import _shared_reservations as accounting
 
@@ -392,6 +400,7 @@ def apply_existing(
     result_limit_v12: bool = False,
     result_limit_v13: bool = False,
     result_limit_v14: bool = False,
+    result_limit_v15: bool = False,
 ) -> dict[str, object]:
     """Account-owner CLI invocation; authority text records the actual human instruction."""
     environment, data = load_environment(_local_path(profile))
@@ -423,7 +432,7 @@ def apply_existing(
     action = "seal-existing" if seal else "apply-existing"
     successors = (
         result_limit_v7, result_limit_v8, result_limit_v9, result_limit_v10, result_limit_v11,
-        result_limit_v12, result_limit_v13, result_limit_v14,
+        result_limit_v12, result_limit_v13, result_limit_v14, result_limit_v15,
     )
     if any(successors):
         if seal or result_limit or sum(successors) != 1:

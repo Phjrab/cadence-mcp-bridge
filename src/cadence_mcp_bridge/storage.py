@@ -30,6 +30,8 @@ from cadence_mcp_bridge.resource_policy import (
     RetainedV13ResourcePolicy,
     RetainedV14ResourceCounter,
     RetainedV14ResourcePolicy,
+    RetainedV15ResourceCounter,
+    RetainedV15ResourcePolicy,
 )
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel
 
@@ -91,7 +93,7 @@ class StorageArtifact(ContractModel):
 
 
 class StorageSnapshot(ContractModel):
-    contract_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] = 1
+    contract_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] = 1
     snapshot_id: Digest
     artifacts: Annotated[tuple[StorageArtifact, ...], Field(max_length=64)]
     coverage_complete: bool
@@ -115,14 +117,14 @@ class StorageSnapshot(ContractModel):
     filesystem_free_bytes: Bytes
     filesystem_total_bytes: Bytes
     reserved_result_bytes: Bytes
-    result_ceiling_bytes: Annotated[int, Field(strict=True, ge=1, le=18_289_262_592)] = (
+    result_ceiling_bytes: Annotated[int, Field(strict=True, ge=1, le=18_293_456_896)] = (
         10_737_418_240
     )
     ledger_policy: (
         FreshResourcePolicy | RetainedResourcePolicy | RetainedV7ResourcePolicy
         | RetainedV8ResourcePolicy | RetainedV9ResourcePolicy | RetainedV10ResourcePolicy
         | RetainedV11ResourcePolicy | RetainedV12ResourcePolicy | RetainedV13ResourcePolicy
-        | RetainedV14ResourcePolicy | None
+        | RetainedV14ResourcePolicy | RetainedV15ResourcePolicy | None
     ) = None
     spectre_attempts: Annotated[int, Field(strict=True, ge=0, le=500)]
     active_eda: bool
@@ -147,6 +149,7 @@ class StorageSnapshot(ContractModel):
                 | RetainedV11ResourceCounter | RetainedV12ResourceCounter
                 | RetainedV13ResourceCounter
                 | RetainedV14ResourceCounter
+                | RetainedV15ResourceCounter
             ]
             if self.contract_version == 2:
                 if not isinstance(self.ledger_policy, FreshResourcePolicy):
@@ -184,10 +187,14 @@ class StorageSnapshot(ContractModel):
                 if not isinstance(self.ledger_policy, RetainedV13ResourcePolicy):
                     raise ValueError("retained snapshot requires explicit v13 policy")
                 counter_type = RetainedV13ResourceCounter
-            else:
+            elif self.contract_version == 11:
                 if not isinstance(self.ledger_policy, RetainedV14ResourcePolicy):
                     raise ValueError("retained snapshot requires explicit v14 policy")
                 counter_type = RetainedV14ResourceCounter
+            else:
+                if not isinstance(self.ledger_policy, RetainedV15ResourcePolicy):
+                    raise ValueError("retained snapshot requires explicit v15 policy")
+                counter_type = RetainedV15ResourceCounter
             counter_type.model_validate(
                 dict(
                     campaign_id=self.ledger_policy.campaign_id,
@@ -326,7 +333,7 @@ class StorageSummary(ContractModel):
     )
     filesystem_free_bytes: Bytes
     reserved_result_bytes: Bytes
-    result_ceiling_bytes: Annotated[int, Field(strict=True, ge=1, le=18_289_262_592)] = (
+    result_ceiling_bytes: Annotated[int, Field(strict=True, ge=1, le=18_293_456_896)] = (
         10_737_418_240
     )
     spectre_attempts: int

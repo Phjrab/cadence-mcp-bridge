@@ -474,7 +474,7 @@ def fresh_ledger(io, root, counter, lock_held=True):
     if anchor["schema_version"] == 1:
         registry = private_directory(io, root, "reservation-identity")
         try:
-            for version in (7, 8, 9, 10, 11, 12, 13, 14):
+            for version in (7, 8, 9, 10, 11, 12, 13, 14, 15):
                 try:
                     read_json(io, registry, "result-policy-v%d.json" % version, 8192, private=True)
                 except OSError as failure:
@@ -851,7 +851,7 @@ def snapshot(io, root, is_active, lock_held=True, native_generic=False):
             versions = {
                 17179869184: 3, 17381195776: 4, 17632854016: 5, 17767071744: 6,
                 18169724928: 7, 18183356416: 8, 18200133632: 9, 18222153728: 10,
-                18289262592: 11,
+                18289262592: 11, 18293456896: 12,
             }
             version = versions[policy["result_ceiling_bytes"]]
     value = dict(

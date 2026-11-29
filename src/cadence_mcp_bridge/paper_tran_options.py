@@ -19,6 +19,17 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--execute", action="store_true")
     mode.add_argument("--if-result-sha256", help="Return only the receipt for an unchanged result.")
+    workflow = commands.add_parser(
+        "workflow", help="Run or replay enrolled cases and read their metrics."
+    )
+    workflow.add_argument("--recipe", type=Path, required=True)
+    workflow.add_argument("--sha256", required=True)
+    workflow.add_argument("--journal", type=Path, required=True)
+    access = workflow.add_mutually_exclusive_group()
+    access.add_argument("--execute", action="store_true", help="Allow a confirmed fresh operation.")
+    access.add_argument("--observe", action="store_true", help="Look up a live enrolled case.")
+    access.add_argument("--if-result-sha256", help="Return a compact unchanged receipt.")
+    commands.add_parser("workflow-schema", help="Describe the paper transient workflow recipe.")
     registry = commands.add_parser(
         "registry", help="Compile a group of observed transient routes locally."
     )
