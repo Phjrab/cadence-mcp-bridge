@@ -258,6 +258,17 @@ def run_cli(args: argparse.Namespace) -> int:
             output = asyncio.run(
                 run_case(case, TranJournal(args.journal.absolute(), case), execute=args.execute)
             )
+            if (
+                args.if_result_sha256
+                and output.get("cache_hit") is True
+                and args.if_result_sha256 == output["original_result_sha256"]
+            ):
+                output = {
+                    "status": "UNCHANGED",
+                    "operation_id": case.submission.operation_id,
+                    "original_result_sha256": args.if_result_sha256,
+                    "cache_hit": True,
+                }
         else:
             plan = TranVectorPlan.model_validate_json(
                 _read_op_artifact(args.plan.absolute(), args.sha256, limit=1 << 20)
@@ -285,9 +296,8 @@ def run_cli(args: argparse.Namespace) -> int:
                     "new_simulations": 0,
                 }
         print(json.dumps(output, allow_nan=False, separators=(",", ":")))
-        return (
-            0 if output.get("status") in ("SUCCEEDED", "READER_PREPARED", "VECTOR_EVALUATED") else 2
-        )
+        success = ("SUCCEEDED", "UNCHANGED", "READER_PREPARED", "VECTOR_EVALUATED")
+        return 0 if output.get("status") in success else 2
     except (ValueError, KeyError, OSError, BridgeError, sqlite3.Error) as exc:
         print(json.dumps({"status": "REJECTED", "reason": str(exc)}))
         return 2

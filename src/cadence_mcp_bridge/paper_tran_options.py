@@ -16,7 +16,9 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     run.add_argument("--recipe", type=Path, required=True)
     run.add_argument("--sha256", required=True)
     run.add_argument("--journal", type=Path, required=True)
-    run.add_argument("--execute", action="store_true")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--execute", action="store_true")
+    mode.add_argument("--if-result-sha256", help="Return only the receipt for an unchanged result.")
     for name in ("reader", "metrics"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--plan", type=Path, required=True)

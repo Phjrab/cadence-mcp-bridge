@@ -114,5 +114,14 @@ def test_tran_only_cli_claim_restarts_without_second_submission(
     assert first["measurements"][0]["delay"]["status"] == "ESTIMATED"
     assert main(invocation[:-1]) == 0
     assert json.loads(capsys.readouterr().out) == dict(first, cache_hit=True)
+    assert main([*invocation[:-1], "--if-result-sha256", first["original_result_sha256"]]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "UNCHANGED",
+        "operation_id": record.operation_id,
+        "original_result_sha256": first["original_result_sha256"],
+        "cache_hit": True,
+    }
+    assert main([*invocation[:-1], "--if-result-sha256", "0" * 64]) == 0
+    assert json.loads(capsys.readouterr().out) == dict(first, cache_hit=True)
     assert sum(len(call.args) == 2 for call in native.observe.await_args_list) == 1
     assert native.provider.analog_result.await_count == 1
