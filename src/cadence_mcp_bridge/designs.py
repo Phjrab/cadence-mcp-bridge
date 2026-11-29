@@ -268,8 +268,8 @@ class DesignAnalysisRegistry(AnalysisRegistryBase):
 
 class DesignMeasurementRegistry(AnalysisRegistryBase):
     schema_version: Literal[4]
-    designs: Annotated[tuple[DesignProfile, ...], Field(max_length=23)]
-    variable_sets: Annotated[tuple[DesignVariables, ...], Field(max_length=23)]
+    designs: Annotated[tuple[DesignProfile, ...], Field(max_length=24)]
+    variable_sets: Annotated[tuple[DesignVariables, ...], Field(max_length=24)]
     measurement_contracts: Annotated[tuple[RegisteredMeasurement, ...], Field(max_length=512)]
 
     @model_validator(mode="after")
