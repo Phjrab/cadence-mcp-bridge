@@ -69,3 +69,62 @@ procedure(rdCheckText(cv net point justify height)
     equal(e~>xy point) && e~>justify==justify && e~>height==height))==1
     error("READABLE_LABEL|%L|%L|%L|%L" net point justify height)) t)
 """
+
+MIRRORED_CONTACTS = """
+procedure(rdWorldBounds(inst expected)
+ let((actual a b epsilon)
+  actual=dbTransformBBox(inst~>master~>bBox inst~>transform)
+  epsilon=1.0e-9
+  foreach(pair list(list(lowerLeft(actual) lowerLeft(expected))
+                    list(upperRight(actual) upperRight(expected)))
+   a=car(pair) b=cadr(pair)
+   unless(abs(xCoord(a)-xCoord(b))<=epsilon && abs(yCoord(a)-yCoord(b))<=epsilon
+     error("READABLE_WORLD_BOUNDS|%s|%s|%L|%L" inst~>name inst~>orient actual expected)))
+  t))
+procedure(rdWorldContact(inst name expected)
+ let((term point)
+  term=m2Require(car(setof(e inst~>master~>terminals e~>name==name)))
+  point=centerBox(car(car(term~>pins)~>figs)~>bBox)
+  unless(equal(dbTransformPoint(point inst~>transform) expected)
+    error("READABLE_WORLD_CONTACT|%s|%s|%L|%L" inst~>name name
+          dbTransformPoint(point inst~>transform) expected)) t))
+procedure(m2BlockInstanceMirrored(cv name library cell x y terms)
+ let((inst)
+  inst=m2Require(car(setof(entry cv~>instances entry~>name==name)))
+  m2Require(and(inst~>libName==library inst~>cellName==cell inst~>viewName=="symbol"
+                inst~>orient=="MY" length(inst~>instTerms)==terms))
+  m2BlockPoint(inst~>xy x y)
+  inst))
+"""
+
+ANNOTATIONS = """
+procedure(rdPropertyText(cdf key)
+ let((p value)
+  p=m2Require(cdfFindParamByName(cdf key))
+  value=p~>value
+  if(stringp(value) then value else sprintf(nil "%L" value))))
+procedure(rdNoteText(cv kind name)
+ let((inst cdf value)
+  if(kind=="dimensions" then
+   inst=m2Require(car(setof(i cv~>instances i~>name==name)))
+   cdf=m2Require(cdfGetInstCDF(inst))
+   value=sprintf(nil "W/L %s/%s m%s f%s" rdPropertyText(cdf "w") rdPropertyText(cdf "l")
+       rdPropertyText(cdf "m") rdPropertyText(cdf "fingers"))
+   m2Require(strlen(value)<=24)
+   value
+  else name)))
+procedure(rdNote(cv kind name xy height)
+ let((label)
+  label=m2Require(dbCreateLabel(cv list("text" "drawing") xy rdNoteText(cv kind name)
+            "lowerLeft" "R0" "stick" height))
+  m2Require(dbReplaceProp(label "readableNoteRole" "string" kind))
+  t))
+procedure(rdCheckNote(cv kind name xy height)
+ let((expected)
+  expected=rdNoteText(cv kind name)
+  unless(length(setof(e cv~>shapes e~>objType=="label" && e~>layerName=="text" &&
+   e~>purpose=="drawing" && e~>readableNoteRole==kind && e~>theLabel==expected &&
+   e~>orient=="R0" && e~>justify=="lowerLeft" && e~>height==height && equal(e~>xy xy)))==1
+   error("READABLE_NOTE|%L|%L|%L" kind name xy))
+  t))
+"""

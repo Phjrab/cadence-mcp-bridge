@@ -25,6 +25,13 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     parser.add_argument("--campaign-id", required=True)
     parser.add_argument("--spectre-ceiling", type=int, default=32)
     parser.add_argument("--deadline-seconds", type=int, default=3600)
+    parser.add_argument(
+        "--op-unit",
+        action="append",
+        nargs=2,
+        metavar=("KEY", "UNIT"),
+        help="Declare units for project-specific operating-point evidence keys.",
+    )
     parser.add_argument("--native-registration", nargs=2, metavar=("FILE", "SHA256"))
     parser.add_argument(
         "--native-catalog",
@@ -41,9 +48,33 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
             "advance",
             "status",
             "report",
+            "hypothesis",
             "serve",
             "prepare-geometry",
             "enroll",
             "resume-geometry",
         ),
+    )
+
+
+def add_workflow_parser(parsers: argparse._SubParsersAction[Any]) -> None:
+    parser = parsers.add_parser(
+        "prelayout-workflow",
+        help="Evaluate or resume one enrolled candidate with one headless process.",
+    )
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--journal", type=Path, required=True)
+    parser.add_argument(
+        "--timing",
+        action="store_true",
+        help="Also show this invocation's measured time and call counts.",
+    )
+    parser.add_argument(
+        "--execute",
+        action="store_true",
+        help="Use the installed operator and its fresh enrollment.",
+    )
+    parser.add_argument(
+        "--if-snapshot", help="Return only UNCHANGED if the completed result matches."
     )

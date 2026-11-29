@@ -369,6 +369,23 @@ def _metric_value(observation: SearchObservation, metric: SearchMetric) -> float
     return (observation.op if metric.phase == "op" else observation.metrics).get(metric.name)
 
 
+def comparable_anchors(
+    definition: SearchDefinition, observations: Sequence[SearchObservation]
+) -> list[SearchObservation]:
+    return [
+        row
+        for row in observations
+        if row.status == "COMPLETE"
+        and not dc_screen(definition, row.metrics, row.op)
+        and all(_metric_value(row, metric) is not None for metric in definition.metrics)
+    ]
+
+
+def round_objective(definition: SearchDefinition, round_index: int) -> SearchMetric | None:
+    objectives = [m for m in definition.metrics if m.goal.objective]
+    return objectives[(round_index - 1) % len(objectives)] if objectives else None
+
+
 def _frontier(
     definition: SearchDefinition, observations: Sequence[SearchObservation]
 ) -> list[SearchObservation]:
@@ -414,12 +431,12 @@ def _progress(
     )
 
 
-def _direction(
+def direction_evidence(
     var: SearchVariable,
     anchor: SearchObservation,
     observed: Sequence[SearchObservation],
     metric: SearchMetric | None,
-) -> tuple[int, str]:
+) -> tuple[int, str, SearchObservation | None]:
     # Estimate a signed local difference only from points that hold other knobs equal.
     neighbors = [
         o
@@ -443,12 +460,13 @@ def _direction(
         return (
             sign,
             f"{metric.name} local difference {delta:+.6g} (oriented) vs {neighbor.candidate_id}",
+            neighbor,
         )
     observed_op = anchor.op[var.op_key]
     direction = var.initial_direction
     if var.op_pivot is not None and observed_op > var.op_pivot:
         direction = -direction
-    return direction, f"{var.op_key}={observed_op:.6g}; {var.expected_effect}"
+    return direction, f"{var.op_key}={observed_op:.6g}; {var.expected_effect}", None
 
 
 def _neighbor(var: SearchVariable, current: int, direction: int) -> int | None:
@@ -471,7 +489,7 @@ def _mutations(
     moves: list[tuple[SearchVariable, int, str]] = []
     inverse: list[tuple[SearchVariable, int, str]] = []
     for var in ranked:
-        sign, reason = _direction(var, anchor, observed, objective)
+        sign, reason, _ = direction_evidence(var, anchor, observed, objective)
         level = _neighbor(var, anchor.values[var.name], sign)
         other = _neighbor(var, anchor.values[var.name], -sign)
         if level is not None:
@@ -537,13 +555,7 @@ def propose_round(
     if len(counted) >= definition.max_candidates:
         return stopped("candidate-budget")
     # If no design meets all limits, use a complete comparable anchor for feasibility probes.
-    usable = [
-        o
-        for o in observations
-        if o.status == "COMPLETE"
-        and not dc_screen(definition, o.metrics, o.op)
-        and all(_metric_value(o, m) is not None for m in definition.metrics)
-    ]
+    usable = comparable_anchors(definition, observations)
     if not usable:
         return stopped("missing-comparable-anchor")
     if last >= definition.max_stagnant_rounds and not any(
@@ -555,8 +567,7 @@ def propose_round(
         for i in range(last - definition.max_stagnant_rounds + 1, last + 1)
     ):
         return stopped("pareto-stagnation")
-    objectives = [m for m in definition.metrics if m.goal.objective]
-    objective = objectives[last % len(objectives)] if objectives else None
+    objective = round_objective(definition, last + 1)
     anchors = sorted(
         front or usable,
         key=lambda o: (-_oriented(o, objective) if objective is not None else 0.0, o.candidate_id),

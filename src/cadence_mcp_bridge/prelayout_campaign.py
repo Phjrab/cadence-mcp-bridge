@@ -6,14 +6,22 @@ import json
 import time
 from collections.abc import Callable
 from hashlib import sha256
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from cadence_mcp_bridge.analysis_store import MAX_RECORDS, AnalysisStore
 from cadence_mcp_bridge.errors import ConfigurationError, InvalidInputError
 from cadence_mcp_bridge.native_diagnostics import OperationId
+from cadence_mcp_bridge.prelayout_hypothesis import (
+    CandidateHypothesis,
+    OutcomeAssessment,
+    VerifiedSizingEvidence,
+    assess_outcome,
+    make_hypothesis,
+    verify_hypothesis,
+)
 from cadence_mcp_bridge.prelayout_metrics import CostMeter
 from cadence_mcp_bridge.prelayout_search import (
     SearchDefinition,
@@ -27,6 +35,10 @@ from cadence_mcp_bridge.variable_contracts import Digest, VariableModel, canonic
 Stage = Literal["geometry", "dc_op", "ac"]
 Mode = Literal["host_fixture", "registered_native", "plan_only"]
 Values = dict[str, Annotated[float, Field(allow_inf_nan=False)]]
+CARD_TABLE = (
+    "CREATE TABLE IF NOT EXISTS prelayout_hypothesis_v1 "
+    "(campaign TEXT, candidate TEXT, document TEXT NOT NULL, PRIMARY KEY(campaign,candidate))"
+)
 
 
 class CampaignInput(VariableModel):
@@ -35,6 +47,16 @@ class CampaignInput(VariableModel):
     retained: tuple[SearchObservation, ...] = Field(default=(), max_length=16)
     spectre_ceiling: int = Field(default=32, ge=0, le=32)
     deadline_seconds: int = Field(default=3600, ge=1, le=3600)
+    op_units: dict[str, Annotated[str, Field(min_length=1, max_length=32)]] = Field(
+        default_factory=dict, max_length=64
+    )
+
+    @model_serializer(mode="wrap")
+    def original_policy(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        doc: dict[str, Any] = handler(self)
+        if not self.op_units:
+            doc.pop("op_units", None)
+        return doc
 
     @model_validator(mode="after")
     def historical_only(self) -> CampaignInput:
@@ -51,6 +73,14 @@ class StageRequest(VariableModel):
     candidate: SearchProposal
     phase: Stage
     predecessors: tuple[Digest, ...]
+    hypothesis_sha256: Digest | None = None
+
+    @model_serializer(mode="wrap")
+    def original_wire(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        doc: dict[str, Any] = handler(self)
+        if self.hypothesis_sha256 is None:
+            doc.pop("hypothesis_sha256", None)
+        return doc
 
 
 class StageResult(VariableModel):
@@ -59,9 +89,17 @@ class StageResult(VariableModel):
     status: Literal["PENDING", "UNKNOWN", "SUCCEEDED", "CANDIDATE_FAILED", "EXTRACTION_FAILED"]
     artifact_sha256: Digest | None = None
     source_execution_id: OperationId | None = None
+    verified_geometry: VerifiedSizingEvidence | None = None
     metrics: Values = Field(default_factory=dict, max_length=64)
     op: Values = Field(default_factory=dict, max_length=448)
     reason: str = Field(default="", max_length=512)
+
+    @model_serializer(mode="wrap")
+    def retain_existing_receipt(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        doc: dict[str, Any] = handler(self)
+        if self.verified_geometry is None:
+            doc.pop("verified_geometry", None)
+        return doc
 
     @model_validator(mode="after")
     def terminal_evidence(self) -> StageResult:
@@ -89,6 +127,7 @@ class Decision(VariableModel):
     operations: tuple[OperationId, ...]
     artifacts: tuple[Digest, ...]
     observed: str
+    outcome: OutcomeAssessment | None = None
 
 
 class Checkpoint(VariableModel):
@@ -107,6 +146,8 @@ class Checkpoint(VariableModel):
     stopped: str | None = None
     last_reason: str | None = None
     decisions: tuple[Decision, ...] = ()
+    # Historical pending requests retain their original wire and lookup IDs.
+    hypothesis_pins: dict[str, Digest] | None = None
 
 
 def stage_request(checkpoint: Checkpoint) -> StageRequest:
@@ -121,6 +162,11 @@ def stage_request(checkpoint: Checkpoint) -> StageRequest:
         candidate=candidate,
         phase=checkpoint.phase,
         predecessors=tuple(r.artifact_sha256 for r in checkpoint.receipts if r.artifact_sha256),
+        hypothesis_sha256=(
+            checkpoint.hypothesis_pins[candidate.candidate_id]
+            if checkpoint.hypothesis_pins is not None
+            else None
+        ),
     )
 
 
@@ -144,6 +190,7 @@ class CampaignSupervisor:
             binding_sha256=self.backend.binding_sha256,
             mode=self.backend.mode,
             started=self.clock(),
+            hypothesis_pins={},
         )
         with self.store.connection(create=True) as db:
             self.store._lifecycle_capacity(db)
@@ -151,6 +198,7 @@ class CampaignSupervisor:
                 "CREATE TABLE IF NOT EXISTS prelayout_search_v1 "
                 "(id TEXT PRIMARY KEY, document TEXT NOT NULL)"
             )
+            db.execute(CARD_TABLE)
             row = db.execute(
                 "SELECT document FROM prelayout_search_v1 WHERE id=?", (inputs.campaign_id,)
             ).fetchone()
@@ -184,15 +232,73 @@ class CampaignSupervisor:
             row = db.execute(
                 "SELECT document FROM prelayout_search_v1 WHERE id=?", (campaign_id,)
             ).fetchone()
-        if row is None:
-            raise InvalidInputError("unknown campaign")
-        state = Checkpoint.model_validate_json(row[0])
+            if row is None:
+                raise InvalidInputError("unknown campaign")
+            state = Checkpoint.model_validate_json(row[0])
+            if state.hypothesis_pins is None:
+                has_table = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='prelayout_hypothesis_v1'"
+                ).fetchone()
+                if (
+                    has_table
+                    and db.execute(
+                        "SELECT 1 FROM prelayout_hypothesis_v1 WHERE campaign=? LIMIT 1",
+                        (campaign_id,),
+                    ).fetchone()
+                ):
+                    raise InvalidInputError("campaign lost its original hypothesis pins")
         if state.inputs.campaign_id != campaign_id:
             raise InvalidInputError("campaign identity mismatch")
         self._bound(state)
+        if state.queue and state.hypothesis_pins is not None:
+            card = self.hypotheses(state, state.queue[0].candidate_id)[0]
+            parent = next(
+                (
+                    row
+                    for row in (*state.inputs.retained, *state.observations)
+                    if row.candidate_id == card.parent.candidate_id
+                ),
+                None,
+            )
+            if (
+                parent is None
+                or state.mode != card.evidence_mode
+                or (state.pending and state.pending != stage_request(state))
+            ):
+                raise InvalidInputError("planned stage differs from its sealed hypothesis")
+            verify_hypothesis(card, campaign_id, state.inputs.definition, state.queue[0], parent)
         return state
 
-    def _replace(self, old: Checkpoint, new: Checkpoint) -> bool:
+    def hypotheses(
+        self, state: Checkpoint, candidate: str | None = None
+    ) -> tuple[CandidateHypothesis, ...]:
+        if state.hypothesis_pins is None:
+            return ()
+        pins = (
+            state.hypothesis_pins
+            if candidate is None
+            else {candidate: state.hypothesis_pins.get(candidate)}
+        )
+        with self.store.connection(create=False, read_only=True) as db:
+            rows = db.execute(
+                "SELECT candidate,document FROM prelayout_hypothesis_v1 WHERE campaign=?"
+                + (" AND candidate=?" if candidate is not None else "")
+                + " ORDER BY rowid",
+                (state.inputs.campaign_id, candidate)
+                if candidate is not None
+                else (state.inputs.campaign_id,),
+            ).fetchall()
+        cards = tuple(CandidateHypothesis.model_validate_json(doc) for _, doc in rows)
+        if set(pins) != {c.candidate_id for c in cards} or any(
+            c.campaign_id != state.inputs.campaign_id or canonical_digest(c) != pins[c.candidate_id]
+            for c in cards
+        ):
+            raise InvalidInputError("missing or altered pre-execution hypothesis")
+        return cards
+
+    def _replace(
+        self, old: Checkpoint, new: Checkpoint, cards: tuple[CandidateHypothesis, ...] = ()
+    ) -> bool:
         with self.store.connection(create=False) as db:
             self.store._lifecycle_capacity(db)
             key = old.inputs.campaign_id
@@ -201,6 +307,12 @@ class CampaignSupervisor:
             ).fetchone()
             if current is None or Checkpoint.model_validate_json(current[0]) != old:
                 return False
+            if cards:
+                db.execute(CARD_TABLE)
+                db.executemany(
+                    "INSERT INTO prelayout_hypothesis_v1 VALUES (?,?,?)",
+                    [(old.inputs.campaign_id, c.candidate_id, c.model_dump_json()) for c in cards],
+                )
             db.execute(
                 "UPDATE prelayout_search_v1 SET document=? WHERE id=?", (self._encode(new), key)
             )
@@ -282,6 +394,16 @@ class CampaignSupervisor:
             operations=tuple(r.operation_id for r in receipts),
             artifacts=tuple(r.artifact_sha256 for r in receipts if r.artifact_sha256),
             observed=reason or status,
+            outcome=(
+                assess_outcome(
+                    self.hypotheses(state, request.candidate.candidate_id)[0],
+                    observation,
+                    receipts[0].artifact_sha256 if receipts[0].status == "SUCCEEDED" else None,
+                    receipts[0].verified_geometry,
+                )
+                if state.hypothesis_pins is not None
+                else None
+            ),
         )
         return state.model_copy(
             update={
@@ -298,6 +420,7 @@ class CampaignSupervisor:
     def advance(self, campaign_id: str) -> Checkpoint:
         """Claim at most one externally effective stage. On lost replies only look up that ID."""
         state = self.read(campaign_id)
+        cards: tuple[CandidateHypothesis, ...] = ()
         if state.stopped:
             return state
         if state.pending is not None:
@@ -310,8 +433,25 @@ class CampaignSupervisor:
                 planned = propose_round(
                     state.inputs.definition, (*state.inputs.retained, *state.observations)
                 )
+            pins = state.hypothesis_pins
+            if planned.proposals:
+                cards = tuple(
+                    make_hypothesis(
+                        campaign_id,
+                        state.inputs.definition,
+                        (*state.inputs.retained, *state.observations),
+                        proposal,
+                        planned.round_index,
+                        self.clock(),
+                        state.mode,
+                        state.inputs.op_units,
+                    )
+                    for proposal in planned.proposals
+                )
+                pins = {**(pins or {}), **{c.candidate_id: canonical_digest(c) for c in cards}}
             new = state.model_copy(
                 update={
+                    "hypothesis_pins": pins,
                     "round_index": planned.round_index,
                     "queue": planned.proposals,
                     "stopped": planned.stop_reason,
@@ -336,6 +476,6 @@ class CampaignSupervisor:
                 state = new
                 with self.meter.phase(request.phase):
                     new = self._finish(state, self.backend.submit(request))
-        if state != new and not self._replace(state, new):
+        if state != new and not self._replace(state, new, cards):
             return self.read(campaign_id)
         return new

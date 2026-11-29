@@ -59,6 +59,11 @@ def summary(state: Checkpoint, known_revision: str | None = None) -> dict[str, A
         "phase": state.phase,
         "pending_operation": pending.operation_id if pending else None,
         "next_candidate": state.queue[0].candidate_id if state.queue else None,
+        "next_hypothesis_sha256": (
+            state.hypothesis_pins.get(state.queue[0].candidate_id)
+            if state.queue and state.hypothesis_pins
+            else None
+        ),
         "analysis_slots_claimed": state.attempts_claimed,
         "last_observation": (
             {
@@ -159,6 +164,7 @@ def prepare_geometry(args: argparse.Namespace, state: Checkpoint) -> dict[str, A
     return {
         "campaign_id": state.inputs.campaign_id,
         "candidate_id": state.queue[0].candidate_id,
+        "hypothesis_sha256": stage_request(state).hypothesis_sha256,
         "plan": plan.model_dump(mode="json"),
         "plan_sha256": plan.plan_sha256,
         "program_sha256": sha256(program).hexdigest(),
@@ -247,6 +253,7 @@ def run_cli(args: argparse.Namespace) -> int:
             retained=seeds,
             spectre_ceiling=args.spectre_ceiling,
             deadline_seconds=args.deadline_seconds,
+            op_units=dict(getattr(args, "op_unit", ()) or ()),
         )
         store = AnalysisStore(args.journal)
         if args.native_catalog and args.host_fixture:
@@ -299,8 +306,21 @@ def run_cli(args: argparse.Namespace) -> int:
         with meter.phase("report"):
             if args.action == "prepare-geometry":
                 payload = prepare_geometry(args, state)
+            elif args.action == "hypothesis":
+                if not state.queue or state.hypothesis_pins is None:
+                    raise ValueError("no prospective hypothesis for a queued candidate")
+                card = supervisor.hypotheses(state, state.queue[0].candidate_id)[0]
+                payload = {
+                    "hypothesis_sha256": canonical_digest(card),
+                    "hypothesis": card.model_dump(mode="json"),
+                }
+            elif args.action == "report":
+                payload = final_report(state)
+                payload["hypotheses"] = [
+                    c.model_dump(mode="json") for c in supervisor.hypotheses(state)
+                ]
             else:
-                payload = final_report(state) if args.action == "report" else summary(state)
+                payload = summary(state)
             size = response_size(payload)
         print(
             json.dumps(

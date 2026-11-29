@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from cadence_mcp_bridge.domain_provisioning import _canonical
+from cadence_mcp_bridge.generic_analog import _capture_retained_transfer
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.native_service import NativeOperationQuery, NativeOperationService
 from cadence_mcp_bridge.operator_operations import OperationPlan, OperationProgress
@@ -26,10 +28,10 @@ from cadence_mcp_bridge.research_measurements import (
     DeviceOpQuery,
     DeviceOpSourceBinding,
     OpField,
-    capture_ac_gain,
     capture_device_operating_points,
+    sampled_ac_gain,
 )
-from cadence_mcp_bridge.result_reports import ResultReport, conditions_digest
+from cadence_mcp_bridge.result_reports import ResultReport, capture, conditions_digest
 from cadence_mcp_bridge.variable_contracts import Digest, LogicalId, VariableModel, canonical_digest
 
 
@@ -324,15 +326,13 @@ class NativeAnalysisTransport:
                     reason=phase,
                     artifact_sha256=status.progress.provider_receipt_sha256,
                 )
-            from cadence_mcp_bridge.result_reports import capture
-
-            report = await capture(native, rid, plan)
+        spectrum = None
+        if slot.ac and slot.crossings:
+            report, spectrum = await _capture_retained_transfer(native, rid, plan)
         else:
-            from cadence_mcp_bridge.result_reports import capture
-
             report = await capture(native, rid, plan)
-            if result_digest(report) != match["result_content_sha256"]:
-                raise ValueError("recaptured result differs from original indexed content")
+        if match is not None and result_digest(report) != match["result_content_sha256"]:
+            raise ValueError("recaptured result differs from original indexed content")
         evidence = slot.evidence
         if join is not None:
             if report.plan.analysis not in ("dc", "ac"):
@@ -399,15 +399,13 @@ class NativeAnalysisTransport:
                         op[name] = value
                 proofs.append(data["op_frame_sha256"])
             missing.extend(sorted(slot.op_fields.keys() - op.keys()))
-        if slot.crossings and slot.ac:
-            gain = await capture_ac_gain(native, rid, plan, slot.ac)
-            if gain["conditions_sha256"] != conditions_digest(report):
-                raise ValueError("retained spectrum conditions do not match AC")
+        if spectrum is not None and slot.ac:
+            gain = sampled_ac_gain(spectrum, slot.ac)
             for name, crossing in slot.crossings.items():
-                value = gain["measurement"].get(crossing, {}).get("value")
+                value = gain.get(crossing, {}).get("value")
                 if value is not None:
                     metrics[name] = value
-            proofs.append(gain["spectrum_sha256"])
+            proofs.append(sha256(_canonical(spectrum)).hexdigest())
         return StageResult(
             operation_id=request.operation_id,
             source_execution_id=rid,

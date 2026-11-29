@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from cadence_mcp_bridge._native_rendering import partition_input, static_fingerprint
+from cadence_mcp_bridge._readable_wire_skill import ANNOTATIONS as READABLE_ANNOTATIONS
+from cadence_mcp_bridge._readable_wire_skill import MIRRORED_CONTACTS
 from cadence_mcp_bridge._readable_wire_skill import PRELUDE as READABLE_PRELUDE
 from cadence_mcp_bridge.domain_provisioning import _closed_document
 from cadence_mcp_bridge.generic_ade import LIMIT as ADE_INPUT_LIMIT
@@ -1149,22 +1151,28 @@ def _block_cdf_values(inst: Mos, devices: tuple[dict[str, object], ...]) -> dict
 def render_research_positioned_instance(
     master: Master,
     instance: Component,
+    *,
+    mirrored_mos: bool = False,
 ) -> tuple[tuple[str, ...], str]:
     """Open the symbol first, then create and verify the instance at literal XY."""
     master = Master.model_validate_json(master.model_dump_json())
     placement = Placement.model_validate_json(instance.placement.model_dump_json())
-    if master.view != "symbol" or placement.orientation != "R0":
+    if master.view != "symbol" or (
+        placement.orientation != "R0"
+        and not (mirrored_mos and isinstance(instance, Mos) and placement.orientation == "MY")
+    ):
         raise ValueError("research instance requires a symbol master and R0 placement")
     x, y = placement.origin.x, placement.origin.y
     name = _quote(instance.name)
     library, cell = _quote(master.library), _quote(master.cell)
+    orientation = placement.orientation
     return (
         (
             f'master=m2Require(dbOpenCellViewByType({library} {cell} "symbol" "" "r"))',
-            f'inst=m2Require(dbCreateInst(cv master {name} list({x} {y}) "R0"))',
-            f'm2BlockPlacement(inst {x} {y} "R0")',
+            f'inst=m2Require(dbCreateInst(cv master {name} list({x} {y}) "{orientation}"))',
+            f'm2BlockPlacement(inst {x} {y} "{placement.orientation}")',
         ),
-        f'm2BlockCheckPlacement(cv {name} {x} {y} "R0")',
+        f'm2BlockCheckPlacement(cv {name} {x} {y} "{placement.orientation}")',
     )
 
 
@@ -1226,7 +1234,15 @@ def _block_generation_parts(
             or not cell.ports
             or cell.wires
             or any(port.name != port.net for port in cell.ports)
-            or any(inst.placement.orientation != "R0" for inst in cell.instances)
+            or any(
+                inst.placement.orientation != "R0"
+                and not (
+                    cell.readability
+                    and inst.name in cell.readability.mirrored_y
+                    and inst.placement.orientation == "MY"
+                )
+                for inst in cell.instances
+            )
         ):
             raise ValueError("renderer supports R0, named ports and terminal label stubs only")
         symbol_pins = {pin.port: pin.origin for pin in symbol.pins}
@@ -1304,13 +1320,18 @@ def _block_generation_parts(
             target = f"{q(master_lib)} {q(master_cell)}"
             inst_name = q(inst.name)
             creation, placement_check = render_research_positioned_instance(
-                Master(library=master_lib, cell=master_cell, view="symbol"), inst
+                Master(library=master_lib, cell=master_cell, view="symbol"),
+                inst,
+                mirrored_mos=bool(cell.readability and inst.name in cell.readability.mirrored_y),
             )
             create.extend(creation)
             placement_checks.append(placement_check)
-            find_instance = (
-                f"inst=m2BlockInstance(cv {inst_name} {target} {x} {y} {len(inst.links)})"
+            finder = (
+                "m2BlockInstanceMirrored"
+                if inst.placement.orientation == "MY"
+                else "m2BlockInstance"
             )
+            find_instance = f"inst={finder}(cv {inst_name} {target} {x} {y} {len(inst.links)})"
             reopen.append(find_instance)
             if observation is not None:
                 initial_checks.append(find_instance)
@@ -1411,6 +1432,20 @@ def render_owned_mos_block(
                 _PRELUDE,
                 _BLOCK_PRELUDE,
                 *([READABLE_PRELUDE] if any(c.readability for c in plan.circuits) else []),
+                *(
+                    [READABLE_ANNOTATIONS]
+                    if any(
+                        c.readability and c.readability.schema_version >= 2 for c in plan.circuits
+                    )
+                    else []
+                ),
+                *(
+                    [MIRRORED_CONTACTS]
+                    if any(
+                        c.readability and c.readability.schema_version == 3 for c in plan.circuits
+                    )
+                    else []
+                ),
                 *(
                     [_SCHEMATIC_PORT_CHECK]
                     if verify_schematic_port_positions or any(c.readability for c in plan.circuits)

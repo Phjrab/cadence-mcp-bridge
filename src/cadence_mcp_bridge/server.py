@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sys
 from collections.abc import Awaitable
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -143,6 +142,7 @@ from cadence_mcp_bridge.specifications import (
     SpecificationSelection,
 )
 from cadence_mcp_bridge.ssh_backend import OpenSshBackend
+from cadence_mcp_bridge.stdio import run_stdio_server as run_stdio_server
 from cadence_mcp_bridge.storage import (
     CleanupOutcome,
     CleanupPlan,
@@ -1701,26 +1701,3 @@ def create_default_server(
             amplifier_specifications=amplifier_specs,
         )
     )
-
-
-def run_stdio_server(
-    *, operator_mode: bool = False, retained_amp_comparison: tuple[Path, str] | None = None,
-    retained_amp_pm0: tuple[Path, str] | None = None,
-    fixed_amp_pm0: bool = False,
-    retained_device_op: bool = False,
-    fixed_research_analysis: tuple[Path, str] | None = None,
-    registered_research_generation: tuple[Path, str] | None = None,
-    registered_mos_edit: bool = False,
-) -> None:
-    """Run locally over stdio; all application logging is directed to stderr."""
-
-    logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
-    create_default_server(
-        operator_mode=operator_mode, retained_amp_comparison=retained_amp_comparison,
-        retained_amp_pm0=retained_amp_pm0,
-        fixed_amp_pm0=fixed_amp_pm0,
-        retained_device_op=retained_device_op,
-        fixed_research_analysis=fixed_research_analysis,
-        registered_research_generation=registered_research_generation,
-        registered_mos_edit=registered_mos_edit,
-    ).run("stdio")

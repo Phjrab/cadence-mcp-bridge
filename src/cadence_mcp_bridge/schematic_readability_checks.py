@@ -14,6 +14,7 @@ from cadence_mcp_bridge.schematic_readability import (
     _master,
     _overlap,
     _segment_box,
+    display_frame,
 )
 
 if TYPE_CHECKING:
@@ -28,13 +29,40 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
     contacts: dict[XY, str] = {}
     for i in cell.instances:
         x, y = drawing.origins[i.name]
-        for pin in frames[_master(i, slots[i.name])].pins:
+        frame = display_frame(frames[_master(i, slots[i.name])], i.name in profile.mirrored_y)
+        for pin in frame.pins:
             contacts[x + pin.at[0], y + pin.at[1]] = i.connections[pin.terminal]
     contacts.update((drawing.ports[p.name], p.net) for p in cell.ports)
     graphs: dict[str, dict[XY, set[XY]]] = defaultdict(dict)
     segments = drawing.segments
     crossings = set()
     named: dict[str, set[XY]] = defaultdict(set)
+    if profile.schema_version >= 2:
+        from collections import Counter
+
+        from cadence_mcp_bridge.research_circuit import Mos
+
+        required = (
+            [("instance", i.name) for i in cell.instances]
+            + [("dimensions", i.name) for i in cell.instances if isinstance(i, Mos)]
+            + [("group", g) for g in {s.group for s in profile.slots}]
+            + [("port", p.name) for p in cell.ports]
+        )
+        if Counter((n.role, n.name) for n in drawing.annotations) != Counter(required):
+            raise ValueError("missing or duplicate display annotation")
+        boxes = []
+        for i in cell.instances:
+            x, y = drawing.origins[i.name]
+            lft, bot, rgt, top = display_frame(
+                frames[_master(i, slots[i.name])], i.name in profile.mirrored_y
+            ).bbox
+            boxes.append((lft + x, bot + y, rgt + x, top + y))
+        for note in drawing.annotations:
+            if any(_overlap(note.bounds, obstacle) for obstacle in boxes) or any(
+                _overlap(note.bounds, s.bounds) for s in drawing.labels
+            ):
+                raise ValueError("display annotation overlaps symbol or label")
+            boxes.append(note.bounds)
     for label in drawing.labels:
         seg = label.segment
         if seg not in segments or seg.stop != label.at:
@@ -72,6 +100,8 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
             crossings.add(point)
         if any(_overlap(box, label.bounds) for label in drawing.labels):
             raise ValueError("wire under reserved label text")
+        if any(_overlap(box, note.bounds) for note in drawing.annotations):
+            raise ValueError("wire under display annotation")
     if crossings != set(drawing.crossings):
         raise ValueError("nonconnecting crossing inventory mismatch")
     junctions = set()
@@ -91,6 +121,8 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
                 component.add(node)
                 stack.extend(graph[node] - component)
                 adjacent = len(graph[node])
+                if profile.schema_version >= 2 and adjacent > 3:
+                    raise ValueError("four-way solder dot on a crossover")
                 if adjacent > 2:
                     junctions.add(node)
                 if adjacent == 1 and node not in expected and node not in named[net]:

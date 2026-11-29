@@ -26,6 +26,7 @@ from cadence_mcp_bridge.domain_provisioning import _closed_document
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.parameter_changes import _width_options
 from cadence_mcp_bridge.prelayout_campaign import StageRequest, StageResult
+from cadence_mcp_bridge.prelayout_hypothesis import VerifiedSizingEvidence
 from cadence_mcp_bridge.prelayout_native import (
     Analysis,
     PrelayoutNativeRegistration,
@@ -280,6 +281,18 @@ class RetainedGeometryTransport:
             status="SUCCEEDED",
             artifact_sha256=artifact,
             source_execution_id=binding.operation_id,
+            verified_geometry=(
+                VerifiedSizingEvidence(
+                    physical_revision_sha256=saved.revision_sha256,
+                    original_save_sha256=saved.receipt_sha256,
+                    independent_reopen_sha256=reopened.receipt_sha256,
+                    observed_device_values_sha256=applied,
+                    diagnostic_dc_input_sha256=dc[0].input_sha256,
+                    diagnostic_ac_input_sha256=ac[0].input_sha256,
+                )
+                if request.hypothesis_sha256
+                else None
+            ),
         )
         verified = _VerifiedGeometry(
             enrollment=enrolled, result=result, dc=evidence(dc[0], dc[2]), ac=evidence(ac[0], ac[2])

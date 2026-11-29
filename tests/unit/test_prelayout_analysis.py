@@ -22,9 +22,11 @@ from cadence_mcp_bridge.prelayout_analysis import (
 )
 from cadence_mcp_bridge.prelayout_campaign import StageRequest
 from cadence_mcp_bridge.prelayout_input_join import ExecutedInputJoin
+from cadence_mcp_bridge.prelayout_metrics import ExperimentCache, result_digest
 from cadence_mcp_bridge.prelayout_native import PrelayoutStageEnrollment
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf
 from cadence_mcp_bridge.prelayout_search import SearchProposal
+from cadence_mcp_bridge.research_measurements import AcGainDefinition
 from cadence_mcp_bridge.variable_contracts import canonical_digest
 
 __all__ = ["configured", "operator", "operator_base"]
@@ -249,10 +251,7 @@ def test_only_authenticated_solver_failure_can_release_next_candidate(configured
         )
 
 
-def test_ac_scalar_uses_same_verified_frequency_tolerance_as_retained_reader(configured):
-    native, record, raw = seed(configured)
-    assert asyncio.run(native.plan(record.plan.request)).plan == record.plan
-    dc = make_report(record, raw)
+def ac_source(record, raw, frequency):
     plan = record.plan.model_copy(update={"analysis": "ac"})
     ac = record.model_copy(update={"plan": plan})
     raw.update(analysis="ac", plan_sha256=plan.plan_sha256)
@@ -268,9 +267,17 @@ def test_ac_scalar_uses_same_verified_frequency_tolerance_as_retained_reader(con
             "negative_input": None,
             "positive_output": "output",
             "negative_output": None,
-            "gain_frequencies_hz": ["10"],
+            "gain_frequencies_hz": [str(frequency)],
         },
     )
+    return ac
+
+
+def test_ac_scalar_uses_same_verified_frequency_tolerance_as_retained_reader(configured):
+    native, record, raw = seed(configured)
+    assert asyncio.run(native.plan(record.plan.request)).plan == record.plan
+    dc = make_report(record, raw)
+    ac = ac_source(record, raw, 10)
     raw["transfer"] = [
         {
             "frequency_hz": 10.00000000000001,
@@ -284,7 +291,7 @@ def test_ac_scalar_uses_same_verified_frequency_tolerance_as_retained_reader(con
     selected = AnalysisSlot.model_validate(
         {
             **dict(template),
-            "plan": plan,
+            "plan": ac.plan,
             "scalars": {
                 "gain": ScalarSelector(kind="voltage_gain_db", frequency_hz=10.0),
                 "absent": ScalarSelector(kind="voltage_gain_db", frequency_hz=11.0),
@@ -292,3 +299,46 @@ def test_ac_scalar_uses_same_verified_frequency_tolerance_as_retained_reader(con
         }
     )
     assert _scalars(selected, report) == {"gain": 0.0}
+
+
+def test_terminal_ac_projects_scalars_and_crossings_from_one_read(configured, monkeypatch):
+    from test_research_measurements import sample
+
+    native, record, raw = seed(configured)
+    dc = make_report(record, raw)
+    request, template, _ = stage(record.plan, evidence(dc), phase="ac")
+    ac = ac_source(record, raw, 1)
+    plan = ac.plan
+    raw["operation_id"] = request.operation_id
+    rows = [sample(1, 2), sample(100, 0.5)]
+    raw["transfer"] = [rows[0]]
+    report = make_report(
+        record.model_copy(update={"plan": plan, "operation_id": request.operation_id}), raw
+    )
+    slot = AnalysisSlot.model_validate(
+        {
+            **dict(template),
+            "plan": plan,
+            "evidence": evidence(report),
+            "ac": AcGainDefinition(reference_frequency_hz=1, bandwidth_drop_db=3),
+            "scalars": {"gain": ScalarSelector(kind="voltage_gain_db", frequency_hz=1)},
+            "crossings": {"unity": "unity_gain_frequency", "bw": "bandwidth"},
+        }
+    )
+    cached = {
+        "execution_id": request.operation_id,
+        "plan_sha256": plan.plan_sha256,
+        "result_content_sha256": result_digest(report),
+        "reuse": "same_id",
+    }
+    monkeypatch.setattr(ExperimentCache, "lookup", lambda *args, **kwargs: cached)
+    combined = AsyncMock(return_value=(report, rows))
+    monkeypatch.setattr(
+        "cadence_mcp_bridge.prelayout_analysis._capture_retained_transfer", combined
+    )
+    transport = NativeAnalysisTransport(Mock(), {}, {})
+    result = asyncio.run(transport._observe(slot, native, request, submit=False))
+    assert result.status == "SUCCEEDED" and result.metrics["unity"] == pytest.approx(10)
+    assert result.metrics["gain"] == pytest.approx(6.0206) and 1 < result.metrics["bw"] < 10
+    combined.assert_awaited_once_with(native, request.operation_id, plan.plan_sha256)
+    native.provider.report_result.assert_not_awaited()

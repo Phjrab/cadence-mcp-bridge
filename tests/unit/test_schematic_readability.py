@@ -85,6 +85,125 @@ def test_foreign_crossings_shorts_and_stale_plans_rejected() -> None:
     assert canonical_digest(plan_readable(cell, bad_profile)) != canonical_digest(drawing)
 
 
+def test_compact_inverter_native_notes_use_real_cdf_and_connected_conductors() -> None:
+    from collections import Counter
+
+    from cadence_mcp_bridge._readable_wire_skill import ANNOTATIONS
+
+    cell, original = fixture()
+    profile = original.model_copy(
+        update={
+            "schema_version": 2,
+            "label_nets": (),
+            "style": ReadableStyle(clearance=1, text_height=1, viewport_px=(1000, 650)),
+            "symbols": tuple(
+                f.model_copy(update={"evidence_sha256": canonical_digest(f)})
+                for f in original.symbols
+            ),
+        }
+    )
+    styled = prepare_readable_circuit(cell, profile)
+    drawing = plan_readable(styled, profile)
+    assert Counter(n.role for n in drawing.annotations) == {
+        "instance": 2,
+        "dimensions": 2,
+        "group": 1,
+        "port": 4,
+    }
+    assert drawing.overview_estimate and drawing.overview_estimate.canvas_px == (1000, 650)
+    assert drawing.details[0].name == "inverter"
+    degree = Counter((s.net, p) for s in drawing.segments for p in (s.start, s.stop))
+    assert max(degree.values()) <= 3
+    draw, check = render_routes(styled)
+    assert sum(s.startswith("rdNote(") for s in draw) == 9
+    assert sum(s.startswith("rdCheckNote(") for s in check) == 9
+    assert "cdfGetInstCDF(inst)" in ANNOTATIONS and 'rdPropertyText(cdf "fingers")' in ANNOTATIONS
+    with pytest.raises(ValueError, match="missing or duplicate"):
+        check_drawing(
+            styled, profile, drawing.model_copy(update={"annotations": drawing.annotations[1:]})
+        )
+
+
+def test_compact_branch_vertex_accounts_for_pin_leads() -> None:
+    from collections import Counter
+
+    cell, original = fixture()
+    instances = tuple(
+        i.model_copy(update={"name": f"{i.name}{n}"}) for n in range(4) for i in cell.instances
+    )
+    cell = cell.model_copy(update={"instances": instances})
+    profile = original.model_copy(
+        update={
+            "schema_version": 2,
+            "label_nets": (),
+            "style": ReadableStyle(clearance=1, text_height=1),
+            "slots": tuple(
+                StageSlot(instance=i.name, group="bank", column=k // 2, row=k % 2)
+                for k, i in enumerate(instances)
+            ),
+        }
+    )
+    drawing = plan_readable(cell, profile)
+    degree = Counter((s.net, p) for s in drawing.segments for p in (s.start, s.stop))
+    assert max(degree.values()) == 3
+    assert len(drawing.junctions) > 4
+
+
+def test_asymmetric_mos_my_keeps_drain_source_rows_and_named_absolute_contacts() -> None:
+    from cadence_mcp_bridge._readable_wire_skill import MIRRORED_CONTACTS
+    from cadence_mcp_bridge.research_circuit import render_research_positioned_instance
+    from cadence_mcp_bridge.schematic_readability import display_frame
+
+    cell, profile = fixture()
+    frames = tuple(
+        f.model_copy(update={"evidence_sha256": canonical_digest(f), "bbox": (-6, -5, 10, 5)})
+        for f in profile.symbols
+    )
+    paper = profile.model_copy(
+        update={
+            "schema_version": 3,
+            "mirrored_y": ("MP",),
+            "symbols": frames,
+            "label_nets": (),
+            "style": ReadableStyle(clearance=1, text_height=1),
+        }
+    )
+    styled = prepare_readable_circuit(cell, paper)
+    plan = plan_readable(styled, paper)
+    assert plan.orientations == {"MP": "MY", "MN": "R0"}
+    mp = next(i for i in styled.instances if i.name == "MP")
+    assert mp.placement.orientation == "MY"
+    positions, check = render_research_positioned_instance(mp.master, mp, mirrored_mos=True)
+    assert positions[1].endswith('"MY"))') and check.endswith('"MY")')
+    with pytest.raises(ValueError, match="R0"):
+        render_research_positioned_instance(mp.master, mp)
+    frame = next(f for f in frames if f.master.split("/")[1] == mp.master.cell)
+    flipped = display_frame(frame, True)
+    assert flipped.bbox == (-10, -5, 6, 5)
+    actual = {p.terminal: p for p in flipped.pins}
+    for pin in frame.pins:
+        assert actual[pin.terminal].at == (-pin.at[0], pin.at[1])
+    assert actual["G"].side == "right" and actual["B"].side == "left"
+    create, checks = render_routes(styled)
+    assert sum(line.startswith("rdWorldContact") for line in checks) == 8
+    assert sum(line.startswith("rdWorldBounds") for line in checks) == 2
+    # The live NM2/NM6 transformed bounds differ from literal -0.3 by 5.55e-17.
+    assert 0 < abs((0.5 - 0.8) - (-0.3)) < 1e-9
+    assert "epsilon=1.0e-9" in MIRRORED_CONTACTS
+    assert "equal(dbTransformPoint(point inst~>transform) expected)" in MIRRORED_CONTACTS
+    assert 'm2Require(inst~>orient=="MY")' in create
+    invalid = mp.model_copy(
+        update={"placement": mp.placement.model_copy(update={"orientation": "MX"})}
+    )
+    with pytest.raises(ValueError, match="orientation"):
+        plan_readable(
+            styled.model_copy(
+                update={"instances": tuple(invalid if i == mp else i for i in styled.instances)}
+            ),
+            paper,
+        )
+
+
 def test_large_stacked_schematic_has_legible_group_tiles() -> None:
     cell, profile = fixture()
     p, n = cell.instances[1], cell.instances[0]
@@ -193,7 +312,7 @@ def test_detached_shape_projection_rejects_false_junction_and_stale_label() -> N
     for x, y in drawing.junctions:
         rows.append(
             'READABLE_SHAPE|FIGURE|nil|"ellipse"|"wire"|"drawing"|'
-            f'(({x - 0.5} {y - 0.5}) ({x + 0.5} {y + 0.5}))|nil'
+            f"(({x - 0.5} {y - 0.5}) ({x + 0.5} {y + 0.5}))|nil"
         )
     for label in drawing.labels:
         net = label.segment.net

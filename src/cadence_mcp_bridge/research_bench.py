@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from cadence_mcp_bridge._native_rendering import partition_input, statements
+from cadence_mcp_bridge._readable_wire_skill import ANNOTATIONS as READABLE_ANNOTATIONS
 from cadence_mcp_bridge._readable_wire_skill import PRELUDE as READABLE_PRELUDE
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.m2_cdf import parse_frame
@@ -573,6 +574,11 @@ def render_research_bench(
     create.extend(("m2Require(dbSave(cv)) dbClose(cv)", f'printf("{saved}\\n")'))
     reopen.extend(("dbClose(cv)", f'printf("{reopened}\\n")'))
     prelude = READABLE_PRELUDE if draw and READABLE_PRELUDE not in dut.generate else ""
+    if (
+        any(line.startswith("rdNote(") for line in draw)
+        and READABLE_ANNOTATIONS not in dut.generate
+    ):
+        prelude += READABLE_ANNOTATIONS
     return ResearchBenchScripts(
         plan_sha256=dut.plan_sha256,
         bench_plan_sha256=expected_plan_sha256,

@@ -38,7 +38,7 @@ from cadence_mcp_bridge.onboarding import (
     verify_contracts,
 )
 from cadence_mcp_bridge.pdk_adapters import PdkRegistry, load_pdk_registry, register_pdk_adapters
-from cadence_mcp_bridge.server import run_stdio_server
+from cadence_mcp_bridge.stdio import run_stdio_server
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,8 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=__version__)
     subparsers = parser.add_subparsers(dest="command")
     from cadence_mcp_bridge.prelayout_options import add_parser as add_prelayout_parser
+    from cadence_mcp_bridge.prelayout_options import add_workflow_parser
 
     add_prelayout_parser(subparsers)
+    add_workflow_parser(subparsers)
     subparsers.add_parser(
         "config-check",
         help="Validate configuration without connecting to Cadence.",
@@ -475,6 +477,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
+    if arguments.command == "prelayout-workflow":
+        from cadence_mcp_bridge.prelayout_workflow_cli import run_cli as run_workflow
+
+        return run_workflow(arguments)
     if arguments.command == "prelayout":
         from cadence_mcp_bridge.prelayout_cli import run_cli
 

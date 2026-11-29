@@ -8,8 +8,6 @@ import json
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from mcp.server.mcpserver import MCPServer
-from mcp.types import ToolAnnotations
 from pydantic import Field, TypeAdapter
 
 from cadence_mcp_bridge.domain_provisioning import _closed_document
@@ -26,6 +24,10 @@ _DIGEST = TypeAdapter(Digest)
 class ReportLeaf(VariableModel):
     path: Path
     sha256: Digest
+
+
+def leaf_bytes(leaf: ReportLeaf) -> bytes:
+    return _read_op_artifact(leaf.path, leaf.sha256, limit=1 << 20)
 
 
 class RetainedCatalog(VariableModel):
@@ -121,6 +123,9 @@ class RetainedSnapshot:
 
 
 def serve(snapshot: RetainedSnapshot) -> None:
+    from mcp.server.mcpserver import MCPServer
+    from mcp.types import ToolAnnotations
+
     server = MCPServer("cadence-prelayout-retained")
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))

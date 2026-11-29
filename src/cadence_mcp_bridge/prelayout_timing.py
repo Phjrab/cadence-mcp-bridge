@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from pathlib import PureWindowsPath
 from threading import Lock
 from time import perf_counter_ns
@@ -28,6 +29,39 @@ class FixedCallTrace:
         self._timing: Counter[str] = Counter()
         self._bytes: Counter[str] = Counter()
         self._guest: dict[str, tuple[str, dict[str, Any]]] = {}
+        self._workflow_stages: dict[str, dict[str, Any]] = {}
+
+    @contextmanager
+    def stage(self, name: str) -> Iterator[None]:
+        """Account for a sequential workflow phase, including subprocesses nested in it."""
+        start_utc = datetime.now(UTC).isoformat()
+        start = perf_counter_ns()
+        with self._lock:
+            calls = self._calls["ssh"]
+            sizes = self._bytes.copy()
+        try:
+            yield
+        finally:
+            wall = perf_counter_ns() - start
+            with self._lock:
+                row = self._workflow_stages.setdefault(
+                    name,
+                    {
+                        "first_utc": start_utc,
+                        "visits": 0,
+                        "wall_ns": 0,
+                        "ssh_calls": 0,
+                        "request_bytes": 0,
+                        "response_bytes": 0,
+                    },
+                )
+                row["last_utc"] = datetime.now(UTC).isoformat()
+                row["visits"] += 1
+                row["wall_ns"] += wall
+                row["ssh_calls"] += self._calls["ssh"] - calls
+                delta = self._bytes - sizes
+                row["request_bytes"] += delta["ssh_request"]
+                row["response_bytes"] += delta["ssh_stdout"] + delta["ssh_stderr"]
 
     def cache_lookup(self, hit: bool) -> None:
         with self._lock:
@@ -128,6 +162,7 @@ class FixedCallTrace:
                 "fixed_wall_ns": dict(self._timing),
                 "outcomes": dict(self._outcomes),
                 "payload_bytes": dict(self._bytes),
+                "workflow_stages": {k: dict(v) for k, v in self._workflow_stages.items()},
                 "guest_stage_timing": {op: report for op, (_, report) in self._guest.items()}
                 or None,
             }
@@ -138,6 +173,16 @@ _ACTIVE: ContextVar[FixedCallTrace | None] = ContextVar("fixed_operator_trace", 
 
 def active_fixed_trace() -> FixedCallTrace | None:
     return _ACTIVE.get()
+
+
+@contextmanager
+def workflow_stage(name: str) -> Iterator[None]:
+    trace = active_fixed_trace()
+    if trace is None:
+        yield
+    else:
+        with trace.stage(name):
+            yield
 
 
 @contextmanager
