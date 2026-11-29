@@ -12171,7 +12171,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 4096,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -13462,7 +13462,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 4096,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -14210,7 +14210,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 4096,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -15084,7 +15084,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 4096,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
