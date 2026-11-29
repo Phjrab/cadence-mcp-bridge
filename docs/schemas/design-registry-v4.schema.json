@@ -586,7 +586,7 @@
       "items": {
         "$ref": "#/$defs/DesignProfile"
       },
-      "maxItems": 19,
+      "maxItems": 23,
       "title": "Designs",
       "type": "array"
     },
@@ -594,7 +594,7 @@
       "items": {
         "$ref": "#/$defs/DesignVariables"
       },
-      "maxItems": 19,
+      "maxItems": 23,
       "title": "Variable Sets",
       "type": "array"
     },
