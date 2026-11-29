@@ -1,0 +1,30 @@
+"""Offline transient command arguments."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any
+
+
+def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
+    parser = subparsers.add_parser(
+        "paper-tran", help="Run an enrolled transient or read original full-rate samples."
+    )
+    commands = parser.add_subparsers(dest="tran_action", required=True)
+    run = commands.add_parser("run")
+    run.add_argument("--recipe", type=Path, required=True)
+    run.add_argument("--sha256", required=True)
+    run.add_argument("--journal", type=Path, required=True)
+    run.add_argument("--execute", action="store_true")
+    for name in ("reader", "metrics"):
+        cmd = commands.add_parser(name)
+        cmd.add_argument("--plan", type=Path, required=True)
+        cmd.add_argument("--sha256", required=True)
+        if name == "reader":
+            cmd.add_argument("--output", type=Path, required=True)
+        else:
+            cmd.add_argument("--query", type=Path, required=True)
+            cmd.add_argument("--query-sha256", required=True)
+            cmd.add_argument("--wave", type=Path, required=True)
+            cmd.add_argument("--wave-sha256", required=True)

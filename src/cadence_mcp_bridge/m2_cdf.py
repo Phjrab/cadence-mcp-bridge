@@ -141,6 +141,30 @@ def _skill_names(names: tuple[str, ...]) -> str:
     return "list(" + " ".join(f'"{_name(name)}"' for name in names) + ")"
 
 
+def render_research_primitive_facts() -> bytes:
+    """Read the five fixed analogLib masters used by the paper transient recipes."""
+    masters = {
+        "vdc": ("vdc", "dc"),
+        "vpulse": ("vdc", "dc", "v1", "v2", "td", "tr", "tf", "pw", "per"),
+        "cap": ("c", "m"),
+        "res": ("r", "m"),
+        "idc": ("idc", "dc"),
+    }
+    calls = "\n".join(
+        f' m2CdfDump(port "analogLib" "{cell}" nil {_skill_names(fields)})'
+        for cell, fields in masters.items()
+    )
+    body = (
+        'procedure(m2PaperFacts() let((port)\n'
+        ' when(isFile("cdf-frame.txt") error("M2_OUTPUT_EXISTS"))\n'
+        ' port=outfile("cdf-frame.txt") unless(port error("M2_OUTPUT_FAILED"))\n'
+        ' fprintf(port "M2_CDF_V2\\n")\n' + calls +
+        '\n fprintf(port "COMPLETE\\n") close(port) t))\n'
+        'let((done) done=errset(m2PaperFacts() t) if(done then exit(0) else exit(1)))\n'
+    )
+    return (_selected_cdf_procedures() + body).encode("ascii")
+
+
 def render_research_cdf_facts(
     *, amp_source: CdfSource | None = None, mos_source: CdfSource | None = None
 ) -> bytes:

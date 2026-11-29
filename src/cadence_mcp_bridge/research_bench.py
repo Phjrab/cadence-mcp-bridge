@@ -18,6 +18,7 @@ from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.m2_cdf import parse_frame
 from cadence_mcp_bridge.m2_inverter import _quote
 from cadence_mcp_bridge.research_circuit import (
+    Analysis,
     Capacitor,
     Child,
     Circuit,
@@ -98,6 +99,7 @@ class ResearchBenchPlan(VariableModel):
     definition_sha256: Digest
     dut_plan_sha256: Digest
     bench: Circuit
+    transient: Analysis | None = Field(default=None, exclude_if=lambda value: value is None)
     primitive_cdf_sha256: Digest | None = None
     signed_ac_evidence_sha256: Digest | None = None
     signed_ac_vsin_pair: bool = False
@@ -228,8 +230,17 @@ def _check_profile(
         raise ValueError("declarative bench requires an explicit voltage source")
     for inst in bench.instances:
         if isinstance(inst, VoltageSource):
-            if inst.pulse is not None or inst.dc_v is None:
-                raise ValueError("declarative bench supports fixed DC and AC source values only")
+            if (inst.dc_v is None and inst.pulse is None) or (
+                inst.pulse
+                and (
+                    signed_ac_vsin_pair
+                    or Decimal(inst.ac_magnitude_v)
+                    or Decimal(inst.ac_phase_deg)
+                )
+            ):
+                raise ValueError(
+                    "bench requires a fixed DC value and a distinct pulse or AC stimulus"
+                )
         elif not isinstance(inst, (Child, Capacitor)):
             raise ValueError("unsupported declarative bench primitive")
 
@@ -242,9 +253,29 @@ def _primitive_setup(
 ) -> tuple[str, str, dict[str, str], dict[str, str | None]]:
     if isinstance(inst, Capacitor):
         return "cap", "capacitor", {"c": inst.capacitance_f}, {"c": "capacitance"}
-    if inst.dc_v is None:
-        raise ValueError("fixed DC value is required")
-    props = {"vdc": inst.dc_v}
+    dc = inst.dc_v if inst.dc_v is not None else inst.dc_variable
+    if dc is None or (inst.pulse is None and inst.dc_v is None):
+        raise ValueError("a fixed or registered pulsed DC value is required")
+    if inst.pulse is not None:
+        pulse = inst.pulse
+        props = {
+            "v1": pulse.low_v,
+            "v2": pulse.high_v,
+            "vdc": dc,
+            "dc": dc,
+            "td": pulse.delay_s,
+            "tr": pulse.rise_s,
+            "tf": pulse.fall_s,
+            "pw": pulse.width_s,
+            "per": pulse.period_s,
+        }
+        return (
+            "vpulse",
+            "vsource",
+            props,
+            {k: "voltage" if k in ("v1", "v2", "vdc", "dc") else "time" for k in props},
+        )
+    props = {"vdc": dc}
     units: dict[str, str | None] = {"vdc": "voltage"}
     if inst.ac_magnitude_v != "0" or inst.ac_phase_deg != "0":
         if vsin_pair:
@@ -313,6 +344,32 @@ def _check_vsin_pair(bench: Circuit, root: Circuit, dut: Child) -> None:
 
 def _check_bench_conditions(plan: ResearchBenchPlan, conditions: BenchNetlistConditions) -> None:
     analyses = tuple(kind for kind, _ in conditions.analyses)
+    if (
+        plan.primitive_cdf_sha256
+        and any(isinstance(x, VoltageSource) and x.pulse is not None for x in plan.bench.instances)
+        and analyses != ("tran",)
+    ):
+        raise ValueError("a pulsed declarative bench requires one registered transient analysis")
+    if tran := plan.transient:
+        if (
+            tran.kind != "tran"
+            or tran.stop_s is None
+            or tran.max_step_s is None
+            or analyses != ("tran",)
+        ):
+            raise ValueError("invalid declared transient conditions")
+        options = [word.partition("=") for word in conditions.analyses[0][1].split()]
+        for key, expected in (("stop", tran.stop_s), ("maxstep", tran.max_step_s)):
+            values = [v for k, sep, v in options if k == key and sep]
+            if len(values) != 1 or _spectre_scalar(values[0]) != Decimal(expected):
+                raise ValueError("transient stop or maximum step differs from declared circuit")
+        for source in plan.bench.instances:
+            if (
+                isinstance(source, VoltageSource)
+                and source.dc_variable is not None
+                and source.dc_variable not in conditions.parameters
+            ):
+                raise ValueError("pulsed DC variable missing from fixed conditions")
     if plan.signed_ac_vsin_pair and analyses != ("ac",):
         if not plan.signed_ac_vsin_dc:
             raise ValueError("vsin differential stimulus is registered for AC only")
@@ -381,7 +438,15 @@ def _check_primitive_cdf(
             raise ValueError("bench primitive CDF parameters missing")
         parameter_types = {row[:4] for row in rows}
         if any(
-            (scope, key, "baseCellData", unit) not in parameter_types
+            (
+                scope,
+                key,
+                "instData"
+                if scope == "effective" and device["instance"] is not None
+                else "baseCellData",
+                unit,
+            )
+            not in parameter_types
             for scope in ("base", "effective")
             for key, unit in units.items()
         ):
@@ -425,10 +490,20 @@ def plan_research_bench(
     }:
         raise ValueError("research definition contains cells outside the DUT and bench")
     _check_profile(bench, rebuilt, primitive_cdf_sha256, signed_ac_vsin_pair=signed_ac_vsin_pair)
+    if (
+        primitive_cdf_sha256
+        and any(isinstance(x, VoltageSource) and x.pulse is not None for x in bench.instances)
+        and tuple(a.kind for a in definition.analyses) != ("tran",)
+    ):
+        raise ValueError("declare a single transient analysis for the pulsed primitive bench")
     return ResearchBenchPlan(
         definition_sha256=expected_definition_sha256,
         dut_plan_sha256=expected_dut_plan_sha256,
         bench=bench,
+        transient=definition.analyses[0]
+        if primitive_cdf_sha256
+        and any(isinstance(x, VoltageSource) and x.pulse is not None for x in bench.instances)
+        else None,
         primitive_cdf_sha256=primitive_cdf_sha256,
         signed_ac_evidence_sha256=signed_ac_evidence_sha256,
         signed_ac_vsin_pair=signed_ac_vsin_pair,
@@ -548,6 +623,8 @@ def render_research_bench(
             connection_checks.extend(wire_checks)
         prop_checks = [f"m2Property(cv {q(name)} {q(key)} {q(v)})" for key, v in props.items()]
         reopen.extend(prop_checks)
+        if declarative and isinstance(device, VoltageSource) and device.pulse is not None:
+            reopen.extend(f"m2BlockEffective(inst {q(key)} {q(v)})" for key, v in props.items())
         if signed_ac and "acm" in props:
             absent = ['m2Require(dbFindProp(inst "acp")==nil)']
             if plan.signed_ac_vsin_pair and "sinephase" not in props:
@@ -767,9 +844,23 @@ def _declarative_top_level(
         if isinstance(inst, Child):
             connections = [inst.connections[port.name] for port in root.ports]
             model, options = root.name, {}
-        elif isinstance(inst, VoltageSource) and inst.dc_v is not None:
+        elif isinstance(inst, VoltageSource) and (inst.dc_v is not None or inst.pulse is not None):
+            dc = inst.dc_v if inst.dc_v is not None else inst.dc_variable
+            assert dc is not None
             connections = [inst.connections[key] for key in ("PLUS", "MINUS")]
-            model, options = "vsource", {"type": "dc", "dc": inst.dc_v}
+            model, options = "vsource", {"type": "dc", "dc": dc}
+            if inst.pulse is not None:
+                pulse = inst.pulse
+                options.update(
+                    type="pulse",
+                    val0=pulse.low_v,
+                    val1=pulse.high_v,
+                    delay=pulse.delay_s,
+                    rise=pulse.rise_s,
+                    fall=pulse.fall_s,
+                    width=pulse.width_s,
+                    period=pulse.period_s,
+                )
             if inst.ac_magnitude_v != "0" or inst.ac_phase_deg != "0":
                 if vsin_pair:
                     options = _vsin_netlist_options(Decimal(inst.ac_phase_deg) == 180)
@@ -803,7 +894,7 @@ def _declarative_options_match(
             return False
         return all(
             actual[key] == value
-            if key == "type"
+            if key == "type" or (key == "dc" and value[0].isalpha())
             else _spectre_scalar(actual[key]) == Decimal(value)
             for key, value in expected.items()
         )

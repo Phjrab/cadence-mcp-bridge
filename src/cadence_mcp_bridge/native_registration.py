@@ -325,7 +325,7 @@ class ReaderDefinition(VariableModel):
     nodes: Annotated[tuple[NodeSignal, ...], Field(min_length=1, max_length=8)]
     sources: Annotated[tuple[SourceSignal, ...], Field(max_length=8)]
     transfer: TransferSignal | None
-    maximum_samples: Annotated[int, Field(ge=2, le=256)]
+    maximum_samples: Annotated[int, Field(ge=2, le=4096)]
 
 
 def assemble(
@@ -382,7 +382,10 @@ def assemble(
         reader = GenericReaderRegistration.model_validate_json(
             json.dumps(
                 dict(
-                    schema_version=2 if ade.inputs.analysis == "tran" and definition.sources else 1,
+                    schema_version=(
+                        3 if definition.maximum_samples > 256
+                        else 2 if ade.inputs.analysis == "tran" and definition.sources else 1
+                    ),
                     design_id=ade.design_id,
                     analysis_id=ade.analysis_id,
                     ade_registration_sha256=canonical_digest(ade),

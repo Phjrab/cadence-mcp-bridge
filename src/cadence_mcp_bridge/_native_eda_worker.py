@@ -451,7 +451,13 @@ class EdaWorker(object):
         lines = data.decode("ascii").splitlines()
         reader = route["reader"]
         version = reader.get("schema_version", 1)
-        if version not in (1, 2) or (
+        if version not in (1, 2, 3) or (
+            version == 3 and (
+                plan["analysis"] != "tran" or not 256 < reader["maximum_samples"] <= 4096
+                or len(reader["nodes"]) + len(reader["sources"]) > 6
+                or any(source["role"] != "supply" for source in reader["sources"])
+            )
+        ) or (
             version == 2 and (
                 plan["analysis"] != "tran" or not 1 <= len(reader["sources"]) <= 6
                 or any(source["role"] != "supply" for source in reader["sources"])
@@ -472,6 +478,23 @@ class EdaWorker(object):
         )
         if not lines or lines[0] != expected or lines[-1] != "END" or len(data) > FRAME_LIMIT:
             raise ValueError("native_worker_frame_binding")
+        if version == 3:
+            if not 2 <= len(lines) - 2 <= reader["maximum_samples"]:
+                raise ValueError("native_worker_frame_count")
+            previous = None
+            for line in lines[1:-1]:
+                cells = line.split("|")
+                if cells[0] != "T" or len(cells) != (
+                    2 + len(reader["nodes"]) + len(reader["sources"])
+                ):
+                    raise ValueError("native_worker_frame_inventory")
+                axis = self.finite(cells[1])
+                if previous is not None and axis <= previous:
+                    raise ValueError("native_worker_frame_axis")
+                previous = axis
+                for number in cells[2:]:
+                    self.finite(number)
+            return
         index = 1
         signals = [("P", node["logical_id"]) for node in reader["nodes"]]
         if version == 2:

@@ -13,8 +13,8 @@ from cadence_mcp_bridge.cmos_delay import _crossings
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.generic_measurements import MAX_SAMPLES, SourceSignal
 from cadence_mcp_bridge.native_service import NativeOperationQuery, NativeOperationService
-from cadence_mcp_bridge.operator_operations import OperationRejected
-from cadence_mcp_bridge.result_reports import make_report
+from cadence_mcp_bridge.operator_operations import DurableOperation, OperationRejected
+from cadence_mcp_bridge.result_reports import ResultReport, make_report
 from cadence_mcp_bridge.variable_contracts import LogicalId, VariableModel, canonical_digest
 
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -104,7 +104,11 @@ class _CurrentPoint(VariableModel):
 
 _Wave = Annotated[list[_Point], Field(min_length=2, max_length=MAX_SAMPLES)]
 _Waves = TypeAdapter(dict[LogicalId, _Wave])
-_CurrentWave = Annotated[list[_CurrentPoint], Field(min_length=2, max_length=MAX_SAMPLES)]
+_DenseWave = Annotated[list[_Point], Field(min_length=2, max_length=4096)]
+_DenseWaves: TypeAdapter[dict[str, list[_Point]]] = TypeAdapter(
+    Annotated[dict[LogicalId, _DenseWave], Field(max_length=6)]
+)
+_CurrentWave = Annotated[list[_CurrentPoint], Field(min_length=2, max_length=4096)]
 
 
 class TransientSupplyEvidence(VariableModel):
@@ -321,6 +325,14 @@ def evaluate_research_transient(
     waves = _Waves.validate_python(waveforms)
     if sum(map(len, waves.values())) > 1536:
         raise OperationRejected("research_transient_waveforms_exceed_limit")
+    return _evaluate_samples(query, waves, sample_kind, supply)
+
+
+def _evaluate_samples(
+    query: ResearchTransientQuery, waves: dict[str, list[_Point]],
+    sample_kind: Literal["NATIVE_SAVED_VECTOR", "DISPLAY_DOWNSAMPLED", "UNVERIFIED"],
+    supply: TransientSupplyEvidence | None,
+) -> dict[str, Any]:
     window = query.window
     out: dict[str, Any] = {"signals": {}, "measurements": {}}
     series: dict[str, tuple[list[float], list[float], str | None]] = {}
@@ -452,7 +464,17 @@ async def capture_research_transient(
     observed.check(record)
     if observed.progress != record.progress:
         raise OperationRejected("research_transient_terminal_identity_mismatch")
-    report = make_report(record, data)
+    return evaluate_verified_result(query, record, data, make_report(record, data))
+
+
+def evaluate_verified_result(
+    query: ResearchTransientQuery, record: DurableOperation,
+    data: dict[str, Any], report: ResultReport,
+) -> dict[str, Any]:
+    if (record.operation_id, record.plan.plan_sha256) != (
+        query.operation_id, query.expected_plan_sha256,
+    ):
+        raise OperationRejected("research_transient_saved_identity_mismatch")
     inputs = report.analysis_conditions.analysis_inputs
     if inputs.analysis != "tran":
         raise OperationRejected("research_transient_analysis_mismatch")
@@ -460,7 +482,10 @@ async def capture_research_transient(
         raise OperationRejected("research_transient_provider_boundary_missing")
     waves = data.get("tran_waveforms", {})
     inventory = {metric.signal_id: metric for metric in report.metrics if metric.kind == "first"}
-    parsed = _Waves.validate_python(waves)
+    if data.get("dense_tran_original") is True:
+        parsed = _DenseWaves.validate_python(waves)
+    else:
+        parsed = _Waves.validate_python(waves)
     for signal, points in parsed.items():
         summary = inventory.get(signal)
         if summary is None or (summary.sample_count, summary.start_s, summary.stop_s) != (
@@ -471,8 +496,8 @@ async def capture_research_transient(
         TransientSupplyEvidence.model_validate_json(_canonical(data["tran_supply_evidence"]))
         if "tran_supply_evidence" in data else None
     )
-    result = evaluate_research_transient(
-        query, waves, sample_kind="NATIVE_SAVED_VECTOR" if parsed else "UNVERIFIED", supply=supply,
+    result = _evaluate_samples(
+        query, parsed, "NATIVE_SAVED_VECTOR" if parsed else "UNVERIFIED", supply,
     )
     if supply is not None:
         result["tran_supply_evidence_sha256"] = canonical_digest(supply)

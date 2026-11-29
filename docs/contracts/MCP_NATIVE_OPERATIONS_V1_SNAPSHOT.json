@@ -2120,6 +2120,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -2208,7 +2221,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -2224,6 +2239,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -3537,6 +3558,98 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
           }
         },
         "properties": {
@@ -3668,6 +3781,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -3756,7 +3882,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -3772,6 +3900,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -5072,6 +5206,98 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -5234,6 +5460,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -5322,7 +5561,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -5338,6 +5579,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -6668,6 +6915,98 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
           }
         },
         "properties": {
@@ -6713,6 +7052,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -6801,7 +7153,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -6817,6 +7171,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -7938,6 +8298,98 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -8014,6 +8466,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -8102,7 +8567,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -8118,6 +8585,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -8589,6 +9062,15 @@
                 },
                 "maxItems": 128,
                 "title": "Children",
+                "type": "array"
+              },
+              "primitives": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/NetlistedPrimitive"
+                },
+                "maxItems": 128,
+                "title": "Primitives",
                 "type": "array"
               }
             },
@@ -9098,7 +9580,10 @@
                     "mapping": {
                       "child": "#/$defs/ReopenedChild",
                       "nmos": "#/$defs/ReopenedMos",
-                      "pmos": "#/$defs/ReopenedMos"
+                      "pmos": "#/$defs/ReopenedMos",
+                      "capacitor": "#/$defs/ReopenedPrimitive",
+                      "current": "#/$defs/ReopenedPrimitive",
+                      "resistor": "#/$defs/ReopenedPrimitive"
                     },
                     "propertyName": "kind"
                   },
@@ -9108,6 +9593,9 @@
                     },
                     {
                       "$ref": "#/$defs/ReopenedChild"
+                    },
+                    {
+                      "$ref": "#/$defs/ReopenedPrimitive"
                     }
                   ]
                 },
@@ -9680,6 +10168,193 @@
               "points"
             ],
             "title": "Wire",
+            "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "NetlistedPrimitive": {
+            "additionalProperties": false,
+            "properties": {
+              "effective_value": {
+                "title": "Effective Value",
+                "type": "string"
+              },
+              "model": {
+                "enum": [
+                  "capacitor",
+                  "resistor",
+                  "isource"
+                ],
+                "title": "Model",
+                "type": "string"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "terminals": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                ],
+                "title": "Terminals",
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "model",
+              "terminals",
+              "effective_value"
+            ],
+            "title": "NetlistedPrimitive",
+            "type": "object"
+          },
+          "ReopenedPrimitive": {
+            "additionalProperties": false,
+            "properties": {
+              "effective_value": {
+                "title": "Effective Value",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "capacitor",
+                  "resistor",
+                  "current"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "master": {
+                "$ref": "#/$defs/Master"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "master",
+              "effective_value"
+            ],
+            "title": "ReopenedPrimitive",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
             "type": "object"
           }
         },
@@ -11496,7 +12171,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 4096,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -12787,7 +13462,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 4096,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -13535,7 +14210,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 4096,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -14409,7 +15084,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 4096,
                     "minimum": 2,
                     "type": "integer"
                   },

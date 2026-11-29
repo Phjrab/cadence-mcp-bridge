@@ -68,7 +68,7 @@ class ReportMetric(VariableModel):
     frequency_hz: float | None = None
     start_s: float | None = None
     stop_s: float | None = None
-    sample_count: Annotated[int, Field(ge=2, le=256)] | None = None
+    sample_count: Annotated[int, Field(ge=2, le=4096)] | None = None
     source_role: Literal["supply", "bias", "stimulus"] | None = None
 
     @model_validator(mode="after")

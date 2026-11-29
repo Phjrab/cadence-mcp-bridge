@@ -105,7 +105,7 @@ class TransferSignal(VariableModel):
 
 
 class GenericReaderRegistration(VariableModel):
-    schema_version: Literal[1, 2]
+    schema_version: Literal[1, 2, 3]
     design_id: LogicalId
     analysis_id: LogicalId
     measurement_id: LogicalId
@@ -114,7 +114,7 @@ class GenericReaderRegistration(VariableModel):
     nodes: Annotated[tuple[NodeSignal, ...], Field(min_length=1, max_length=8)]
     sources: Annotated[tuple[SourceSignal, ...], Field(max_length=8)]
     transfer: TransferSignal | None
-    maximum_samples: Annotated[int, Field(ge=2, le=MAX_SAMPLES)]
+    maximum_samples: Annotated[int, Field(ge=2, le=4096)]
 
     @field_validator("schema_version", mode="before")
     @classmethod
@@ -126,7 +126,12 @@ class GenericReaderRegistration(VariableModel):
     @model_validator(mode="after")
     def inventory(self) -> Self:
         sampled_currents = len(self.sources) if self.schema_version == 2 else 0
-        if (len(self.nodes) + sampled_currents) * self.maximum_samples > 1536:
+        if self.schema_version == 3:
+            if (self.maximum_samples <= MAX_SAMPLES or len(self.nodes) + len(self.sources) > 6
+                or self.transfer is not None or any(s.role != "supply" for s in self.sources)):
+                raise ValueError("dense saved transient requires at most six real signals")
+        elif (self.maximum_samples > MAX_SAMPLES
+              or (len(self.nodes) + sampled_currents) * self.maximum_samples > 1536):
             raise ValueError("aggregate reader sample bound exceeded")
         if self.schema_version == 2 and (
             not 1 <= len(self.sources) <= 6 or self.transfer is not None
@@ -201,7 +206,7 @@ def bind_reader(
         raise OperationRejected("reader_legacy_definition_protected")
     if (
         (plan.analysis == "ac") != (reader.transfer is not None)
-        or (reader.schema_version == 2 and plan.analysis != "tran")
+        or (reader.schema_version in (2, 3) and plan.analysis != "tran")
         or (reader.schema_version == 1 and plan.analysis != "dc" and reader.sources)
     ):
         raise OperationRejected("reader_analysis_inventory_mismatch")
@@ -352,7 +357,25 @@ def project_frame(
         return tuple(samples)
 
     try:
-        for node in reader.nodes:
+        if reader.schema_version == 3:
+            n = len(reader.nodes) + len(reader.sources)
+            if not 2 <= len(rows) <= reader.maximum_samples:
+                raise ValueError
+            values: list[tuple[float, ...]] = []
+            for index, line in enumerate(rows):
+                fields = line.split("|")
+                if len(fields) != 2 + n or fields[0] != "T":
+                    raise ValueError
+                row_values = tuple(_finite(x) for x in fields[1:])
+                if index and row_values[0] <= values[-1][0]:
+                    raise ValueError
+                values.append(row_values)
+            rows.clear()
+            for i, node in enumerate(reader.nodes, 1):
+                waves[node.logical_id] = tuple((v[0], complex(v[i])) for v in values)
+            for i, source in enumerate(reader.sources, 1 + len(reader.nodes)):
+                current_waves[source.source_id] = tuple((v[0], complex(v[i])) for v in values)
+        for node in reader.nodes if reader.schema_version != 3 else ():
             if plan.analysis == "dc":
                 row = rows.popleft().split("|")
                 if len(row) != 3 or row[:2] != ["V", node.logical_id]:
@@ -360,7 +383,7 @@ def project_frame(
                 scalar[node.logical_id] = _finite(row[2])
             else:
                 waves[node.logical_id] = sampled("P", node.logical_id)
-        for source in reader.sources:
+        for source in reader.sources if reader.schema_version != 3 else ():
             if reader.schema_version == 2:
                 current_waves[source.source_id] = sampled("C", source.source_id)
                 continue
@@ -437,6 +460,8 @@ def project_frame(
                 }
                 output["ac_node_mapping"] = [n.model_dump(mode="json") for n in reader.nodes]
         else:
+            if reader.schema_version == 3:
+                output["dense_tran_original"] = True
             output["transient"] = _transient(ade, axes, waves)
             if any(value.imag != 0 for wave in current_waves.values() for _, value in wave):
                 raise OperationRejected("reader_tran_complex_current_invalid")

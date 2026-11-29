@@ -230,10 +230,14 @@ def reader(job_root, analysis, registration, operation_id, plan_sha, input_sha, 
         raise ValueError("native_render_analysis")
     nodes, sources = registration["nodes"], registration["sources"]
     maximum = registration["maximum_samples"]
-    if type(maximum) not in INTEGERS or not 2 <= maximum <= 256:
+    if type(maximum) not in INTEGERS or not 2 <= maximum <= (4096 if version == 3 else 256):
         raise ValueError("native_render_sample_bound")
     if (
-        not 1 <= len(nodes) <= 8 or len(sources) > 8 or version not in (1, 2)
+        not 1 <= len(nodes) <= 8 or len(sources) > 8 or version not in (1, 2, 3)
+        or (version == 3 and (
+            analysis != "tran" or maximum <= 256 or len(nodes) + len(sources) > 6
+            or any(source["role"] != "supply" for source in sources)
+        ))
         or (version == 1 and analysis != "dc" and sources)
         or (version == 2 and (
             analysis != "tran" or not 1 <= len(sources) <= 6
@@ -252,7 +256,35 @@ def reader(job_root, analysis, registration, operation_id, plan_sha, input_sha, 
         "  unless(selectResult('" + result + ") close(port) exit(1))",
         '  fprintf(port "' + header + '\\n")',
     ]
-    if analysis == "dc":
+    if version == 3:
+        # Preserve every real value on the original shared PSF axis in one row.
+        # The legacy frame-size and native result transport caps still apply.
+        lines += ["  let((axes series n value)", "    axes=nil series=nil"]
+        picks = [(selector(node["selector"]), False) for node in nodes]
+        picks += [(selector(source["current_selector"], True), True) for source in sources]
+        for picked, current in picks:
+            fallback = picked[1:-5] + ":p" if current else picked[1:]
+            lines += [
+                '    wave=mcpGenericData("' + picked + '" "' + fallback + '")',
+                "    unless(wave && drIsWaveform(wave) close(port) exit(1))",
+                "    xVec=drGetWaveformXVec(wave) yVec=drGetWaveformYVec(wave)",
+                "    n=drVectorLength(xVec)",
+                "    unless(n>=2 && n<=" + str(maximum) + " && n==drVectorLength(yVec)"
+                " && (!count || count==n) close(port) exit(1))",
+                "    count=n axes=cons(xVec axes) series=cons(yVec series)",
+            ]
+        lines += [
+            "    axes=reverse(axes) series=reverse(series)",
+            "    for(index 0 sub1(count)",
+            "      axis=drGetElem(car(axes) index)",
+            '      fprintf(port "T|%.17g" axis)',
+            "      foreach(xVec axes unless(drGetElem(xVec index)==axis close(port) exit(1)))",
+            "      foreach(yVec series value=drGetElem(yVec index)",
+            "        unless(numberp(value) && imag(value)==0 close(port) exit(1))",
+            '        fprintf(port "|%.17g" real(value)))',
+            '      fprintf(port "\\n")))',
+        ]
+    elif analysis == "dc":
         for node in nodes:
             name = logical(node["logical_id"])
             selected = selector(node["selector"])

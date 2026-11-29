@@ -269,6 +269,9 @@ class VoltageSource(Component):
 class Capacitor(Component):
     kind: Literal["capacitor"]
     capacitance_f: Numeric
+    primitive_cdf_sha256: Digest | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def capacitor_values(self) -> Self:
@@ -277,7 +280,41 @@ class Capacitor(Component):
         return self
 
 
-Instance = Annotated[Mos | Child | VoltageSource | Capacitor, Field(discriminator="kind")]
+class Resistor(Component):
+    kind: Literal["resistor"]
+    resistance_ohm: Numeric
+    primitive_cdf_sha256: Digest
+
+    @model_validator(mode="after")
+    def resistor_values(self) -> Self:
+        if set(self.connections) != {"PLUS", "MINUS"} or Decimal(self.resistance_ohm) <= 0:
+            raise ValueError("resistor requires PLUS/MINUS and positive resistance")
+        return self
+
+
+class CurrentSource(Component):
+    kind: Literal["current"]
+    dc_a: Numeric
+    primitive_cdf_sha256: Digest
+
+    @model_validator(mode="after")
+    def current_terminals(self) -> Self:
+        if set(self.connections) != {"PLUS", "MINUS"}:
+            raise ValueError("current source requires PLUS/MINUS")
+        return self
+
+
+Primitive = Capacitor | Resistor | CurrentSource
+Instance = Annotated[Mos | Child | VoltageSource | Primitive, Field(discriminator="kind")]
+
+
+def passive_mapping(inst: Primitive) -> tuple[str, str, str, str, str, str]:
+    """Return analogLib master, Spectre model, OA key, Spectre key, unit and SI scalar."""
+    if isinstance(inst, Capacitor):
+        return "cap", "capacitor", "c", "c", "capacitance", inst.capacitance_f
+    if isinstance(inst, Resistor):
+        return "res", "resistor", "r", "r", "resistance", inst.resistance_ohm
+    return "idc", "isource", "idc", "dc", "current", inst.dc_a
 
 
 class Circuit(VariableModel):
@@ -729,8 +766,11 @@ def plan_owned_mos_block(
         for inst in cell.instances:
             if isinstance(inst, Child):
                 pending.append(inst.circuit)
+            elif isinstance(inst, (Capacitor, Resistor, CurrentSource)):
+                if inst.primitive_cdf_sha256 is None or output_library == "analogLib":
+                    raise ValueError("DUT primitive requires pinned analogLib CDF evidence")
             elif not isinstance(inst, Mos):
-                raise ValueError("owned MOS block accepts only MOS and child cells")
+                raise ValueError("owned MOS block requires a supported primitive or child")
             elif (
                 inst.master.view != "symbol"
                 or inst.master_source.status != "confirmed"
@@ -768,6 +808,12 @@ class ReopenedChild(Child):
     view: BindingName
 
 
+class ReopenedPrimitive(Component):
+    kind: Literal["capacitor", "resistor", "current"]
+    master: Master
+    effective_value: Numeric
+
+
 class ReopenedCircuit(VariableModel):
     name: Name
     nets: Annotated[tuple[Name, ...], Field(min_length=1, max_length=256)]
@@ -775,7 +821,10 @@ class ReopenedCircuit(VariableModel):
     wires: Annotated[tuple[Wire, ...], Field(max_length=512)]
     symbol: Symbol
     instances: Annotated[
-        tuple[Annotated[ReopenedMos | ReopenedChild, Field(discriminator="kind")], ...],
+        tuple[
+            Annotated[ReopenedMos | ReopenedChild | ReopenedPrimitive, Field(discriminator="kind")],
+            ...,
+        ],
         Field(min_length=1, max_length=128),
     ]
 
@@ -795,11 +844,21 @@ class NetlistedChild(VariableModel):
     terminals: Annotated[tuple[Name, ...], Field(min_length=1, max_length=64)]
 
 
+class NetlistedPrimitive(VariableModel):
+    name: Name
+    model: Literal["capacitor", "resistor", "isource"]
+    terminals: tuple[Name, Name]
+    effective_value: Numeric
+
+
 class NetlistedCircuit(VariableModel):
     name: Name
     ports: Annotated[tuple[Name, ...], Field(min_length=1, max_length=64)]
     mos: Annotated[tuple[NetlistedMos, ...], Field(max_length=128)]
     children: Annotated[tuple[NetlistedChild, ...], Field(max_length=128)]
+    primitives: tuple[NetlistedPrimitive, ...] = Field(
+        default=(), max_length=128, exclude_if=lambda v: not v
+    )
 
 
 class MosBlockEvidence(VariableModel):
@@ -832,7 +891,7 @@ def _expected_display_wires(cell: Circuit) -> tuple[Wire, ...]:
 
 
 def _reopened_circuit(cell: Circuit, output_library: str) -> ReopenedCircuit:
-    instances: list[ReopenedMos | ReopenedChild] = []
+    instances: list[ReopenedMos | ReopenedChild | ReopenedPrimitive] = []
     for inst in cell.instances:
         if isinstance(inst, Child):
             instances.append(
@@ -854,6 +913,18 @@ def _reopened_circuit(cell: Circuit, output_library: str) -> ReopenedCircuit:
                     fingers=geometry.fingers,
                 )
             )
+        elif isinstance(inst, (Capacitor, Resistor, CurrentSource)):
+            master, _, _, _, _, value = passive_mapping(inst)
+            instances.append(
+                ReopenedPrimitive(
+                    kind=inst.kind,
+                    name=inst.name,
+                    placement=inst.placement,
+                    links=inst.links,
+                    master=Master(library="analogLib", cell=master, view="symbol"),
+                    effective_value=value,
+                )
+            )
         else:
             raise ValueError("unexpected non-MOS device in block")
     if cell.symbol is None:
@@ -871,6 +942,7 @@ def _reopened_circuit(cell: Circuit, output_library: str) -> ReopenedCircuit:
 def _netlisted_circuit(cell: Circuit, cells: dict[str, Circuit]) -> NetlistedCircuit:
     mos = []
     children = []
+    primitives = []
     for inst in cell.instances:
         if isinstance(inst, Child):
             links = inst.connections
@@ -893,6 +965,18 @@ def _netlisted_circuit(cell: Circuit, cells: dict[str, Circuit]) -> NetlistedCir
                     multiplier=inst.spectre.multiplier,
                 )
             )
+        elif isinstance(inst, (Capacitor, Resistor, CurrentSource)):
+            _, component, _, _, _, value = passive_mapping(inst)
+            primitives.append(
+                NetlistedPrimitive.model_validate(
+                    {
+                        "name": inst.name,
+                        "model": component,
+                        "effective_value": value,
+                        "terminals": (inst.connections["PLUS"], inst.connections["MINUS"]),
+                    }
+                )
+            )
         else:
             raise ValueError("unexpected device without Spectre mapping")
     return NetlistedCircuit(
@@ -900,16 +984,21 @@ def _netlisted_circuit(cell: Circuit, cells: dict[str, Circuit]) -> NetlistedCir
         ports=tuple(port.net for port in cell.ports),
         mos=tuple(mos),
         children=tuple(children),
+        primitives=tuple(primitives),
     )
 
 
 def _reopened_identity(
     cell: ReopenedCircuit, readability: Readability | None = None
 ) -> tuple[object, ...]:
-    def instance_identity(inst: ReopenedMos | ReopenedChild) -> tuple[object, ...]:
+    def instance_identity(
+        inst: ReopenedMos | ReopenedChild | ReopenedPrimitive,
+    ) -> tuple[object, ...]:
         common = (inst.kind, inst.name, inst.placement, inst.connections)
         if isinstance(inst, ReopenedChild):
             return (*common, inst.library, inst.circuit, inst.view)
+        if isinstance(inst, ReopenedPrimitive):
+            return (*common, inst.master, Decimal(inst.effective_value))
         return (
             *common,
             inst.master,
@@ -965,6 +1054,7 @@ def _netlisted_identity(cell: NetlistedCircuit) -> tuple[object, ...]:
             for inst in sorted(cell.mos, key=lambda inst: inst.name)
         ],
         sorted(cell.children, key=lambda inst: inst.name),
+        sorted((p.name, p.model, p.terminals, Decimal(p.effective_value)) for p in cell.primitives),
     )
 
 
@@ -1314,8 +1404,18 @@ def _block_generation_parts(
                     len(devices[pin]) != 1 or not isinstance(devices[pin][0]["instance"], str)
                 ):
                     raise ValueError("MOS target CDF must contain exactly one observed instance")
+            elif isinstance(inst, (Capacitor, Resistor, CurrentSource)):
+                from cadence_mcp_bridge.research_primitives import check_cdf
+
+                master_cell, component, prop, _, unit, value = passive_mapping(inst)
+                master_lib = "analogLib"
+                pin = inst.primitive_cdf_sha256
+                if pin is None:
+                    raise ValueError("missing DUT primitive CDF")
+                check_cdf(cdf_frames.get(pin), pin, master_cell, component, {prop: unit})
+                props = {prop: value}
             else:
-                raise ValueError("renderer accepts only MOS and child cells")
+                raise ValueError("unsupported DUT primitive")
             x, y = inst.placement.origin.x, inst.placement.origin.y
             target = f"{q(master_lib)} {q(master_cell)}"
             inst_name = q(inst.name)
@@ -1582,6 +1682,7 @@ def project_mos_block_netlist(
     ports: tuple[str, ...] = ()
     mos: list[NetlistedMos] = []
     children: list[NetlistedChild] = []
+    primitives: list[NetlistedPrimitive] = []
     seen_global = False
     for line in static:
         if current is None:
@@ -1596,11 +1697,15 @@ def project_mos_block_netlist(
             if formals.startswith("(") and formals.endswith(")"):
                 formals = formals[1:-1]
             ports = tuple(formals.split())
-            mos, children = [], []
+            mos, children, primitives = [], [], []
             continue
         if line in ("ends", f"ends {current}"):
             projected[current] = NetlistedCircuit(
-                name=current, ports=ports, mos=tuple(mos), children=tuple(children)
+                name=current,
+                ports=ports,
+                mos=tuple(mos),
+                children=tuple(children),
+                primitives=tuple(primitives),
             )
             current = None
             continue
@@ -1613,10 +1718,14 @@ def project_mos_block_netlist(
             if options is not None:
                 raise ValueError("parameterized child subcircuit is unsupported")
             children.append(NetlistedChild(name=name, circuit=model, terminals=tuple(terminals)))
+        elif any(p.name == name for p in expected[current].primitives):
+            from cadence_mcp_bridge.research_primitives import project_primitive
+
+            primitives.append(project_primitive(name, model, terminals, options))
         else:
             observation = observations.get((current, name))
             mos.append(_netlist_mos(name, model, terminals, options, observation))
-        if len(children) + len(mos) > 128:
+        if len(children) + len(mos) + len(primitives) > 128:
             raise ValueError("MOS block Spectre instance bound exceeded")
     if (
         current is not None

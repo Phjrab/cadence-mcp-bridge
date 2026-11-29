@@ -183,7 +183,15 @@ class Drawing(VariableModel):
 
 
 def _master(inst: Instance, slot: StageSlot | None = None) -> str:
-    from cadence_mcp_bridge.research_circuit import Capacitor, Child, Mos, VoltageSource
+    from cadence_mcp_bridge.research_circuit import (
+        Capacitor,
+        Child,
+        CurrentSource,
+        Mos,
+        Resistor,
+        VoltageSource,
+        passive_mapping,
+    )
 
     if slot and slot.source_symbol:
         if not isinstance(inst, VoltageSource) or inst.pulse:
@@ -194,8 +202,8 @@ def _master(inst: Instance, slot: StageSlot | None = None) -> str:
         return f"{inst.master.library}/{inst.master.cell}/{inst.master.view}"
     if isinstance(inst, Child):
         return f"@owned/{inst.circuit}/symbol"
-    if isinstance(inst, Capacitor):
-        return "analogLib/cap/symbol"
+    if isinstance(inst, (Capacitor, Resistor, CurrentSource)):
+        return f"analogLib/{passive_mapping(inst)[0]}/symbol"
     primitive = "vpulse" if inst.pulse else "vsin" if Decimal(inst.ac_magnitude_v) != 0 else "vdc"
     return f"analogLib/{primitive}/symbol"
 
