@@ -278,3 +278,35 @@ def test_operator_cli_init_status_reopens_geometry_catalog_without_contact(
     assert main([*args, "status"]) == 0
     readback = json.loads(capsys.readouterr().out)
     assert result["revision"] == readback["revision"]
+
+
+def test_dedicated_anchor_rejects_wrong_copy_and_binding_changes(
+    production_catalog, tmp_path, monkeypatch
+):
+    fresh, catalog, request, _ = production_catalog
+    pin = catalog.anchor
+    if pin.geometry_provider is None:
+        assert "geometry_provider" not in pin.model_dump(mode="json")
+        return
+    backend, _ = fresh()
+    enrollment = catalog.enrollments[request.operation_id]
+    _, _, _, scope, _, _ = backend.geometry.owned._package(enrollment, request)
+    original = json.loads(pin.geometry_provider.path.read_bytes())
+    monkeypatch.setattr(wire, "run_fixed", lambda *a, **kw: pytest.fail("unexpected dispatch"))
+    wrong = "c1ab1234-7618-4d5c-91e7-728b91aa33ff"
+    for field, different in (
+        ("context_sha256", "e" * 64),
+        ("ledger_ref", "another-ledger"),
+        ("resource_domain_sha256", "e" * 64),
+    ):
+        ref = put(tmp_path / field, {**original, field: different})
+        with pytest.raises(ValueError, match="another operator context"):
+            wire.InstalledGeometryRunner(pin.resolve(), ref)
+    ref = put(tmp_path / "copy-pair", {**original, "operations": {request.operation_id: wrong}})
+    runner = wire.InstalledGeometryRunner(pin.resolve(), ref)
+    with pytest.raises(ValueError, match="not enrolled together"):
+        runner.preflight(scope)
+    original_runner = pin.geometry_runner()
+    pin.geometry_provider.path.write_bytes(b"{}")
+    with pytest.raises(ValueError, match="original runner"):
+        original_runner.preflight(scope)
