@@ -2819,10 +2819,14 @@
             "additionalProperties": false,
             "properties": {
               "schema_version": {
-                "const": 1,
                 "default": 1,
                 "title": "Schema Version",
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -2890,6 +2894,25 @@
                   }
                 ],
                 "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
               }
             },
             "required": [
@@ -4344,10 +4367,14 @@
             "additionalProperties": false,
             "properties": {
               "schema_version": {
-                "const": 1,
                 "default": 1,
                 "title": "Schema Version",
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -4415,6 +4442,25 @@
                   }
                 ],
                 "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
               }
             },
             "required": [
@@ -5887,10 +5933,14 @@
             "additionalProperties": false,
             "properties": {
               "schema_version": {
-                "const": 1,
                 "default": 1,
                 "title": "Schema Version",
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -5958,6 +6008,25 @@
                   }
                 ],
                 "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
               }
             },
             "required": [
@@ -7260,10 +7329,14 @@
             "additionalProperties": false,
             "properties": {
               "schema_version": {
-                "const": 1,
                 "default": 1,
                 "title": "Schema Version",
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -7331,6 +7404,25 @@
                   }
                 ],
                 "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
               }
             },
             "required": [
@@ -8743,10 +8835,14 @@
             "additionalProperties": false,
             "properties": {
               "schema_version": {
-                "const": 1,
                 "default": 1,
                 "title": "Schema Version",
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -8814,6 +8910,25 @@
                   }
                 ],
                 "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
               }
             },
             "required": [
