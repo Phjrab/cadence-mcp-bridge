@@ -79,7 +79,10 @@ def _check_inputs(case: Acquisition) -> bool:
     if not case.artifacts_directory.is_absolute():
         raise ValueError("absolute artifact directory required")
     if isinstance(case, SampledTransient):
+        from cadence_mcp_bridge.paper_sc_charge import verify_charge_plan
+
         criteria = json.loads(raw)
+        verify_charge_plan(criteria)
         if (criteria["operation_id"], criteria["input_sha256"], case.deck.sha256) != (
             case.operation_id,
             case.execution_input_sha256,

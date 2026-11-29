@@ -195,3 +195,18 @@ def test_changed_source_refused_before_new_claim(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError):
         evaluate(bundle, tmp_path / "db", execute=True)
+
+
+def test_missing_previous_transfer_rejected_before_native_lookup(tmp_path, monkeypatch):
+    bundle, _ = sc_fixture(tmp_path)
+    case = bundle.model_dump(mode="json")
+    original = Path(case["cases"][0]["measurement"]["path"])
+    criterion = json.loads(original.read_bytes())
+    criterion["strobe_fs"].remove(criterion["phase_offsets_fs"]["transfer"])
+    case["cases"][0]["measurement"] = put(original, criterion)
+    revised = PaperWorkflow.model_validate_json(json.dumps(case))
+    monkeypatch.setattr(
+        paper_tran_site, "enrolled_site", lambda _: pytest.fail("invalid grid reached native site")
+    )
+    with pytest.raises(ValueError, match="missing SC window"):
+        evaluate(revised, tmp_path / "db", execute=True)

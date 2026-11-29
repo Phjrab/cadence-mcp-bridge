@@ -20,7 +20,94 @@ def _hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def verify_charge_plan(plan: dict[str, Any]) -> None:
+    """Validate the entire required sample grid before consuming an attempt."""
+    controls = plan["controls"]
+    period = controls["clock_period_fs"]
+    offsets = plan["phase_offsets_fs"]
+    times = plan["strobe_fs"]
+    _require(type(period) is int and period > 0, "SC clock period must be positive")
+    _require(
+        2 < len(times) <= 4096
+        and all(type(v) is int and v >= 0 for v in times)
+        and times == sorted(set(times)),
+        "invalid SC common strobe grid",
+    )
+    _require(
+        set(offsets) == {"early_sample", "sample", "early_transfer", "transfer"}
+        and all(type(v) is int and 0 <= v < period for v in offsets.values())
+        and offsets["early_sample"]
+        < offsets["sample"]
+        < offsets["early_transfer"]
+        < offsets["transfer"],
+        "invalid SC aperture order",
+    )
+    grid = set(times)
+    _require(
+        controls["branches"] == ["A", "B"] and len(controls["source_inputs_v"]) == 3,
+        "paired SC reset arms and both stimulus levels required",
+    )
+    nodes = {"vin", "vcm", "phi1", "phi2", "phi1n", "phi2n"}
+    for arm in controls["branches"]:
+        nodes.update(
+            {
+                "reset" + arm,
+                "resetb" + arm,
+                "out" + arm,
+                "XSC" + arm + ".int_in",
+                "XSC" + arm + ".SAMPLE.sc_left",
+                "XSC" + arm + ".SAMPLE.sc_right",
+            }
+        )
+    _require(
+        len(plan["signal_order"]) == len(nodes) and set(plan["signal_order"]) == nodes,
+        "required SC source or capacitor plate omitted",
+    )
+    neutral, positive, negative = controls["source_inputs_v"]
+    _require(
+        all(math.isfinite(v) for v in (neutral, positive, negative))
+        and negative < neutral < positive,
+        "signed SC source levels required",
+    )
+    lim = plan["limits"]
+    required = (
+        "cf_ff",
+        "cs_ff",
+        "increment_relative_tolerance",
+        "plate_tracking_v",
+        "settling_v",
+        "virtual_ground_v",
+        "reset_sensitivity_increment_difference_v",
+    )
+    _require(
+        all(math.isfinite(lim[k]) and lim[k] > 0 for k in required)
+        and all(math.isfinite(lim[k]) for k in ("rail_min_v", "rail_max_v", "reference_v"))
+        and lim["rail_min_v"] < lim["reference_v"] < lim["rail_max_v"],
+        "invalid SC numeric limits",
+    )
+    windows = plan["primary_windows"]
+    _require(
+        set(windows) == {"positive", "negative"}
+        and all(
+            0 < len(cycles) <= 256
+            and all(type(k) is int and k >= 1 for k in cycles)
+            and cycles == sorted(set(cycles))
+            for cycles in windows.values()
+        )
+        and set(windows["positive"]).isdisjoint(windows["negative"]),
+        "invalid signed SC windows",
+    )
+    for cycles in windows.values():
+        for k in cycles:
+            _require(
+                (k - 1) * period + offsets["transfer"] in grid
+                and all(k * period + v in grid for v in offsets.values()),
+                "missing SC window in strobe grid",
+            )
+
+
 def charge_windows(plan: dict[str, Any], frame: bytes) -> dict[str, Any]:
+    verify_charge_plan(plan)
     lines = frame.decode("ascii").splitlines()
     names = ["time_s", *plan["signal_order"]]
     header = ["time_s", *("/" + n.replace(".", "/") for n in names[1:])]
