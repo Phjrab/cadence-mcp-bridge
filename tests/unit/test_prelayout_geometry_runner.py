@@ -26,8 +26,9 @@ from cadence_mcp_bridge.variable_contracts import canonical_digest
 __all__ = ["operator"]
 
 
-@pytest.fixture
-def production_catalog(tmp_path, operator, monkeypatch):
+@pytest.fixture(params=("legacy", "dedicated"))
+def production_catalog(tmp_path, operator, monkeypatch, request):
+    dedicated = request.param == "dedicated"
     _, grant, _, settings = operator
     source_dir = tmp_path / "inputs"
     source_dir.mkdir()
@@ -49,8 +50,33 @@ def production_catalog(tmp_path, operator, monkeypatch):
         operator_grant=str(confirmed.path),
         operator_grant_sha256=confirmed.sha256,
     )
+    if dedicated:
+        for field in (
+            "native_provider_binding",
+            "native_provider_sha256",
+            "operator_grant",
+            "operator_grant_sha256",
+        ):
+            data["contexts"][0].pop(field)
     settings.write_text(json.dumps(data))
     (anchor,) = load_runtime(settings)
+    geometry_provider = None
+    if dedicated:
+        geometry_provider = put(
+            tmp_path / "geometry-provider.json",
+            {
+                **json.loads(native.path.read_bytes()),
+                "endpoint": wire.ENDPOINT,
+                "context_sha256": anchor.context_sha256,
+                "resource_domain_sha256": anchor.resource_domain_sha256,
+                "ledger_ref": anchor.binding.ledger_ref,
+                "operations": {
+                    entry.operation_id: json.loads(source.binding.path.read_bytes())[
+                        "owned_copy_operation_id"
+                    ]
+                },
+            },
+        )
     inputs = CampaignInput(campaign_id=request.campaign_id, definition=definition)
     writer = OwnedGeometryJob(
         registration=source.registration,
@@ -68,6 +94,7 @@ def production_catalog(tmp_path, operator, monkeypatch):
             settings=settings,
             context_id=anchor.binding.context_id,
             context_sha256=anchor.context_sha256,
+            geometry_provider=geometry_provider,
         ),
         campaign_policy_sha256=canonical_digest(inputs),
         enrollments={entry.operation_id: entry},

@@ -9,7 +9,9 @@ from __future__ import annotations
 import base64
 from collections.abc import Mapping
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
 
 from cadence_mcp_bridge.authenticated_provider import (
     AuthenticatedOperatorProvider,
@@ -25,9 +27,10 @@ from cadence_mcp_bridge.prelayout_geometry_executor import (
     GeometrySaveBytes,
     MultiGeometryScope,
 )
+from cadence_mcp_bridge.prelayout_retained import ReportLeaf
 from cadence_mcp_bridge.runtime_context import ExecutionContext
 from cadence_mcp_bridge.ssh_backend import OpenSshBackend
-from cadence_mcp_bridge.variable_contracts import Digest, VariableModel, canonical_digest
+from cadence_mcp_bridge.variable_contracts import Digest, LogicalId, VariableModel, canonical_digest
 
 ENDPOINT = "prelayout_geometry_v1"
 WIRE_LIMIT = 1 << 20
@@ -48,20 +51,70 @@ class GeometryReply(VariableModel):
     artifacts: dict[str, str]
 
 
+class GeometryProviderBinding(VariableModel):
+    """Local operator binding exclusively for these independent physical copies."""
+
+    schema_version: Literal[1]
+    endpoint: Literal["prelayout_geometry_v1"]
+    runtime_manifest_sha256: Digest
+    identity_manifest_sha256: Digest
+    context_sha256: Digest
+    resource_domain_sha256: Digest
+    ledger_ref: LogicalId
+    operations: Annotated[dict[OperationId, OperationId], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def distinct_copies(self) -> Self:
+        copies = set(self.operations.values())
+        if len(copies) != len(self.operations) or copies.intersection(self.operations):
+            raise ValueError("geometry operations require separately identified owned copies")
+        return self
+
+
 class InstalledGeometryRunner:
-    def __init__(self, context: ExecutionContext) -> None:
+    def __init__(
+        self, context: ExecutionContext, geometry_provider: ReportLeaf | None = None
+    ) -> None:
         binding = context.binding
-        if binding.native_provider_binding is None or binding.native_provider_sha256 is None:
-            raise ValueError("geometry writer requires an operator's installed native provider")
-        raw = bounded_document(binding.native_provider_binding)
-        if sha256(raw).hexdigest() != binding.native_provider_sha256:
+        dedicated = geometry_provider is not None
+        if geometry_provider is None:
+            if binding.native_provider_binding is None or binding.native_provider_sha256 is None:
+                raise ValueError("geometry writer requires an operator's installed native provider")
+            geometry_provider = ReportLeaf(
+                path=binding.native_provider_binding, sha256=binding.native_provider_sha256
+            )
+        elif (
+            not geometry_provider.path.is_absolute()
+            or binding.native_provider_binding is not None
+            or binding.operator_grant is not None
+        ):
+            raise ValueError(
+                "dedicated geometry provider requires an absolute pin and a grantless context"
+            )
+        raw = bounded_document(geometry_provider.path)
+        if sha256(raw).hexdigest() != geometry_provider.sha256:
             raise ValueError("geometry writer provider binding changed")
-        provider = AuthenticatedOperatorProvider(
-            context, NativeProviderBinding.model_validate_json(raw)
-        )
-        self.provider = provider
-        self.binding_path = binding.native_provider_binding
-        self.binding_sha256 = binding.native_provider_sha256
+        self.dedicated_binding = None
+        if dedicated:
+            _closed_document(raw, max_bytes=WIRE_LIMIT)
+            dedicated_binding = GeometryProviderBinding.model_validate_json(raw)
+            if (
+                dedicated_binding.context_sha256,
+                dedicated_binding.resource_domain_sha256,
+                dedicated_binding.ledger_ref,
+            ) != (context.context_sha256, context.resource_domain_sha256, binding.ledger_ref):
+                raise ValueError("dedicated geometry provider belongs to another operator context")
+            native = NativeProviderBinding(
+                schema_version=1,
+                runtime_manifest_sha256=dedicated_binding.runtime_manifest_sha256,
+                identity_manifest_sha256=dedicated_binding.identity_manifest_sha256,
+            )
+            self.dedicated_binding = dedicated_binding
+        else:
+            native = NativeProviderBinding.model_validate_json(raw)
+        self.provider = AuthenticatedOperatorProvider(context, native)
+        self.binding_path = geometry_provider.path
+        self.binding_sha256 = geometry_provider.sha256
 
     def _call(
         self,
@@ -71,6 +124,12 @@ class InstalledGeometryRunner:
     ) -> GeometryReply:
         provider = self.provider
         context, binding = provider.context, provider.binding
+        if self.dedicated_binding is not None and (
+            self.dedicated_binding.operations.get(scope.binding.operation_id)
+            != scope.binding.owned_copy_operation_id
+            or scope.enrollment.phase != "geometry"
+        ):
+            raise ValueError("geometry operation and owned copy were not enrolled together")
         if scope.enrollment.runner_sha256 != binding.runtime_manifest_sha256 or (
             scope.enrollment.operation_id != scope.binding.operation_id
             or scope.enrollment.scope_sha256 != scope.binding.scope_sha256

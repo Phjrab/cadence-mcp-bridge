@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from cadence_mcp_bridge.analysis_store import AnalysisStore
 from cadence_mcp_bridge.candidate_cli import read_candidate_document
@@ -30,6 +30,7 @@ from cadence_mcp_bridge.prelayout_native import (
     PrelayoutNativeBackendIdentity,
     PrelayoutStageEnrollment,
 )
+from cadence_mcp_bridge.prelayout_retained import ReportLeaf
 from cadence_mcp_bridge.research_measurements import DeviceOpSourceBinding
 from cadence_mcp_bridge.runtime_context import ExecutionContext, select_context
 from cadence_mcp_bridge.variable_contracts import Digest, LogicalId, VariableModel, canonical_digest
@@ -39,6 +40,19 @@ class ContextPin(VariableModel):
     settings: Path
     context_id: LogicalId
     context_sha256: Digest
+    geometry_provider: ReportLeaf | None = None
+
+    @model_serializer(mode="wrap")
+    def preserve_existing_context_pin(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        document: dict[str, Any] = handler(self)
+        if self.geometry_provider is None:
+            document.pop("geometry_provider", None)
+        return document
+
+    def geometry_runner(self) -> InstalledGeometryRunner:
+        return InstalledGeometryRunner(self.resolve(), self.geometry_provider)
 
     def resolve(self) -> ExecutionContext:
         context = select_context(
@@ -57,6 +71,12 @@ class RegisteredPointAnalysis(VariableModel):
     context: ContextPin
     geometry_operation_id: OperationId
     slot: AnalysisSlot
+
+    @model_validator(mode="after")
+    def separate_geometry_endpoint(self) -> Self:
+        if self.context.geometry_provider is not None:
+            raise ValueError("a geometry provider cannot enroll a simulation")
+        return self
 
     @property
     def diagnostic_sha256(self) -> str:
@@ -181,7 +201,7 @@ def operator_backend(
         owned = MultiGeometryProvider(
             inputs.definition,
             catalog.geometry_writers,
-            InstalledGeometryRunner(anchor),
+            InstalledGeometryRunner(anchor, catalog.anchor.geometry_provider),
             store,
             store.path.with_suffix(".geometry"),
         )
