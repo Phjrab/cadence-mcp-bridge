@@ -114,7 +114,7 @@ def preview_svg(cell: Circuit, profile: Readability, drawing: Drawing, view: Foc
                 font_size=note.height,
                 font_family="sans-serif",
                 fill="#18334d",
-            ).text = note.name
+            ).text = note.text or note.name
     return ET.tostring(svg, encoding="unicode")
 
 

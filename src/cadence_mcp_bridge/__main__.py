@@ -48,11 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=__version__)
     subparsers = parser.add_subparsers(dest="command")
+    from cadence_mcp_bridge.generic_schematic_cli import add_parser as add_schematic_parser
     from cadence_mcp_bridge.paper_tran_options import add_parser as add_paper_tran_parser
     from cadence_mcp_bridge.prelayout_options import add_parser as add_prelayout_parser
     from cadence_mcp_bridge.prelayout_options import add_workflow_parser
 
     add_paper_tran_parser(subparsers)
+    add_schematic_parser(subparsers)
     add_prelayout_parser(subparsers)
     add_workflow_parser(subparsers)
     subparsers.add_parser(
@@ -485,6 +487,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
+    if arguments.command == "schematic":
+        from cadence_mcp_bridge.generic_schematic_cli import run_cli as run_schematic
+
+        return run_schematic(arguments)
     if arguments.command == "paper-tran":
         from cadence_mcp_bridge.paper_tran import run_cli as run_tran
 

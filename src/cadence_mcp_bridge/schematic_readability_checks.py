@@ -37,19 +37,35 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
     segments = drawing.segments
     crossings = set()
     named: dict[str, set[XY]] = defaultdict(set)
+    if profile.prefer_direct_wires:
+        for port in cell.ports:
+            if port.name == port.net and port.net not in profile.label_nets:
+                named[port.net].add(drawing.ports[port.name])
     if profile.schema_version >= 2:
         from collections import Counter
 
         from cadence_mcp_bridge.research_circuit import Mos
+        from cadence_mcp_bridge.schematic_readability import passive_text
 
         required = (
             [("instance", i.name) for i in cell.instances]
             + [("dimensions", i.name) for i in cell.instances if isinstance(i, Mos)]
+            + [
+                ("value", i.name)
+                for i in cell.instances
+                if profile.passive_values and passive_text(i)
+            ]
             + [("group", g) for g in {s.group for s in profile.slots}]
             + [("port", p.name) for p in cell.ports]
         )
         if Counter((n.role, n.name) for n in drawing.annotations) != Counter(required):
             raise ValueError("missing or duplicate display annotation")
+        names = {i.name: i for i in cell.instances}
+        if any(
+            n.text != (passive_text(names[n.name]) if n.role == "value" else None)
+            for n in drawing.annotations
+        ):
+            raise ValueError("display value differs from the electrical declaration")
         boxes = []
         for i in cell.instances:
             x, y = drawing.origins[i.name]

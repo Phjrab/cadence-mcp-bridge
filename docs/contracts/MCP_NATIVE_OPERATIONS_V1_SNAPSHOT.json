@@ -2841,13 +2841,13 @@
             "properties": {
               "schema_version": {
                 "default": 1,
-                "title": "Schema Version",
-                "type": "integer",
                 "enum": [
                   1,
                   2,
                   3
-                ]
+                ],
+                "title": "Schema Version",
+                "type": "integer"
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -2904,6 +2904,16 @@
                 },
                 "title": "Label Nets",
                 "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
               },
               "port_symbol": {
                 "anyOf": [
@@ -3281,6 +3291,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3649,6 +3670,52 @@
               "primitive_cdf_sha256"
             ],
             "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
             "type": "object"
           }
         },
@@ -4502,13 +4569,13 @@
             "properties": {
               "schema_version": {
                 "default": 1,
-                "title": "Schema Version",
-                "type": "integer",
                 "enum": [
                   1,
                   2,
                   3
-                ]
+                ],
+                "title": "Schema Version",
+                "type": "integer"
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -4565,6 +4632,16 @@
                 },
                 "title": "Label Nets",
                 "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
               },
               "port_symbol": {
                 "anyOf": [
@@ -4929,6 +5006,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -5297,6 +5385,52 @@
               "primitive_cdf_sha256"
             ],
             "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
             "type": "object"
           }
         },
@@ -6181,13 +6315,13 @@
             "properties": {
               "schema_version": {
                 "default": 1,
-                "title": "Schema Version",
-                "type": "integer",
                 "enum": [
                   1,
                   2,
                   3
-                ]
+                ],
+                "title": "Schema Version",
+                "type": "integer"
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -6244,6 +6378,16 @@
                 },
                 "title": "Label Nets",
                 "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
               },
               "port_symbol": {
                 "anyOf": [
@@ -6638,6 +6782,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -7006,6 +7161,52 @@
               "primitive_cdf_sha256"
             ],
             "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
             "type": "object"
           }
         },
@@ -7690,13 +7891,13 @@
             "properties": {
               "schema_version": {
                 "default": 1,
-                "title": "Schema Version",
-                "type": "integer",
                 "enum": [
                   1,
                   2,
                   3
-                ]
+                ],
+                "title": "Schema Version",
+                "type": "integer"
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -7753,6 +7954,16 @@
                 },
                 "title": "Label Nets",
                 "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
               },
               "port_symbol": {
                 "anyOf": [
@@ -8021,6 +8232,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -8389,6 +8611,52 @@
               "primitive_cdf_sha256"
             ],
             "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
             "type": "object"
           }
         },
@@ -9318,13 +9586,13 @@
             "properties": {
               "schema_version": {
                 "default": 1,
-                "title": "Schema Version",
-                "type": "integer",
                 "enum": [
                   1,
                   2,
                   3
-                ]
+                ],
+                "title": "Schema Version",
+                "type": "integer"
               },
               "style": {
                 "$ref": "#/$defs/ReadableStyle",
@@ -9381,6 +9649,16 @@
                 },
                 "title": "Label Nets",
                 "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
               },
               "port_symbol": {
                 "anyOf": [
@@ -9892,6 +10170,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -10355,6 +10644,52 @@
               "primitive_cdf_sha256"
             ],
             "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
             "type": "object"
           }
         },

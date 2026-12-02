@@ -83,10 +83,22 @@ class SymbolPin(VariableModel):
     origin: Point
 
 
+class DifferentialGlyph(VariableModel):
+    """Observed signal polarity and power terminals of a right-facing amplifier."""
+
+    positive: Name
+    negative: Name
+    output: Name
+    supply: Name
+    ground: Name
+    polarity_evidence_sha256: Digest
+
+
 class Symbol(VariableModel):
     lower_left: Point
     upper_right: Point
     pins: Annotated[tuple[SymbolPin, ...], Field(min_length=1, max_length=64)]
+    differential: DifferentialGlyph | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def ordered_box(self) -> Self:
@@ -344,6 +356,21 @@ class Circuit(VariableModel):
             pins = {pin.port for pin in self.symbol.pins}
             if pins != ports or len(pins) != len(self.symbol.pins):
                 raise ValueError("symbol pins must match schematic ports")
+            glyph = self.symbol.differential
+            if glyph:
+                directions = {p.name: p.direction for p in self.ports}
+                if (
+                    directions.get(glyph.positive) != "input"
+                    or directions.get(glyph.negative) != "input"
+                    or directions.get(glyph.output) != "output"
+                    or any(
+                        directions.get(p) not in ("input", "inputOutput")
+                        for p in (glyph.supply, glyph.ground)
+                    )
+                ):
+                    raise ValueError(
+                        "amplifier glyph roles disagree with schematic port directions"
+                    )
         return self
 
 
@@ -451,7 +478,11 @@ class ResearchCircuitStaticPreview(VariableModel):
         return self
 
 
-def _validate_research_graph(definition: ResearchCircuit | ResearchCircuitStaticPreview) -> None:
+def _validate_research_graph(
+    definition: ResearchCircuit | ResearchCircuitStaticPreview,
+    *,
+    allow_bench_output_ports: bool = False,
+) -> None:
     cells = {cell.name: cell for cell in definition.circuits}
     if (
         len(cells) != len(definition.circuits)
@@ -459,9 +490,12 @@ def _validate_research_graph(definition: ResearchCircuit | ResearchCircuitStatic
         or definition.bench not in cells
     ):
         raise ValueError("duplicate circuit or missing DUT/testbench")
+    bench = cells[definition.bench]
     if (
         definition.dut == definition.bench
-        or cells[definition.bench].ports
+        or (bench.ports and not allow_bench_output_ports)
+        or (bench.ports and bench.symbol is None)
+        or any(p.direction != "output" or p.name != p.net for p in bench.ports)
         or cells[definition.dut].symbol is None
     ):
         raise ValueError("testbench must be a distinct root and DUT must define a symbol")
@@ -1460,6 +1494,8 @@ def _block_generation_parts(
         initial_checks.extend(checks)
         reopen.extend(checks)
         lo, hi = symbol.lower_left, symbol.upper_right
+        if symbol.differential:
+            raise ValueError("differential glyph requires the generic schematic native renderer")
         create.extend(
             (
                 "m2Require(schCheck(cv))",

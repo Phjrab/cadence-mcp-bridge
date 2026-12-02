@@ -99,6 +99,8 @@ class Readability(VariableModel):
     slots: Annotated[tuple[StageSlot, ...], Field(min_length=1, max_length=128)]
     port_sides: dict[Identifier, Side] = Field(default_factory=dict)
     label_nets: tuple[Identifier, ...] = ()
+    passive_values: bool = Field(default=False, exclude_if=lambda value: not value)
+    prefer_direct_wires: bool = Field(default=False, exclude_if=lambda value: not value)
     port_symbol: SymbolFrame | None = None
     mirrored_y: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     port_anchors: dict[Identifier, Identifier] = Field(
@@ -109,6 +111,10 @@ class Readability(VariableModel):
     def measured_bounds(self) -> Self:
         from math import ceil, floor
 
+        if self.passive_values and self.schema_version != 3:
+            raise ValueError("passive value lanes require the compact typed display")
+        if self.prefer_direct_wires and self.schema_version != 3:
+            raise ValueError("pin-aligned routing requires the compact typed display")
         if self.mirrored_y and (
             self.schema_version != 3
             or len(self.mirrored_y) != len(set(self.mirrored_y))
@@ -150,8 +156,9 @@ class Focus(VariableModel):
 
 
 class Annotation(VariableModel):
-    role: Literal["instance", "dimensions", "group", "port"]
+    role: Literal["instance", "dimensions", "value", "group", "port"]
     name: Identifier
+    text: str | None = Field(default=None, exclude_if=lambda value: value is None)
     at: XY
     bounds: Box
     height: int
@@ -379,6 +386,37 @@ def display_frame(frame: SymbolFrame, mirrored: bool) -> SymbolFrame:
     )
 
 
+def passive_text(inst: Instance) -> str | None:
+    """Use electrical SI values for visible notes, with no loss of precision."""
+    from cadence_mcp_bridge.research_circuit import Capacitor, Resistor
+
+    if isinstance(inst, Capacitor):
+        value, prefix, unit = Decimal(inst.capacitance_f), "C", "F"
+    elif isinstance(inst, Resistor):
+        value, prefix, unit = Decimal(inst.resistance_ohm), "R", "ohm"
+    else:
+        return None
+    scales = {
+        -18: "a",
+        -15: "f",
+        -12: "p",
+        -9: "n",
+        -6: "u",
+        -3: "m",
+        0: "",
+        3: "k",
+        6: "M",
+        9: "G",
+        12: "T",
+    }
+    exponent = (value.adjusted() // 3) * 3
+    sign, digits, raw_exponent = value.as_tuple()
+    if exponent in scales and isinstance(raw_exponent, int):
+        mantissa = Decimal((sign, digits, raw_exponent - exponent))
+        return f"{prefix}={number_text(format(mantissa, 'f'))} {scales[exponent]}{unit}"
+    return f"{prefix}={value} {unit}"
+
+
 def _compact_origins(
     cell: Circuit, profile: Readability, frames: dict[str, SymbolFrame], slots: dict[str, StageSlot]
 ) -> dict[str, XY]:
@@ -389,21 +427,47 @@ def _compact_origins(
     rows: dict[int, list[Box]] = defaultdict(list)
     families: dict[int, set[str]] = defaultdict(set)
     shifts = {}
-    for inst in cell.instances:
+    prior_in_column: dict[int, tuple[int, dict[str, set[int]]]] = {}
+    for inst in sorted(cell.instances, key=lambda i: (slots[i.name].column, slots[i.name].row)):
         slot = slots[inst.name]
         frame = frames[_master(inst, slot)]
         mirrored = inst.name in profile.mirrored_y
-        a, b, c, d = display_frame(frame, mirrored).bbox
+        displayed = display_frame(frame, mirrored)
+        a, b, c, d = displayed.bbox
         shift = 0
         if mirrored:
             pins = {p.terminal: p.at for p in frame.pins}
             if pins["D"][0] != pins["S"][0]:
                 raise ValueError("cannot align a mirrored stack with offset drain and source")
             shift = 2 * pins["D"][0]
+        if profile.prefer_direct_wires:
+            above = prior_in_column.get(slot.column)
+            if above and above[0] + 1 == slot.row:
+                deltas = {
+                    x - pin.at[0]
+                    for pin in displayed.pins
+                    if pin.side == "top"
+                    for x in above[1].get(inst.connections[pin.terminal], set())
+                }
+                if len(deltas) == 1:
+                    shift = next(iter(deltas))
+            bottom_contacts: dict[str, set[int]] = defaultdict(set)
+            for pin in displayed.pins:
+                if pin.side == "bottom":
+                    bottom_contacts[inst.connections[pin.terminal]].add(pin.at[0] + shift)
+            prior_in_column[slot.column] = slot.row, bottom_contacts
         shifts[inst.name] = shift
         # The native reader also checks the compact dimension text fits this lane.
         lane = max(24 if isinstance(inst, Mos) else 0, _text_width(inst.name, 3))
-        box = a + shift, min(b, -4), c + shift + 2 + lane, max(d, 6)
+        value = passive_text(inst) if profile.passive_values else None
+        if value:
+            lane = max(lane, _text_width(value, profile.style.text_height))
+        box = (
+            a + shift,
+            min(b, -4 - (profile.style.text_height if value else 0)),
+            c + shift + 2 + lane,
+            max(d, 6),
+        )
         columns[slot.column].append(box)
         rows[slot.row].append(box)
         families[slot.row].add(slot.group)
@@ -479,17 +543,18 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     annotations: list[Annotation] = []
 
     def annotate(
-        role: Literal["instance", "dimensions", "group", "port"],
+        role: Literal["instance", "dimensions", "value", "group", "port"],
         name: str,
         x: int,
         y: int,
         width: int,
         height: int,
+        text: str | None = None,
     ) -> None:
         bounds = x, y, x + width, y + height
         obstacles.append(bounds)
         annotations.append(
-            Annotation(role=role, name=name, at=(x, y), bounds=bounds, height=height)
+            Annotation(role=role, name=name, at=(x, y), bounds=bounds, height=height, text=text)
         )
 
     instance_boxes: dict[str, Box] = {}
@@ -497,6 +562,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     leads: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
     rail_sources: dict[tuple[str, str], list[XY]] = defaultdict(list)
     rail_ports: dict[str, tuple[str, XY]] = {}
+    local_ties: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
     for inst in cell.instances:
         frame = display_frame(
             frames[_master(inst, slots[inst.name])], inst.name in profile.mirrored_y
@@ -513,19 +579,38 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             annotate("instance", inst.name, box[2] + 2, y + 2, _text_width(inst.name, 3), 3)
             if isinstance(inst, Mos):
                 annotate("dimensions", inst.name, box[2] + 2, y - 4, 24, 1)
+            elif profile.passive_values and (value := passive_text(inst)):
+                annotate("value", inst.name, box[2] + 2, y - 4 - h, _text_width(value, h), h, value)
         if set(inst.connections) != {pin.terminal for pin in frame.pins}:
             raise ValueError("terminal names differ from measured symbol")
+        tips_by_pin = {}
         for pin in frame.pins:
             at = x + pin.at[0], y + pin.at[1]
+            # The first clear track outside a same-net body pin can connect to its own
+            # source below the glyph before reaching the adjacent name/dimension lane.
+            side_pad = (
+                1
+                if profile.prefer_direct_wires
+                and pin.terminal == "B"
+                and inst.connections.get("S") == inst.connections["B"]
+                else pad
+            )
             end = {
-                "left": (box[0] - pad, at[1]),
-                "right": (box[2] + pad, at[1]),
+                "left": (box[0] - side_pad, at[1]),
+                "right": (box[2] + side_pad, at[1]),
                 "bottom": (at[0], box[1] - pad),
                 "top": (at[0], box[3] + pad),
             }[pin.side]
             leads[inst.connections[pin.terminal]].append((at, end))
+            tips_by_pin[pin.terminal] = end
             if pin.side in ("top", "bottom"):
                 rail_sources[inst.connections[pin.terminal], pin.side].append(end)
+        if (
+            profile.prefer_direct_wires
+            and "B" in tips_by_pin
+            and inst.connections["B"] == inst.connections.get("S")
+        ):
+            local_ties[inst.connections["B"]].append((tips_by_pin["B"], tips_by_pin["S"]))
     if compact:
         for group, boxes in sorted(group_boxes.items()):
             # Use the leftmost member on the group's top row. Keep its annotation in the
@@ -562,6 +647,16 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                     at, end = (at[0], py), (end[0], py)
                 else:
                     at, end = (px, at[1]), (px, end[1])
+            elif profile.prefer_direct_wires and len(side_ports) == 1 and side in ("left", "right"):
+                # Launch the port onto the clear gap between two vertically facing contacts.
+                above = rail_sources[port.net, "bottom"]
+                below = rail_sources[port.net, "top"]
+                gaps = sorted(
+                    (y - v, (y + v) // 2) for x, y in above for u, v in below if x == u and y > v
+                )
+                if gaps:
+                    at = (at[0], gaps[0][1])
+                    end = (end[0], at[1])
             if profile.port_symbol:
                 left, bottom, right, top = profile.port_symbol.bbox
                 direction = {"top": (0, -1), "bottom": (0, 1), "right": (-1, 0), "left": (1, 0)}
@@ -586,6 +681,12 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     occupied_text: list[Box] = []
     for net in sorted(leads):
         # Each connected tree needs a name, including internal nets without schematic ports.
+        if (
+            profile.prefer_direct_wires
+            and net not in profile.label_nets
+            and any(p.name == p.net == net for p in cell.ports)
+        ):
+            continue
         alternate_anchors = profile.schema_version == 3 and net not in profile.label_nets
         islands = leads[net] if net in profile.label_nets or alternate_anchors else leads[net][:1]
         for start, end in islands:
@@ -690,8 +791,29 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             if not targets:
                 raise ValueError(f"no free branch vertex on {net}")
             start = min(tips, key=lambda tip: min(_length(point(tip), point(p)) for p in targets))
+            pairs = [
+                (idx(body), idx(source))
+                for body, source in local_ties[net]
+                if idx(body) in tips and idx(source) in targets
+            ]
+            path = []
+            for body, source in pairs:
+                # A local body tie shares its own source contact. Keep it local only if an
+                # obstacle-safe shortest path exists; otherwise use the normal rail router.
+                try:
+                    direct = _route(body, {source}, xs, ys, (blocked | tree) - {source}, used, net)
+                except ValueError:
+                    continue
+                if sum(
+                    _length(point(a), point(b)) for a, b in zip(direct, direct[1:], strict=False)
+                ) == _length(point(body), point(source)):
+                    start, path = body, direct
+                    break
+            if not path:
+                path = _route(
+                    start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net
+                )
             tips.remove(start)
-            path = _route(start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net)
             for first, second in zip(path, path[1:], strict=False):
                 add(net, first, second)
             # Crossing interiors may not become a shared junction.
@@ -935,7 +1057,8 @@ def render_routes(cell: Circuit) -> tuple[list[str], list[str]]:
             f"{_quote(label.justify)} {height})"
         )
     for note in drawing.annotations:
-        args = f"cv {_quote(note.role)} {_quote(note.name)} {pt(note.at)} {_num(note.height, grid)}"
+        label_text = _quote(note.text or note.name)
+        args = f"cv {_quote(note.role)} {label_text} {pt(note.at)} {_num(note.height, grid)}"
         create.append(f"rdNote({args})")
         checks.append(f"rdCheckNote({args})")
     if drawing.annotations:

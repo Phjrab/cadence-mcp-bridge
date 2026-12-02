@@ -1,0 +1,43 @@
+# Declared GPDK090 schematic experiments
+
+The circuit, testbench, sources, units, hierarchy and geometry use the existing `ResearchCircuit` definition. Each case adds one experiment ID, the testbench ground, process corner and typed measurement rules. A case contains data only. An operator catalog binds a case alias and the site profile to local files by SHA-256. The site profile supplies the installed execution path, model and evidence directory. Adding a circuit within the supported scope requires a new declaration and catalog entry.
+
+## Running and resuming
+
+Use the Python environment in which this revision of the bridge is installed. Paths in the operator catalog are absolute.
+
+```powershell
+python -m cadence_mcp_bridge schematic configure --site site.json --journal schematic.sqlite --output operator-catalog.json --case docs/examples/generic-schematic/common-source-r2.json
+python -m cadence_mcp_bridge schematic run --catalog operator-catalog.json --case common-source-r2
+python -m cadence_mcp_bridge schematic lookup --catalog operator-catalog.json --case common-source-r2
+```
+
+`--stop-after netlist` ends after validating the actual candidate decks. The same run command resumes from that stage. `--wait-seconds` controls how long the command waits for an existing running stage. A blocked or unknown operation returns its original ID for reconciliation. Lookup never submits. The host checks completed stage files locally, including the original raw waveform evidence, before re-evaluating any changed measurement thresholds or windows. An exact change in saved signals, circuit, site, model, stimulus or initial conditions requires a distinct acquisition. Changing a drawing produces a new OA revision; electrical equivalence can be checked against previously measured decks.
+
+An isolated stdio MCP client can launch `python -m cadence_mcp_bridge schematic serve --catalog operator-catalog.json`. Both `cadence_schematic_run` and `cadence_schematic_lookup` accept only a registered alias and call the same implementation as the CLI. Catalogs, executables and evidence paths are operator-controlled. Separate stdio launches do not change the tool list of a running desktop client.
+
+```json
+{
+  "schema_version": 1,
+  "site": {"path": "D:/cadence/operator/site.json", "sha256": "<actual-profile-sha256>"},
+  "journal": "D:/cadence/operator/schematic.sqlite",
+  "cases": {
+    "common-source": {
+      "path": "D:/cadence/cases/common-source.json",
+      "sha256": "<actual-case-file-sha256>"
+    }
+  }
+}
+```
+
+## Registering an approved solve
+
+After fresh netlisting, an operator can add a pinned `SolveEnrollment` JSON file under `solves.<case-alias>.solve_dc`, `solve_ac` or `solve_tran` in the catalog. Each entry uses the same path and SHA-256 format as a case file. It identifies the native grant context, operation ID, plan, compiled registration, original diagnostic input and collector profile. The host checks the actual input against the registered source, model, simulation controls and static statements before calling the stock service. A successful native terminal allows a separate, once-only read of the original PSF. The reader checks the actual input and PSF identities before and after extraction. Site-specific runtime and tool paths belong in the operator profile.
+
+An absent enrollment returns `blocked` before a solve claim. To resume after a grant is issued, use the same case, site and journal with the enrolled catalog. A retained completed stage remains bound to its original environment.
+
+## Evidence and result interpretation
+
+The durable sequence is save, independent reopen, fresh netlist, then each declared solve. The site supplies the original candidate decks, effective solver input, retained PSF identity and extracted numerical traces. Each receipt identifies its stage, parent receipt, environment and acquisition. The runner checks the saved view identities after reopening and netlisting, verifies the generated and used decks, and verifies that the original PSF custody record binds the used input to the measured traces. A previous signed ADC deck, a preview or a circuit with the same cell name cannot supply a missing fresh netlist.
+
+The compact response distinguishes execution status, verified evidence stages, functional criteria and a separate performance decision. Completing a solver run can yield a failed criterion. `performance_adopted` stays undecided without a separate comparable experiment and selection. Elapsed time is measured at the host. Site calls and submissions are counted; a site call can comprise multiple remote operations. Provider tokens and prices stay null unless billing telemetry is available.
