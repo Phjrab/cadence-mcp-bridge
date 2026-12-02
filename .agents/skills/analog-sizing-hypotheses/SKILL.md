@@ -12,3 +12,5 @@ For a new campaign use the normal prelayout planner. Read the persisted hypothes
 After detached verification and measurement, join original receipts, effective inputs and per-device OPs to the separate outcome. Compare each measured value in its native unit against the same-condition parent and predeclared criterion. State the Pareto tradeoff and next experiment. Two simultaneous changes require more than a single before/after pair to assign individual causality. Keep historical reconstructions labeled and separate from prospective journal entries.
 
 See the [Korean examples and executable host exercise](../../../docs/examples/prelayout/sizing-decisions.md).
+
+For a feedback circuit, establish the signed transfer and the physical symbol-to-subcircuit pin order before proposing a new W/L or capacitor ratio. Record the reset history and phase used for each operating point. Keep the standalone signed-step decision and the full-loop bitstream decision attached to their respective acquisitions. A constant CIC output makes SNR and ENOB undefined.

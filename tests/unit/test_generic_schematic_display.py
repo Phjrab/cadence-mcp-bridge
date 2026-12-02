@@ -111,3 +111,22 @@ def test_external_symbol_checked_in_both_phases_before_target_open() -> None:
     )
     with pytest.raises(ValueError, match="frame differ"):
         compile_native_cells((bench,), "save", op, external_masters=(wrong,))
+
+
+
+
+
+
+def test_instance_detail_includes_named_mos_and_declaration_value_lane() -> None:
+    from cadence_mcp_bridge.generic_schematic_display import instance_detail
+
+    dut, _ = cells("common-source-r3")
+    sheet = prepare_sheet(dut)
+    bbox = instance_detail(sheet, "MAMP", (721, 677))
+    assert (bbox[2] - bbox[0]) / (bbox[3] - bbox[1]) == pytest.approx(721 / 677)
+    regions = native_annotation_regions(sheet, bbox, (0, 0, 721, 677))
+    for role in ("instance", "dimensions"):
+        x, y, u, v = regions[role, "MAMP"]
+        assert 0 <= x < u <= 721 and 0 <= y < v <= 677
+    with pytest.raises(ValueError, match="unknown detail"):
+        instance_detail(sheet, "unregistered", (721, 677))

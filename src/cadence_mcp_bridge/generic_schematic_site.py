@@ -38,7 +38,8 @@ class SchematicSite:
         self.model_include = self.config.model_include
         if not self.config.evidence_root.is_absolute() or not self.evidence_root.is_dir():
             raise ValueError("schematic site evidence directory is unavailable")
-        self._program()
+        # Completed stages verify the original evidence from the journal. Historical
+        # receiver bytes are needed only when exchange actually invokes that receiver.
 
     def _program(self) -> bytes:
         for leaf in (self.config.receiver, *self.config.bindings):

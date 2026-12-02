@@ -2915,6 +2915,17 @@
                 "title": "Prefer Direct Wires",
                 "type": "boolean"
               },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "port_symbol": {
                 "anyOf": [
                   {
@@ -3716,6 +3727,50 @@
               "polarity_evidence_sha256"
             ],
             "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -4643,6 +4698,17 @@
                 "title": "Prefer Direct Wires",
                 "type": "boolean"
               },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "port_symbol": {
                 "anyOf": [
                   {
@@ -5431,6 +5497,50 @@
               "polarity_evidence_sha256"
             ],
             "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -6389,6 +6499,17 @@
                 "title": "Prefer Direct Wires",
                 "type": "boolean"
               },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "port_symbol": {
                 "anyOf": [
                   {
@@ -7208,6 +7329,50 @@
             ],
             "title": "DifferentialGlyph",
             "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
+            "type": "object"
           }
         },
         "properties": {
@@ -7965,6 +8130,17 @@
                 "title": "Prefer Direct Wires",
                 "type": "boolean"
               },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "port_symbol": {
                 "anyOf": [
                   {
@@ -8657,6 +8833,50 @@
               "polarity_evidence_sha256"
             ],
             "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -9659,6 +9879,17 @@
                 "default": false,
                 "title": "Prefer Direct Wires",
                 "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               },
               "port_symbol": {
                 "anyOf": [
@@ -10690,6 +10921,50 @@
               "polarity_evidence_sha256"
             ],
             "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },

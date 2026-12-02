@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 
 from cadence_mcp_bridge.analysis_store import AnalysisStore
 from cadence_mcp_bridge.domain_provisioning import _closed_document
+from cadence_mcp_bridge.errors import BridgeError
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
 from cadence_mcp_bridge.variable_contracts import VariableModel
 
@@ -132,6 +133,17 @@ def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) 
     actions = generic.add_subparsers(dest="schematic_action", required=True)
     validate = actions.add_parser("validate")
     validate.add_argument("--case", type=Path, required=True)
+    for name in ("prepare-solve", "bind-solve"):
+        entry = actions.add_parser(name)
+        entry.add_argument("--catalog", type=Path, required=True)
+        entry.add_argument("--case", required=True)
+        entry.add_argument("--output", type=Path, required=True)
+        if name == "prepare-solve":
+            entry.add_argument("--mode", choices=("dc", "ac", "tran"), required=True)
+            entry.add_argument("--source", type=Path, required=True)
+        else:
+            entry.add_argument("--preparation", type=Path, required=True)
+            entry.add_argument("--installed", type=Path, required=True)
     configure = actions.add_parser("configure", help="Create an operator catalog from case files")
     configure.add_argument("--site", type=Path, required=True)
     configure.add_argument("--journal", type=Path, required=True)
@@ -154,7 +166,34 @@ def run_cli(args: argparse.Namespace) -> int:
     from cadence_mcp_bridge.generic_schematic_workflow import GenericSchematicCase
 
     try:
-        if args.schematic_action == "configure":
+        if args.schematic_action in ("prepare-solve", "bind-solve"):
+            from cadence_mcp_bridge import generic_schematic_enrollment as enrollment
+
+            catalog = SchematicCatalog.model_validate_json(_document(args.catalog))
+            if args.schematic_action == "prepare-solve":
+                packet = enrollment.prepare(
+                    catalog,
+                    args.case,
+                    args.mode,
+                    enrollment.RegistrationSite.model_validate_json(_document(args.source)),
+                    args.output,
+                )
+                out: dict[str, Any] = dict(
+                    stage_id=packet.stage_operation_id,
+                    native_id=packet.source.native_operation_id,
+                    input_sha256=packet.original.sha256,
+                    execution_authorized=False,
+                )
+            else:
+                enrollment.bind(
+                    catalog,
+                    args.case,
+                    enrollment.PreparedSolve.model_validate_json(_document(args.preparation)),
+                    enrollment.InstalledStock.model_validate_json(_document(args.installed)),
+                    args.output,
+                )
+                out = dict(catalog=str((args.output / "catalog.json").absolute()), submissions=0)
+        elif args.schematic_action == "configure":
             from cadence_mcp_bridge.generic_schematic_site import SchematicSiteConfig
 
             site_data = _document(args.site)
@@ -180,7 +219,7 @@ def run_cli(args: argparse.Namespace) -> int:
             )
             with args.output.open("x", encoding="utf-8") as out_file:
                 out_file.write(catalog.model_dump_json(indent=2))
-            out: dict[str, Any] = dict(catalog=str(args.output.absolute()), cases=sorted(cases))
+            out = dict(catalog=str(args.output.absolute()), cases=sorted(cases))
         elif args.schematic_action == "validate":
             case = GenericSchematicCase.model_validate_json(_document(args.case))
             out = dict(
@@ -206,6 +245,6 @@ def run_cli(args: argparse.Namespace) -> int:
             )
         print(json.dumps(out, sort_keys=True, allow_nan=False))
         return 0 if out.get("status", "succeeded") == "succeeded" else 2
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, BridgeError) as exc:
         print(json.dumps(dict(status="rejected", reason=str(exc)[:512])))
         return 2

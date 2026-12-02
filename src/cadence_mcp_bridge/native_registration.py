@@ -343,7 +343,7 @@ def assemble(
     identity_manifest_sha256: str,
     output: Path,
 ) -> dict[str, object]:
-    if not 1 <= len(request_paths) <= 48 or not len(request_paths) == len(record_paths) == len(
+    if not 1 <= len(request_paths) <= 52 or not len(request_paths) == len(record_paths) == len(
         reader_paths
     ):
         raise OperationRejected("registration_assembly_count")

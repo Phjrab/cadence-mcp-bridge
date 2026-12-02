@@ -36,6 +36,17 @@ After fresh netlisting, an operator can add a pinned `SolveEnrollment` JSON file
 
 An absent enrollment returns `blocked` before a solve claim. To resume after a grant is issued, use the same case, site and journal with the enrolled catalog. A retained completed stage remains bound to its original environment.
 
+The operator can build the enrollment in two steps. `prepare-solve` reads the recorded save, reopen and netlist receipts. Its source JSON specifies the prospective native operation, design, analysis and measurement IDs, reservation size, externally captured cell and ADE state paths and tree hashes, original input hash and the ordered library map. It produces the stock probe, reader definition and a pinned preparation record. The operator uses the stock registration and grant service to inspect the actual installed models and issue the scoped grant. `bind-solve` accepts that observation, installed context, runtime manifest, compiled registration, loader and jobs root. It checks the plan and publishes a new catalog that points to the original journal.
+
+```powershell
+python -m cadence_mcp_bridge schematic prepare-solve --catalog original.json --case common-source-r3 --mode dc --source dc-source.json --output prepared-dc
+python -m cadence_mcp_bridge schematic bind-solve --catalog original.json --case common-source-r3 --preparation prepared-dc/preparation.json --installed dc-installed.json --output enrolled-dc
+python -m cadence_mcp_bridge schematic run --catalog enrolled-dc/catalog.json --case common-source-r3 --stop-after solve_dc
+python -m cadence_mcp_bridge schematic lookup --catalog enrolled-dc/catalog.json --case common-source-r3 --stop-after solve_dc
+```
+
+For the AC enrollment of the same case, pass `enrolled-dc/catalog.json` as the input catalog and a distinct output directory. A repeated preparation reuses byte-identical files. A conflicting enrollment for an existing stage is rejected. Keep each revision of the catalog alongside its source and installed-context files.
+
 ## Evidence and result interpretation
 
 The durable sequence is save, independent reopen, fresh netlist, then each declared solve. The site supplies the original candidate decks, effective solver input, retained PSF identity and extracted numerical traces. Each receipt identifies its stage, parent receipt, environment and acquisition. The runner checks the saved view identities after reopening and netlisting, verifies the generated and used decks, and verifies that the original PSF custody record binds the used input to the measured traces. A previous signed ADC deck, a preview or a circuit with the same cell name cannot supply a missing fresh netlist.

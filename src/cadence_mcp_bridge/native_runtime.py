@@ -129,7 +129,7 @@ class NativeRoute(EnvironmentModel):
 class NativeRegistration(EnvironmentModel):
     schema_version: Literal[1]
     identity_manifest_sha256: Digest
-    routes: Annotated[tuple[NativeRoute, ...], Field(min_length=1, max_length=48)]
+    routes: Annotated[tuple[NativeRoute, ...], Field(min_length=1, max_length=52)]
 
     @model_validator(mode="after")
     def distinct(self) -> Self:

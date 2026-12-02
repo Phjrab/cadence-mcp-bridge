@@ -92,6 +92,15 @@ class ReadableStyle(VariableModel):
         return self
 
 
+class OverviewLabels(VariableModel):
+    """Reserve larger physical text lanes for the named landmarks on a sheet."""
+
+    height: Annotated[int, Field(ge=3, le=24)]
+    instances: tuple[Identifier, ...] = ()
+    groups: tuple[Identifier, ...] = ()
+    ports: tuple[Identifier, ...] = ()
+
+
 class Readability(VariableModel):
     schema_version: Literal[1, 2, 3] = 1
     style: ReadableStyle = ReadableStyle()
@@ -101,6 +110,9 @@ class Readability(VariableModel):
     label_nets: tuple[Identifier, ...] = ()
     passive_values: bool = Field(default=False, exclude_if=lambda value: not value)
     prefer_direct_wires: bool = Field(default=False, exclude_if=lambda value: not value)
+    overview_labels: OverviewLabels | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     port_symbol: SymbolFrame | None = None
     mirrored_y: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     port_anchors: dict[Identifier, Identifier] = Field(
@@ -115,6 +127,23 @@ class Readability(VariableModel):
             raise ValueError("passive value lanes require the compact typed display")
         if self.prefer_direct_wires and self.schema_version != 3:
             raise ValueError("pin-aligned routing requires the compact typed display")
+        if spec := self.overview_labels:
+            lists = (
+                (spec.instances, {slot.instance for slot in self.slots}),
+                (spec.groups, {slot.group for slot in self.slots}),
+                (spec.ports, set(self.port_sides)),
+            )
+            if (
+                self.schema_version != 3
+                or not any(names for names, _ in lists)
+                or any(
+                    len(set(names)) != len(names) or not set(names) <= allowed
+                    for names, allowed in lists
+                )
+            ):
+                raise ValueError(
+                    "overview labels must name distinct existing compact-sheet landmarks"
+                )
         if self.mirrored_y and (
             self.schema_version != 3
             or len(self.mirrored_y) != len(set(self.mirrored_y))
@@ -458,7 +487,13 @@ def _compact_origins(
             prior_in_column[slot.column] = slot.row, bottom_contacts
         shifts[inst.name] = shift
         # The native reader also checks the compact dimension text fits this lane.
-        lane = max(24 if isinstance(inst, Mos) else 0, _text_width(inst.name, 3))
+        spec = profile.overview_labels
+        id_height = spec.height if spec and inst.name in spec.instances else 3
+        text_top = max(d, id_height + 3)
+        lane = max(24 if isinstance(inst, Mos) else 0, _text_width(inst.name, id_height))
+        if spec and slot.group in spec.groups:
+            lane = max(lane, _text_width(slot.group, spec.height))
+            text_top += 2 + spec.height
         value = passive_text(inst) if profile.passive_values else None
         if value:
             lane = max(lane, _text_width(value, profile.style.text_height))
@@ -466,7 +501,7 @@ def _compact_origins(
             a + shift,
             min(b, -4 - (profile.style.text_height if value else 0)),
             c + shift + 2 + lane,
-            max(d, 6),
+            text_top,
         )
         columns[slot.column].append(box)
         rows[slot.row].append(box)
@@ -576,7 +611,9 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         if compact:
             from cadence_mcp_bridge.research_circuit import Mos
 
-            annotate("instance", inst.name, box[2] + 2, y + 2, _text_width(inst.name, 3), 3)
+            spec = profile.overview_labels
+            size = spec.height if spec and inst.name in spec.instances else 3
+            annotate("instance", inst.name, box[2] + 2, y + 2, _text_width(inst.name, size), size)
             if isinstance(inst, Mos):
                 annotate("dimensions", inst.name, box[2] + 2, y - 4, 24, 1)
             elif profile.passive_values and (value := passive_text(inst)):
@@ -621,7 +658,9 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                 for n in annotations
                 if n.role == "instance" and n.at[0] == c + 2 and slots[n.name].group == group
             ]
-            annotate("group", group, c + 2, max(d, *right_lane) + 2, _text_width(group, 2), 2)
+            spec = profile.overview_labels
+            size = spec.height if spec and group in spec.groups else 2
+            annotate("group", group, c + 2, max(d, *right_lane) + 2, _text_width(group, size), size)
     extent = _bounds(obstacles, (5 * pad + 3) if compact else longest + 4 * pad)
     ports: dict[str, XY] = {}
     for side in ("top", "left", "right", "bottom"):
@@ -669,9 +708,18 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             if compact and side in ("top", "bottom"):
                 rail_ports[port.net] = side, end
             if compact:
-                size = _text_width(port.name, 3)
+                spec = profile.overview_labels
+                port_h = spec.height if spec and port.name in spec.ports else 3
+                size = _text_width(port.name, port_h)
                 nx = at[0] + 3 if side != "left" else at[0] - size - 3
-                annotate("port", port.name, nx, at[1] + (-6 if side == "bottom" else 3), size, 3)
+                annotate(
+                    "port",
+                    port.name,
+                    nx,
+                    at[1] + (-3 - port_h if side == "bottom" else 3),
+                    size,
+                    port_h,
+                )
     ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
     for i, (n, p, q) in enumerate(ends):
         if any(_overlap(_segment_box(p, q), _segment_box(r, s)) for _, r, s in ends[i + 1 :]):

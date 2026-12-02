@@ -62,7 +62,7 @@ class ConfirmedGate(object):
         if not self.accounting.matches(self.accounting.HASH, runtime_sha):
             raise ValueError("native_gate_runtime_digest")
         routes = registration["routes"]
-        if not isinstance(routes, list) or not 1 <= len(routes) <= 48:
+        if not isinstance(routes, list) or not 1 <= len(routes) <= 52:
             raise ValueError("native_gate_route_bound")
         identities = [(r["design_id"], r["analysis_id"]) for r in routes]
         if len(identities) != len(set(identities)):

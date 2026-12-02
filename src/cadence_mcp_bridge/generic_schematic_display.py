@@ -119,6 +119,41 @@ class SheetDisplay:
     views: dict[str, WorldBox]
 
 
+def instance_detail(sheet: SheetDisplay, name: str, canvas_px: tuple[int, int]) -> WorldBox:
+    """Fit a real instance, its pin figures and its ID and value annotations in one view."""
+    profile = sheet.cell.readability
+    if not profile or min(canvas_px) <= 0:
+        raise ValueError("an instance detail needs an evidenced sheet and a positive canvas")
+    instance = next((i for i in sheet.cell.instances if i.name == name), None)
+    if instance is None:
+        raise ValueError("unknown detail instance")
+    slot = next(slot for slot in profile.slots if slot.instance == name)
+    frame = next(f for f in profile.symbols if f.master == _master(instance, slot))
+    frame = display_frame(frame, instance.placement.orientation == "MY")
+    x, y = sheet.drawing.origins[name]
+    left, bottom, right, top = frame.bbox
+    boxes = [(x + left, y + bottom, x + right, y + top)]
+    boxes.extend(
+        note.bounds
+        for note in sheet.drawing.annotations
+        if note.name == name and note.role in ("instance", "dimensions", "value")
+    )
+    left = min(b[0] for b in boxes) - profile.style.clearance
+    bottom = min(b[1] for b in boxes) - profile.style.clearance
+    right = max(b[2] for b in boxes) + profile.style.clearance
+    top = max(b[3] for b in boxes) + profile.style.clearance
+    grid = float(profile.style.grid)
+    width, height = canvas_px
+    scale = grid * max((right - left) / width, (top - bottom) / height) / 0.9
+    cx, cy = grid * (right + left) / 2, grid * (top + bottom) / 2
+    return (
+        cx - width * scale / 2,
+        cy - height * scale / 2,
+        cx + width * scale / 2,
+        cy + height * scale / 2,
+    )
+
+
 def prepare_sheet(cell: Circuit, profile: Readability | None = None) -> SheetDisplay:
     profile = profile or cell.readability
     if profile is None:

@@ -586,7 +586,7 @@
       "items": {
         "$ref": "#/$defs/DesignProfile"
       },
-      "maxItems": 33,
+      "maxItems": 37,
       "title": "Designs",
       "type": "array"
     },
@@ -594,7 +594,7 @@
       "items": {
         "$ref": "#/$defs/DesignVariables"
       },
-      "maxItems": 33,
+      "maxItems": 37,
       "title": "Variable Sets",
       "type": "array"
     },
@@ -610,7 +610,7 @@
       "items": {
         "$ref": "#/$defs/AnalysisContract"
       },
-      "maxItems": 48,
+      "maxItems": 52,
       "title": "Analysis Contracts",
       "type": "array"
     },
