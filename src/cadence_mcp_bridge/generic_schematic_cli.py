@@ -33,6 +33,7 @@ class SchematicCatalog(VariableModel):
     solves: dict[Alias, dict[Literal["solve_dc", "solve_ac", "solve_tran"], ReportLeaf]] = Field(
         default_factory=dict, max_length=128
     )
+    dc_recoveries: dict[Alias, ReportLeaf] = Field(default_factory=dict, max_length=128)
 
     @model_validator(mode="after")
     def local_journal(self) -> SchematicCatalog:
@@ -40,6 +41,8 @@ class SchematicCatalog(VariableModel):
             raise ValueError("schematic journal requires an absolute path")
         if not self.solves.keys() <= self.cases.keys():
             raise ValueError("simulation enrollment has no matching schematic case")
+        if any("solve_dc" not in self.solves.get(alias, {}) for alias in self.dc_recoveries):
+            raise ValueError("DC recovery has no original registered solve")
         return self
 
 
@@ -79,7 +82,9 @@ def registered(
     site: SchematicSite = source_site
     if name in catalog.solves:
         site = RegisteredSolveSite(
-            source_site, {str(k): v for k, v in catalog.solves[name].items()}
+            source_site,
+            {str(k): v for k, v in catalog.solves[name].items()},
+            catalog.dc_recoveries.get(name),
         )
     if leaf_bytes(catalog.site) != config:
         raise ValueError("operator site changed while loading")

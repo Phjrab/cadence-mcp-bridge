@@ -62,6 +62,8 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 # The v19 migration and replay verifier pin the byte-exact Python 2 guest,
 # including the retained policy filename tuple.
 "src/cadence_mcp_bridge/_shared_reservations.py" = ["UP", "I", "SIM", "B", "E501"]
+# The separately admitted Python 2 collector is replayed byte-for-byte.
+"src/cadence_mcp_bridge/generic_schematic_collector.py" = ["E501"]
 "src/cadence_mcp_bridge/_runner_trust.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_operator_preflight_entry.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_storage_worker.py" = ["UP", "I", "SIM", "B", "F821"]

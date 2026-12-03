@@ -151,8 +151,13 @@ def collect_enrolled(
         case, binding, authority, jobs_root=enrollment.jobs_root, original_receipt=receipt
     )
     evidence["terminal_custody"] = facts
-    root = Path(envelope["evidence_root"])
-    folder = root / q["operation_id"]
+    return persist_collection(Path(envelope["evidence_root"]), answer, evidence)
+
+
+def persist_collection(
+    root: Path, answer: dict[str, Any], evidence: dict[str, bytes]
+) -> dict[str, Any]:
+    folder = root / answer["operation_id"]
     folder.mkdir(exist_ok=True)
     for name, data in evidence.items():
         dest = folder / (name + ".bin")

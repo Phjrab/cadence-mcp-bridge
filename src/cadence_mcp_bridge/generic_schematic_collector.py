@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from typing import Literal
 from uuid import UUID, uuid5
 
 from pydantic import Field
@@ -28,6 +29,17 @@ class CollectorBinding(VariableModel):
     analysis_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,120}$")
 
 
+class ExtractionFailure(VariableModel):
+    """Original successful DC solver followed by a failed stock reader."""
+
+    native_phase: Literal["EXTRACTION_FAILED"]
+    terminal_sha256: Digest
+    extracting_sha256: Digest
+    spectre_log_sha256: Digest
+    stock_frame_sha256: Digest
+    stock_reader_sha256: Digest
+
+
 def collector_program(
     case: GenericSchematicCase,
     binding: GenericSolveBinding,
@@ -36,6 +48,7 @@ def collector_program(
     jobs_root: str,
     runtime_loader: bytes,
     lookup_only: bool,
+    recovery: ExtractionFailure | None = None,
 ) -> bytes:
     """Bind a site-authenticated terminal and PSF to the exact native read program."""
     reader = build_reader(case, binding, jobs_root=jobs_root)
@@ -48,6 +61,11 @@ def collector_program(
         reader=base64.b64encode(reader).decode("ascii"),
         lookup=lookup_only,
     )
+    if recovery is not None:
+        if binding.analysis != "dc" or authority.terminal_sha256 != recovery.terminal_sha256:
+            raise ValueError("DC extraction recovery does not match the original terminal")
+        doc["recovery"] = recovery.model_dump(mode="json")
+        doc["read_id"] = str(uuid5(UUID(binding.native_operation_id), "recover-dc-extraction"))
     packet = base64.b64encode(json.dumps(doc, sort_keys=True).encode()).decode()
     return runtime_loader + f"\np=json.loads(base64.b64decode({packet!r}))\n".encode() + _GUEST
 
@@ -109,7 +127,21 @@ def run():
         admission,ev=jr.events()
         assert admission==adm and sha(canonical(adm["plan"]))==s["plan_sha256"]
         assert adm["plan"]["request"]["analysis_id"]==a["analysis_id"]
-        assert ev[-1]["phase"]=="SUCCEEDED" and sha(canonical(ev[-1]))==a["terminal_sha256"]
+        assert sha(canonical(ev[-1]))==a["terminal_sha256"]
+        recover=p.get("recovery")
+        if recover:
+            assert s["analysis"]=="dc" and recover["native_phase"]=="EXTRACTION_FAILED"
+            assert [v["phase"] for v in ev]==["RESERVED","DISPATCHED","RUNNING","EXTRACTING","EXTRACTION_FAILED"]
+            assert sha(canonical(ev[-2]))==recover["extracting_sha256"]
+            assert a["terminal_sha256"]==recover["terminal_sha256"]
+            log=private_file(work+"/spectre.log",1048576)
+            assert sha(log)==recover["spectre_log_sha256"]
+            assert "Convergence achieved" in log and "dcOpInfo: writing operating point" in log
+            assert re.search(r"(?m)^spectre completes with 0 errors?,",log)
+            assert sha(private_file(work+"/reader.ocn",524288))==recover["stock_reader_sha256"]
+            assert sha(private_file(work+"/generic-frame.txt",262144))==recover["stock_frame_sha256"]
+        else:
+            assert ev[-1]["phase"]=="SUCCEEDED"
         route,=[r for r in reg["routes"] if r["analysis_id"]==a["analysis_id"]]
         def protected():
             assert rt.copying.snapshot(route["source_cell"])["tree_sha256"]==a["source_cell_sha256"]
@@ -136,9 +168,11 @@ def run():
         assert frame.startswith("GS_PSF_V1|") and frame.splitlines()[-1].startswith("END|")
         protected();assert lock.observe(dom)==ledger and rt.eda.size(job)==before
         assert pf()==s["psf_tree_sha256"] and sha(private_file(work+"/input.scs",524288))==sha(raw)
-        receipt=canonical(dict(status="succeeded",solution=s,authority=a,
+        data=dict(status="succeeded",solution=s,authority=a,
             reader_sha256=sha(reader),terminal_sha256=sha(canonical(ev[-1])),
-            input=base64.b64encode(raw),frame=base64.b64encode(frame)))
+            input=base64.b64encode(raw),frame=base64.b64encode(frame))
+        if recover:data.update(recovery=recover,read_id=p["read_id"])
+        receipt=canonical(data)
         rt.eda.write(tmp+"/receipt.json",receipt);return receipt
 sys.stdout.write(run())
 """

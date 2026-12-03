@@ -218,6 +218,18 @@ def _verify(
                 _verify_deck(site, case, analysis, files[analysis])
         return
     kind = stage.removeprefix("solve_")
+    if receipt.detail == "independent_dc_psf_read_after_EXTRACTION_FAILED":
+        if kind != "dc":
+            raise ValueError("recovered DC capture attached to another analysis")
+        for name in (
+            "paid_custody",
+            "spectre_log",
+            "stock_reader",
+            "stock_frame",
+            "collector",
+            "raw_frame",
+        ):
+            files[name].read(site.evidence_root)
     used = _verify_deck(site, case, kind, files["input"])
     registered = history["netlist"].artifacts[kind]
     if (

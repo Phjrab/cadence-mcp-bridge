@@ -38,12 +38,18 @@ class SolveEnrollment(VariableModel):
 
 
 class RegisteredSolveSite:
-    def __init__(self, source: SchematicSite, enrollments: dict[str, ReportLeaf]) -> None:
+    def __init__(
+        self,
+        source: SchematicSite,
+        enrollments: dict[str, ReportLeaf],
+        dc_recovery: ReportLeaf | None = None,
+    ) -> None:
         self.source = source
         self.enrollments = enrollments
         self.evidence_root = source.evidence_root
         self.identity_sha256 = source.identity_sha256
         self.model_include = source.model_include
+        self.dc_recovery = dc_recovery
 
     def exchange(self, action: str, request: dict[str, Any]) -> dict[str, Any]:
         stage = request["stage"]
@@ -128,6 +134,22 @@ class RegisteredSolveSite:
             k: request[k]
             for k in ("case_sha256", "site_sha256", "stage", "operation_id", "predecessor_sha256")
         }
+        if kind == "dc" and self.dc_recovery is not None:
+            # Verify the lifecycle's chained, original paid record locally. An
+            # operator-supplied recovery must never dispatch a new native analysis.
+            from cadence_mcp_bridge.generic_schematic_recovery import (
+                DcExtractionRecovery,
+                verify_recovery,
+            )
+
+            record = journal.operation(sub.operation_id)
+            if (
+                record.progress.phase != "EXTRACTION_FAILED"
+                or record.plan.plan_sha256 != sub.expected_plan_sha256
+            ):
+                raise ValueError("DC recovery requires the original failed extraction record")
+            packet = DcExtractionRecovery.model_validate_json(leaf_bytes(self.dc_recovery))
+            return verify_recovery(packet, collector, case, request, self.evidence_root)
         if not admitted:
             plan = await native.plan(sub.request)
             if plan.plan_sha256 != query.expected_plan_sha256 or plan.plan.analysis != kind:

@@ -303,6 +303,8 @@ async def verify(catalog: Path, case: str) -> dict[str, object]:
     if local["cost"]["site_submissions"] or remote["cost"]["site_submissions"]:
         raise ValueError("lookup submitted a native operation")
     same_stage(local, remote)
+    if local["complete"] and (local["cost"]["site_calls"] or remote["cost"]["site_calls"]):
+        raise ValueError("completed lookup contacted the site")
     return dict(
         case=case,
         operation_id=local["operation_id"],
@@ -310,6 +312,11 @@ async def verify(catalog: Path, case: str) -> dict[str, object]:
         stage=local["stage"],
         verified=local["evidence_verified"],
         receipts=local["receipts"],
+        complete=local["complete"],
+        measurements=local["measurements"],
+        functional_pass=local["functional_pass"],
+        cli_site_calls=local["cost"]["site_calls"],
+        mcp_site_calls=remote["cost"]["site_calls"],
         tools=names,
         cli_seconds=command_seconds,
         mcp_seconds=perf_counter() - start,

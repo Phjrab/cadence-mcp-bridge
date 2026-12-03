@@ -10,14 +10,18 @@ import pytest
 
 from cadence_mcp_bridge.generic_schematic_collector import (
     CollectorBinding,
+    ExtractionFailure,
     collector_artifacts,
     collector_program,
 )
+from cadence_mcp_bridge.generic_schematic_collector_site import CollectorEnrollment
 from cadence_mcp_bridge.generic_schematic_psf import GenericSolveBinding, build_reader
+from cadence_mcp_bridge.generic_schematic_recovery import DcExtractionRecovery, verify_recovery
 from cadence_mcp_bridge.generic_schematic_workflow import GenericSchematicCase, digest
+from cadence_mcp_bridge.prelayout_retained import ReportLeaf
 
 
-def test_stock_collection_custody_and_terminal_do_not_transfer_to_another_operation():
+def test_stock_collection_custody_and_terminal_do_not_transfer_to_another_operation(tmp_path):
     sample = (
         Path(__file__).resolve().parents[2]
         / "docs/examples/generic-schematic/common-source-r2.json"
@@ -83,3 +87,95 @@ def test_stock_collection_custody_and_terminal_do_not_transfer_to_another_operat
     ):
         with pytest.raises(ValueError):
             collect(receipt | changed)
+
+    def leaf(name, data):
+        path = tmp_path / name
+        path.write_bytes(data)
+        return ReportLeaf(path=path, sha256=hashlib.sha256(data).hexdigest())
+
+    log = leaf(
+        "spectre.log",
+        b"Convergence achieved\ndcOpInfo: writing operating point\n"
+        b"spectre completes with 0 errors, 0 warnings\n",
+    )
+    orig_reader = leaf("stock.ocn", b"stock")
+    orig_frame = leaf("stock.frame", b"incomplete")
+    failure = ExtractionFailure(
+        native_phase="EXTRACTION_FAILED",
+        terminal_sha256=a.terminal_sha256,
+        extracting_sha256="8" * 64,
+        spectre_log_sha256=log.sha256,
+        stock_reader_sha256=orig_reader.sha256,
+        stock_frame_sha256=orig_frame.sha256,
+    )
+    recovery = receipt | {
+        "recovery": failure.model_dump(),
+        "read_id": str(uuid5(UUID(b.native_operation_id), "recover-dc-extraction")),
+    }
+    intent = {
+        "operation_id": b.native_operation_id,
+        "binding": {"plan_sha256": b.plan_sha256, "runner_sha256": a.runtime_sha256},
+    }
+    row = {
+        "op": b.native_operation_id,
+        "job": True,
+        "records": [[intent, {"operation_id": b.native_operation_id}]],
+        "events": [
+            [s, "8" * 64 if s == "EXTRACTING" else a.terminal_sha256, None]
+            for s in ("RESERVED", "DISPATCHED", "RUNNING", "EXTRACTING", "EXTRACTION_FAILED")
+        ],
+        "leaves": {
+            "psf": b.psf_tree_sha256,
+            "input.scs": b.input_sha256,
+            "spectre.log": log.sha256,
+        },
+    }
+
+    def witness(**over):
+        raw = json.dumps({"rows": [row | over]}).encode()
+        return leaf("witness-" + hashlib.sha256(raw).hexdigest()[:12], raw)
+
+    rec = DcExtractionRecovery(
+        paid_custody=witness(),
+        independent_receipt=leaf("recovery.json", json.dumps(recovery).encode()),
+        spectre_log=log,
+        stock_reader=orig_reader,
+        stock_frame=orig_frame,
+    )
+    en = CollectorEnrollment.model_validate(
+        dict(
+            schema_version=1,
+            context={
+                "settings": tmp_path / "settings",
+                "context_id": "fixture",
+                "context_sha256": "1" * 64,
+            },
+            runtime_loader=orig_reader,
+            native_operation_id=b.native_operation_id,
+            case_sha256=b.case_sha256,
+            plan_sha256=b.plan_sha256,
+            jobs_root=jobs,
+            **a.model_dump(exclude={"terminal_sha256"}),
+        )
+    )
+    request = dict(
+        stage="solve_dc",
+        operation_id=b.stage_operation_id,
+        case_sha256=b.case_sha256,
+        site_sha256="a" * 64,
+        predecessor_sha256=None,
+    )
+    assert (
+        verify_recovery(rec, en, case, request, tmp_path)["detail"]
+        == "independent_dc_psf_read_after_EXTRACTION_FAILED"
+    )
+    for fields, pattern in [
+        (
+            {"independent_receipt": leaf("wrong.json", json.dumps(receipt).encode())},
+            "independent read",
+        ),
+        ({"paid_custody": witness(events=row["events"][:-1])}, "extraction history"),
+        ({"paid_custody": witness(leaves=row["leaves"] | {"psf": "9" * 64})}, "scope or terminal"),
+    ]:
+        with pytest.raises(ValueError, match=pattern):
+            verify_recovery(rec.model_copy(update=fields), en, case, request, tmp_path)
