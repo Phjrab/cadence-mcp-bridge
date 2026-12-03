@@ -238,6 +238,9 @@ def stock(campaign, tmp_path, monkeypatch):
 
 def test_bind_plans_without_submit_and_reuses_original_enrollment(stock, tmp_path):
     catalog, packet, installed, planner, _ = stock
+    packet = enrollment.PreparedSolve.model_validate_json(
+        (tmp_path / "prepared/preparation.json").read_bytes()
+    )
     out = tmp_path / "enrolled"
     bound = enrollment.bind(catalog, "test", packet, installed, out)
     assert not catalog.solves

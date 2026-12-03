@@ -246,7 +246,7 @@ def bind(
                 raise ValueError("native operation is already bound to a different solve")
     with TemporaryDirectory() as temp:
         fresh = prepare(catalog, alias, preparation.analysis, source, Path(temp) / "verify")
-    if fresh != preparation:
+    if fresh.model_dump(mode="json") != preparation.model_dump(mode="json"):
         raise ValueError("prepared source, case or stage differs from retained evidence")
     observation = RegistrationObservation.model_validate_json(leaf_bytes(installed.observation))
     manifest = document(installed.runtime_manifest)
