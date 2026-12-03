@@ -37,6 +37,26 @@ def row(definition, sample, values, *, round_index=1, status="COMPLETE", **metri
     )
 
 
+def test_tied_devices_keep_geometry_terminals_and_groups_in_each_proposal():
+    inverter, seeds = example("inverter")
+    raw = inverter.model_dump(mode="json")
+    sibling = {**raw["devices"]["MN"], "group": "second-stage"}
+    raw["devices"]["MN2"] = sibling
+    raw["variables"][0]["targets"].append({"device": "MN2"})
+    definition = SearchDefinition.model_validate_json(json.dumps(raw))
+    seed = row(definition, seeds[0], definition.baseline, round_index=0)
+    plan = propose_round(definition, [seed])
+    point = next(p for p in plan.proposals if {e.device for e in p.edits} == {"MN", "MN2"})
+    assert not plan.execution_authorized
+    assert point.parent_id == seed.candidate_id and point.evidence_sha256 == seed.artifact_sha256
+    assert {definition.devices[e.device].group for e in point.edits} == {
+        "pull-down",
+        "second-stage",
+    }
+    for edit in point.edits:
+        device = definition.devices[edit.device]
+        assert edit.before == device.before and edit.terminals == device.terminals
+        assert edit.after == device.before.model_copy(update={"w_nm": 1100, "fw_nm": 1100})
 
 
 def test_changed_measurement_changes_next_round_and_joint_direction():
@@ -148,6 +168,13 @@ def test_qualification_bounds_grid_ratio_and_multiaxis_combinations():
         assert p.after.w_nm * 2 == n.after.w_nm * 3
     spec["variables"][0]["targets"].pop()
     with pytest.raises(ValueError, match="declared sizing relation"):
+        SearchDefinition.model_validate_json(json.dumps(spec))
+    spec = inv.model_dump(mode="json")
+    family = spec["families"]["n"]
+    family["observed"] = [spec["devices"]["MN"]["before"]]
+    for key in ("w_bounds", "l_bounds", "multipliers", "fingers"):
+        family.pop(key)
+    with pytest.raises(ValueError, match="observed family tuples"):
         SearchDefinition.model_validate_json(json.dumps(spec))
 
 

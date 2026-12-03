@@ -278,6 +278,8 @@ evidence-protection boundary and record the decision rather than weakening it.
 
 ## Security
 
+Publish bridge APIs, operator workflows, reusable circuit declarations and synthetic verification here. Store measurements for individual research circuits, waveforms, plots, and experiment reports in the project's private experiment repository. Apply the same publication boundary to commit messages, pull requests, and CI output.
+
 Never add a generic shell, SSH command, SKILL eval, or OCEAN script execution tool. Never commit SSH keys, credentials, license values, PDK content, proprietary netlists, raw/PSF data, or unrestricted logs.
 
 The CentOS system Python and OS must not be upgraded or modified. Remote writes are limited to `/home/buet/cds_work/.cadence_mcp` until explicitly authorized in WP-11.

@@ -13,7 +13,7 @@ from uuid import uuid4
 import pytest
 
 from cadence_mcp_bridge import _paper_adc_rtl as rtl
-from cadence_mcp_bridge._paper_adc_analysis import analog
+from cadence_mcp_bridge._paper_adc_analysis import analog, spectra
 from cadence_mcp_bridge.paper_adc_measurement import measure, read_manifest, verify_inputs
 
 
@@ -248,6 +248,30 @@ def test_different_grid_names_width_divider_and_mixed_evidence(
     closure.write_bytes(js(source))
     with pytest.raises(ValueError, match="different case"):
         measure(m, tmp_path, tmp_path / "out")
+
+
+def test_coherent_spectrum_of_known_signal_distortion_and_noise(tmp_path: Path) -> None:
+    case = read_manifest(fixture(tmp_path))
+    variant = case.rtl[0]
+    # Coherent cosine, its second harmonic, and an uncorrelated-bin spur.
+    codes = []
+    for j in range(variant.fft_count):
+        phase = 2 * math.pi * j / variant.fft_count
+        value = round(1000 * math.cos(2 * phase) + 100 * math.cos(4 * phase) + 10 * math.cos(phase))
+        codes.append((variant.fft_first_edge + j * variant.actual_divider, value))
+    report = spectra(case, variant, codes, [True] * case.acquisition.edge_count)
+    band = next(
+        b
+        for b in report["bands"]
+        if b["window"] == "rectangular" and b["bandwidth_hz"] == variant.output_rate_hz / 2
+    )
+    assert band["fundamental_bins"] == [2] and band["masked_harmonic_bins"] == [4, 6]
+    # Rounding each synthetic code to an integer introduces sub-LSB quantization.
+    assert band["snr_db"] == pytest.approx(40, abs=0.3)
+    assert band["sinad_db"] == pytest.approx(10 * math.log10(1000**2 / (100**2 + 10**2)), abs=0.1)
+    flat = [(cycle, 23) for cycle, _ in codes]
+    for result in spectra(case, variant, flat, [True] * case.acquisition.edge_count)["bands"]:
+        assert result["sinad_db"] is None and result["enob_bits"] is None
 
 
 def test_reject_wrong_divider_or_changed_wave(tmp_path: Path) -> None:

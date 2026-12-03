@@ -4,7 +4,6 @@ from pathlib import Path
 from uuid import UUID, uuid5
 
 import pytest
-from pydantic import TypeAdapter
 
 from cadence_mcp_bridge.analysis_store import AnalysisStore
 from cadence_mcp_bridge.errors import InvalidInputError
@@ -13,7 +12,7 @@ from cadence_mcp_bridge.prelayout_cli import drive
 from cadence_mcp_bridge.prelayout_fixture import HostFixture
 from cadence_mcp_bridge.prelayout_hypothesis import make_hypothesis, verify_hypothesis
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf
-from cadence_mcp_bridge.prelayout_search import SearchDefinition, SearchObservation, propose_round
+from cadence_mcp_bridge.prelayout_search import SearchDefinition, propose_round
 from cadence_mcp_bridge.prelayout_workflow import Phase, WorkflowManifest
 from cadence_mcp_bridge.prelayout_workflow_evidence import Measures, WorkflowVerifier
 from cadence_mcp_bridge.variable_contracts import canonical_digest
@@ -98,6 +97,58 @@ def test_old_pending_request_preserves_wire_without_retroactive_card(tmp_path: P
     assert reconciled.hypothesis_pins is None
 
 
+def test_joint_hypothesis_binds_entire_vector_and_measured_parent(tmp_path: Path) -> None:
+    state = campaign(tmp_path).read(CID)
+    definition, history = state.inputs.definition, list(state.inputs.retained)
+    seed = history[0]
+    for index, probe in enumerate(propose_round(definition, history).proposals):
+        metrics = {
+            **seed.metrics,
+            "bandwidth-hz": seed.metrics["bandwidth-hz"] + (12000 if index == 0 else -12000),
+        }
+        history.append(
+            seed.model_copy(
+                update={
+                    "candidate_id": probe.candidate_id,
+                    "values": probe.values,
+                    "round_index": 1,
+                    "metrics": metrics,
+                }
+            )
+        )
+    plan = propose_round(definition, history)
+    proposal = plan.proposals[0]
+    card = make_hypothesis(
+        CID, definition, history, proposal, plan.round_index, 100.0, "host_fixture", {}
+    )
+    assert card.objective == "bandwidth-hz" and card.purpose == "joint_interaction"
+    parent = next(row for row in history if row.candidate_id == proposal.parent_id)
+    assert parent.metrics["bandwidth-hz"] == seed.metrics["bandwidth-hz"] + 12000
+    assert len(proposal.edits) == 2
+    verify_hypothesis(card, CID, definition, proposal, parent)
+    with pytest.raises(ValueError, match="edit vector"):
+        verify_hypothesis(
+            card,
+            CID,
+            definition,
+            proposal.model_copy(update={"edits": proposal.edits[:-1]}),
+            parent,
+        )
+    with pytest.raises(ValueError, match="axis"):
+        verify_hypothesis(
+            card.model_copy(
+                update={
+                    "changes": (
+                        card.changes[0].model_copy(update={"op_value": 777}),
+                        card.changes[1],
+                    )
+                }
+            ),
+            CID,
+            definition,
+            proposal,
+            parent,
+        )
 
 
 def test_no_native_card_from_synthetic_seed(tmp_path: Path) -> None:

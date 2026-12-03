@@ -113,8 +113,106 @@ def test_external_symbol_checked_in_both_phases_before_target_open() -> None:
         compile_native_cells((bench,), "save", op, external_masters=(wrong,))
 
 
+def test_compact_amplifier_keeps_verified_polarity_and_native_symbol_shapes() -> None:
+    from cadence_mcp_bridge.generic_schematic_glyph import differential_segments
+
+    # Synthetic source-referenced common-source stage. Its output increases
+    # with source voltage and decreases with gate voltage at fixed supply.
+    from cadence_mcp_bridge.research_circuit import DifferentialGlyph, Port, SymbolPin
+
+    dut, bench = cells("common-source-r3")
+    assert dut.symbol and dut.readability and bench.readability
+    coordinates = {p.port: p.origin for p in dut.symbol.pins}
+    left = coordinates["gate"]
+    sense = left.model_copy(update={"y": "0.5"})
+    symbol = dut.symbol.model_copy(
+        update={
+            "pins": (*dut.symbol.pins, SymbolPin(port="sense", origin=sense)),
+            "differential": DifferentialGlyph(
+                positive="sense",
+                negative="gate",
+                output="drain",
+                supply="vdd",
+                ground="vss",
+                polarity_evidence_sha256="a" * 64,
+            ),
+        }
+    )
+    mos, *passives = dut.instances
+    links = tuple(
+        link.model_copy(update={"net": "sense"}) if link.terminal == "S" else link
+        for link in mos.links
+    )
+    amplifier = dut.model_copy(
+        update={
+            "symbol": symbol,
+            "nets": (*dut.nets, "sense"),
+            "instances": (mos.model_copy(update={"links": links}), *passives),
+            "ports": (*dut.ports, Port(name="sense", net="sense", direction="input", origin=sense)),
+            "readability": dut.readability.model_copy(
+                update={
+                    "port_sides": {**dut.readability.port_sides, "sense": "left"},
+                }
+            ),
+        }
+    )
+    assert amplifier.symbol and amplifier.symbol.differential
+    glyph = amplifier.symbol.differential
+    frame = declared_symbol_frame(amplifier)
+    child, *sources = bench.instances
+    extra = child.links[0].model_copy(update={"terminal": "sense", "net": "gnd!"})
+    parent = bench.model_copy(
+        update={
+            "instances": (child.model_copy(update={"links": (*child.links, extra)}), *sources),
+            "readability": bench.readability.model_copy(
+                update={
+                    "symbols": tuple(
+                        frame if f.master == frame.master else f for f in bench.readability.symbols
+                    ),
+                }
+            ),
+        }
+    )
+    assert len(differential_segments(symbol)) == 8
+    for stage in ("save", "reopen"):
+        source, _ = compile_native_cells(
+            (amplifier, parent), stage, "00000000-0000-4000-8000-000000000035"
+        )
+        assert b"gsGlyphCheck(cv glyph)" in source and b"length(matches)==1" in source
+    bad = amplifier.symbol.model_copy(
+        update={"differential": glyph.model_copy(update={"positive": glyph.negative})}
+    )
+    with pytest.raises(ValueError, match="distinct"):
+        differential_segments(bad)
 
 
+def test_named_overview_labels_reserve_selected_geometry_and_preserve_topology() -> None:
+    from cadence_mcp_bridge.schematic_readability import OverviewLabels, Readability
+
+    parent, _ = cells("common-source-r3")
+    profile = parent.readability
+    assert profile is not None
+    baseline = prepare_sheet(parent)
+    assert "overview_labels" not in profile.model_dump()
+    labels = OverviewLabels(
+        height=8, instances=("MAMP", "CLOAD"), groups=("Load",), ports=("gate", "drain")
+    )
+    selected = profile.model_copy(update={"overview_labels": labels})
+    enhanced = prepare_sheet(parent, selected)
+    assert enhanced.drawing.semantic_sha256 == baseline.drawing.semantic_sha256
+    assert {(a.role, a.name) for a in enhanced.drawing.annotations if a.height == 8} == {
+        ("instance", "MAMP"),
+        ("instance", "CLOAD"),
+        ("group", "Load"),
+        ("port", "gate"),
+        ("port", "drain"),
+    }
+    note = next(a for a in enhanced.drawing.annotations if a.name == "CLOAD" and a.role == "value")
+    assert note.height == profile.style.text_height
+    invalid = selected.model_dump(mode="json")
+    invalid["overview_labels"]["instances"] = ["absent"]
+    with pytest.raises(ValueError, match="distinct existing"):
+        Readability.model_validate_json(json.dumps(invalid))
 
 
 def test_instance_detail_includes_named_mos_and_declaration_value_lane() -> None:
