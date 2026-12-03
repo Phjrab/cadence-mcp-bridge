@@ -40,6 +40,10 @@ class AdcAcquisition(Acquisition):
     kind: Literal["adc-acquisition"]
 
 
+class ClockedAcquisition(Acquisition):
+    kind: Literal["clocked-acquisition"]
+
+
 class SampledTransient(Acquisition):
     kind: Literal["sampled-transient"]
     evaluator: Literal["paired-sc-charge"]
@@ -47,7 +51,10 @@ class SampledTransient(Acquisition):
     reader: ReportLeaf
 
 
-Case = Annotated[RegisteredTran | AdcAcquisition | SampledTransient, Field(discriminator="kind")]
+Case = Annotated[
+    RegisteredTran | AdcAcquisition | ClockedAcquisition | SampledTransient,
+    Field(discriminator="kind"),
+]
 
 
 class PaperWorkflow(VariableModel):
@@ -95,7 +102,13 @@ def _check_inputs(case: Acquisition) -> bool:
             (case.artifacts_directory / "results" / name).is_file()
             for name in ("result.json", "custody.json", "wave.tsv")
         )
-    source = read_manifest(case.measurement.path)
+    from cadence_mcp_bridge.paper_adc_case import ClockedWaveManifest
+
+    source = (
+        ClockedWaveManifest.model_validate_json(raw)
+        if isinstance(case, ClockedAcquisition)
+        else read_manifest(case.measurement.path)
+    )
     if (str(source.operation_id), source.plan_sha256, source.execution_input_sha256) != (
         case.operation_id,
         case.plan_sha256,
@@ -132,6 +145,10 @@ def _project(case: Acquisition, journal: Path) -> dict[str, Any]:
                 case.execution_input_sha256,
                 case.reader.sha256,
             )
+        elif isinstance(case, ClockedAcquisition):
+            from cadence_mcp_bridge.paper_adc_measurement import measure_apertures
+
+            compact = measure_apertures(leaf_bytes(case.measurement), case.artifacts_directory, out)
         else:
             compact = measure(case.measurement.path, case.artifacts_directory, out)
         leaf_bytes(case.measurement)

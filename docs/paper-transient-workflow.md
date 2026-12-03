@@ -29,3 +29,13 @@ The catalog wheel contains data only. The case author cannot select shell comman
 For another candidate in a registered transient family, reuse the installed generator, simulation service and measurement reader. Prepare the candidate's new source revision and benchmark settings, record its operation ID, and supply its registered recipe and confirmed grant. The recorded measurements can be re-evaluated under a new manifest using `--adc-manifest PATH`. A change in sizing or in the parameters already supported by the registered family needs new data, a physical source and an admitted operation.
 
 The extended strobe acquisitions used for CIC and paired charge measurements also need a control capsule for the new operation. Its deck, signal selections, time grid, budget and transfer program must be reviewed and enrolled by the site operator. Where a site's installed adapter embeds these values in its source, the operator must provide a newly sealed adapter and catalog row. The public workflow consumes those artifacts. It does not generate proprietary Cadence cells or issue a new grant.
+
+## Short clocked analog acquisitions
+
+Use a clocked acquisition to qualify a modulator over a short stimulus. Its manifest records the parent and candidate deck, reader, plan, physical clock, common sample grid, signal roles and expected row count. The reader verifies the native reservation, journal, saved PSF and waveform before producing decisions.csv and the compact clock and rail measurements. A circuit-specific feedback test can use the same original waveform separately.
+
+```console
+python -I -m cadence_mcp_bridge paper-tran workflow --recipe short.json --sha256 RECIPE_SHA --journal short.sqlite
+```
+
+The returned analog summary includes the number of qualified edges, high decisions, transitions, phase-plateau samples and decision-stream digest. CIC or frequency-domain analysis requires an ADC measurement manifest with the actual RTL and FFT window. For a retained short case the two commands above run locally. Fresh execution also requires the confirmed site enrollment described above.

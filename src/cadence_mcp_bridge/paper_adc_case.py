@@ -143,7 +143,9 @@ class CaptureFiles(Recipe):
         return self
 
 
-class AdcMeasurementManifest(Recipe):
+class ClockedWaveManifest(Recipe):
+    """Physical analog acquisition, independent of a downstream digital filter."""
+
     schema_version: Literal[1]
     circuit: Annotated[str, Field(min_length=1, max_length=96)]
     operation_id: UUID
@@ -159,23 +161,29 @@ class AdcMeasurementManifest(Recipe):
     expected_result_sha256: Sha | None = None
     expected_psf_sha256: Sha | None = None
     expected_wave_sha256: Sha | None = None
-    compiler_sha256: Sha
-    vvp_sha256: Sha
     files: CaptureFiles = Field(default_factory=CaptureFiles)
     signals: SignalMap
     acquisition: ClockAperture
+
+    @model_validator(mode="after")
+    def check_grid(self) -> Self:
+        a = self.acquisition
+        if self.operation_id == self.source_operation_id or self.expected_wave_rows != (
+            2 + a.edge_count * (len(a.aperture_fs) + len(a.plateau_fs))
+        ):
+            raise ValueError("case identity or waveform shape inconsistent")
+        return self
+
+
+class AdcMeasurementManifest(ClockedWaveManifest):
+    compiler_sha256: Sha
+    vvp_sha256: Sha
     rtl: tuple[CicAnalysis, ...]
 
     @model_validator(mode="after")
     def check(self) -> Self:
         a = self.acquisition
-        if (
-            self.operation_id == self.source_operation_id
-            or self.expected_wave_rows
-            != 2 + a.edge_count * (len(a.aperture_fs) + len(a.plateau_fs))
-            or not self.rtl
-            or len({v.variant for v in self.rtl}) != len(self.rtl)
-        ):
+        if not self.rtl or len({v.variant for v in self.rtl}) != len(self.rtl):
             raise ValueError("case identity, waveform shape or RTL list inconsistent")
         for v in self.rtl:
             rate = a.fast_hz / v.actual_divider

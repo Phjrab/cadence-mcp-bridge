@@ -11,11 +11,11 @@ from itertools import pairwise
 from typing import Any
 
 from ._paper_adc_rtl import check
-from .paper_adc_case import AdcMeasurementManifest, CicAnalysis
+from .paper_adc_case import AdcMeasurementManifest, CicAnalysis, ClockedWaveManifest
 
 
 def analog(
-    raw: bytes, m: AdcMeasurementManifest, original_columns: list[str]
+    raw: bytes, m: ClockedWaveManifest, original_columns: list[str]
 ) -> tuple[list[float], list[int], list[bool], bytes, dict[str, Any]]:
     a, s = m.acquisition, m.signals
     table = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="ascii"), delimiter="\t")

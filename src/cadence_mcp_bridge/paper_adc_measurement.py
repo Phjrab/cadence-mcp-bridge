@@ -9,7 +9,7 @@ from typing import Any
 
 from ._paper_adc_analysis import analog, spectra
 from ._paper_adc_rtl import check, put, read_or_replay, sha
-from .paper_adc_case import AdcMeasurementManifest, read_manifest
+from .paper_adc_case import AdcMeasurementManifest, ClockedWaveManifest, read_manifest
 
 __all__ = ["AdcMeasurementManifest", "read_manifest", "verify_inputs", "measure"]
 
@@ -21,7 +21,7 @@ def data(root: Path, name: str, bound: int) -> bytes:
     return path.read_bytes()
 
 
-def verify_inputs(m: AdcMeasurementManifest, root: Path) -> None:
+def verify_inputs(m: ClockedWaveManifest, root: Path) -> None:
     """Check predeclared measurements against the protected original executable inputs."""
     c_raw = data(root, m.files.criteria, 128 * 1024)
     check(
@@ -73,9 +73,7 @@ def verify_inputs(m: AdcMeasurementManifest, root: Path) -> None:
     )
 
 
-def native(
-    m: AdcMeasurementManifest, root: Path
-) -> tuple[bytes, dict[str, Any], dict[str, Any], str]:
+def native(m: ClockedWaveManifest, root: Path) -> tuple[bytes, dict[str, Any], dict[str, Any], str]:
     record_raw = data(root, m.files.result, 128 * 1024)
     record = json.loads(record_raw)
     custody_raw = data(root, m.files.custody, 256 * 1024)
@@ -198,3 +196,29 @@ def measure(manifest_path: Path, artifacts_dir: Path, output: Path) -> dict[str,
         (json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("ascii"),
     )
     return report
+
+
+def measure_apertures(raw: bytes, root: Path, output: Path) -> dict[str, Any]:
+    """Measure original clocked analog samples without requiring an FFT-length record."""
+    m = ClockedWaveManifest.model_validate_json(raw)
+    verify_inputs(m, root)
+    wave, record, custody, custody_sha = native(m, root)
+    _, bits, valid, vector, stats = analog(wave, m, record["columns"])
+    put(output / "decisions.csv", vector)
+    transitions = sum(a != b for a, b in pairwise(bits))
+    return dict(
+        operation_id=str(m.operation_id),
+        plan_sha256=m.plan_sha256,
+        execution_input_sha256=m.execution_input_sha256,
+        wave_sha256=record["wave_sha256"],
+        psf_sha256=record["psf_tree_sha256"],
+        terminal_result_sha256=custody["result_sha256"],
+        custody_sha256=custody_sha,
+        actual_wave_rows=record["samples"],
+        decisions_sha256=sha(vector),
+        edges=len(bits),
+        qualified_edges=sum(valid),
+        ones=sum(bits),
+        transitions=transitions,
+        analog=stats,
+    )

@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -301,3 +302,22 @@ def test_four_columns_without_auxiliary_phase_nodes(tmp_path: Path) -> None:
     edges, bits, valid, _, summary = analog(f.getvalue().encode(), read_manifest(path), columns)
     assert len(edges) == len(bits) == sum(valid) == 224
     assert summary["phase_stats"] == [] and summary["maximum_resolved_feedback_error_v"] is None
+
+
+def test_analog_only_capture_uses_original_custody_and_all_native_rows(tmp_path: Path) -> None:
+    from cadence_mcp_bridge.paper_adc_measurement import measure_apertures
+
+    path = fixture(tmp_path)
+    source = json.loads(path.read_bytes())
+    for k in ("rtl", "compiler_sha256", "vvp_sha256"):
+        source.pop(k)
+    out = tmp_path / "apertures"
+    out.mkdir()
+    report = measure_apertures(js(source), tmp_path, out)
+    assert report["edges"] == source["acquisition"]["edge_count"]
+    assert report["actual_wave_rows"] == source["expected_wave_rows"]
+    assert (out / "decisions.csv").is_file()
+    assert "variants" not in report
+    source["operation_id"] = str(uuid4())
+    with pytest.raises(ValueError):
+        measure_apertures(js(source), tmp_path, out)
