@@ -47,6 +47,8 @@ python -m cadence_mcp_bridge schematic lookup --catalog enrolled-dc/catalog.json
 
 For the AC enrollment of the same case, pass `enrolled-dc/catalog.json` as the input catalog and a distinct output directory. A repeated preparation reuses byte-identical files. A conflicting enrollment for an existing stage is rejected. Keep each revision of the catalog alongside its source and installed-context files.
 
+For a new DC case with voltages inside a subcircuit, preparation version 2 gives the stock reader a top-level bench voltage. The generic collector reads every requested internal voltage from the same PSF and evaluates each declared criterion. The repeated bridge illustrates the distinction. Its two internal nodes share the name `tap` but occur under different instance paths and have different measured voltages. Existing version 1 preparations can still be bound and queried using their original definitions.
+
 Run the initial lookup under the Windows account and installed environment that will submit the operation. That account needs read access to each file named inside the catalog, including the bound solve and collector files, and write access to the case journal and evidence directory. A catalog prepared successfully by a different account can still fail to load. If that happens, retain the original journal and grant, verify whether the original native ID was admitted, and correct access to the pinned artifacts before resuming.
 
 ## Evidence and result interpretation

@@ -66,7 +66,7 @@ class RegistrationSite(VariableModel):
 
 
 class PreparedSolve(VariableModel):
-    schema_version: Literal[1]
+    schema_version: Literal[1, 2]
     site_sha256: Digest
     case_sha256: Digest
     stage_operation_id: str
@@ -93,7 +93,15 @@ class InstalledStock(VariableModel):
 def _packet(output: Path, documents: dict[str, VariableModel]) -> None:
     """Publish all sibling files together; an identical completed packet can be reused."""
     output = output.absolute()
-    blobs = {name: doc.model_dump_json(indent=2).encode() for name, doc in documents.items()}
+    blobs = {
+        name: doc.model_dump_json(
+            indent=2,
+            exclude={"dc_recoveries"}
+            if isinstance(doc, SchematicCatalog) and not doc.dc_recoveries
+            else None,
+        ).encode()
+        for name, doc in documents.items()
+    }
 
     def existing() -> None:
         if set(p.name for p in output.iterdir()) != set(blobs) or any(
@@ -125,14 +133,25 @@ def _packet(output: Path, documents: dict[str, VariableModel]) -> None:
 
 
 def _stock_reader(
-    case: GenericSchematicCase, analysis: Analysis, measurement_id: str, signals: tuple[str, ...]
+    case: GenericSchematicCase,
+    analysis: Analysis,
+    measurement_id: str,
+    signals: tuple[str, ...],
+    version: Literal[1, 2],
 ) -> ReaderDefinition:
     # Stock result extraction covers voltage channels. The separately enrolled collector
     # reads all specified currents, complex gains and transient windows from the same PSF.
     voltages = [s for s in signals if ":" not in s]
+    if version == 2 and analysis.kind == "dc":
+        # The stock reader accepts only the top-level PSF notation. Nested
+        # measurements still go to the generic reader with the full hierarchy.
+        voltages = [s for s in voltages if s.count("/") == 1]
     if not voltages:
         bench = next(c for c in case.definition.circuits if c.name == case.definition.bench)
-        voltages = ["/" + next(n for n in bench.nets if n != case.ground_net)]
+        top_net = next((n for n in bench.nets if n != case.ground_net), None)
+        if top_net is None:
+            raise ValueError("stock voltage reader requires a top-level nonground bench net")
+        voltages = ["/" + top_net]
     nodes = tuple(NodeSignal(logical_id=f"node-{i}", selector=s) for i, s in enumerate(voltages))
     transfer = None
     if analysis.kind == "ac":
@@ -162,6 +181,8 @@ def prepare(
     mode: AnalysisKind,
     source: RegistrationSite,
     output: Path,
+    *,
+    version: Literal[1, 2] | None = None,
 ) -> PreparedSolve:
     case = GenericSchematicCase.model_validate_json(leaf_bytes(catalog.cases[alias]))
     analysis = next((a for a in case.definition.analyses if a.kind == mode), None)
@@ -217,9 +238,17 @@ def prepare(
         ),
     )
     picks = tuple(sorted({s for r in case.rules if r.analysis == mode for s in r.signals}))
-    reader = _stock_reader(case, analysis, source.measurement_id, picks)
+    if version is None:
+        prior = output / "preparation.json"
+        if prior.is_file():
+            version = PreparedSolve.model_validate_json(prior.read_bytes()).schema_version
+        else:
+            version = (
+                2 if mode == "dc" and any(":" not in s and s.count("/") > 1 for s in picks) else 1
+            )
+    reader = _stock_reader(case, analysis, source.measurement_id, picks, version)
     prepared = PreparedSolve(
-        schema_version=1,
+        schema_version=version,
         site_sha256=catalog.site.sha256,
         case_sha256=case.acquisition_sha256,
         stage_operation_id=str(uuid5(UUID(case.operation_id), "solve_" + mode)),
@@ -253,7 +282,14 @@ def bind(
             if previous.submission.operation_id == source.native_operation_id:
                 raise ValueError("native operation is already bound to a different solve")
     with TemporaryDirectory() as temp:
-        fresh = prepare(catalog, alias, preparation.analysis, source, Path(temp) / "verify")
+        fresh = prepare(
+            catalog,
+            alias,
+            preparation.analysis,
+            source,
+            Path(temp) / "verify",
+            version=preparation.schema_version,
+        )
     if fresh.model_dump(mode="json") != preparation.model_dump(mode="json"):
         raise ValueError("prepared source, case or stage differs from retained evidence")
     observation = RegistrationObservation.model_validate_json(leaf_bytes(installed.observation))

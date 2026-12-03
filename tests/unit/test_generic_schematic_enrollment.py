@@ -122,6 +122,18 @@ def test_prepare_uses_original_mode_and_is_idempotent(campaign, tmp_path, mode):
     assert before == {p.name: p.read_bytes() for p in output.iterdir()}
 
 
+def test_nested_dc_voltages_keep_v1_and_use_top_level_stock_probe_in_v2():
+    case = GenericSchematicCase.model_validate_json(
+        (EXAMPLES / "repeated-bridge.json").read_bytes()
+    )
+    (dc,) = case.definition.analyses
+    picks = tuple(sorted({s for rule in case.rules for s in rule.signals}))
+    assert len(picks) == 4 and all(s.startswith("/XARRAY/") for s in picks)
+    for version, expected in [(1, list(picks)), (2, ["/lower"])]:
+        reader = enrollment._stock_reader(case, dc, "bias", picks, version)
+        assert [node.selector for node in reader.nodes] == expected
+
+
 def test_prepare_rejects_another_deck_or_bench_before_output(campaign, tmp_path):
     catalog, _, source, _ = campaign
     output = tmp_path / "rejected"
