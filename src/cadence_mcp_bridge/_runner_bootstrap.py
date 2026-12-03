@@ -383,6 +383,10 @@ def reviewed_operator_assets(contents, action):
             "ff190692428e48ca9cfde4a341dd6756255b535b28724d1ec3b73788c786c25c",
             "e071f08abae1cebd5dfa2767a729043e63c99b66d43e37f405389f221b3e94d9",
             "63d0c91371fd57283807a428424b0ce4c80d5a59687890fd1beeddedac7e2215",
+            "92a6efe13a4a3bbbd2b020c1171aae16c779ddc5c0c1387207492d9e000e4ac4",
+            "2233871c00f0764e1608727d998afabeb1c7d4c27779f4a7898a6ba2b1e141f7",
+            "e89ae74b9cbb01b326004ca15ed5799f031ede23fc886092aa9d045696e8615e",
+            "1d216cc6dd73ae540b2ff134e9343b66b0fd06868cda9999dbbefbfb5126f69f",
         ):
             continue
         raise ValueError("operator_" + action + "_" + name.split(".")[0] + "_not_reviewed")

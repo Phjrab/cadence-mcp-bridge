@@ -62,6 +62,18 @@ RETAINED_V14_STORAGE_SUMMARY_SHA256 = (
 RETAINED_V15_STORAGE_SUMMARY_SHA256 = (
     "2c5e83b7b0df6fb8da9fab82c2982fdc85f966bf2894aea77070ce08c795ac8b"
 )
+RETAINED_V16_STORAGE_SUMMARY_SHA256 = (
+    "5beda97134f8663635db89de489450d962ee11d9d3335fcb8b1db1287d8914a0"
+)
+RETAINED_V17_STORAGE_SUMMARY_SHA256 = (
+    "6a9c415d41647f444f836347c58d7d391db95d0e52a33daa43968888355c8a3f"
+)
+RETAINED_V18_STORAGE_SUMMARY_SHA256 = (
+    "92f5adc0566d5088f59f75646603adc9bbbc6633a34fbf117e5b6cfa5efc1cb5"
+)
+RETAINED_V19_STORAGE_SUMMARY_SHA256 = (
+    "a3d741b782d19077922095169f253df75e27ac5c14f13aceb3ddf42a12c2d7d8"
+)
 FRESH_CONSUMER_TOOLS = {
     "cadence_amplifier_sweep_result",
     "cadence_bandwidth_study_result",
@@ -219,9 +231,21 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
     if schema_digest(storage_summary) != RETAINED_V14_STORAGE_SUMMARY_SHA256:
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
     ceiling["maximum"] = 18293456896
+    if schema_digest(storage_summary) != RETAINED_V15_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18302894080
+    if schema_digest(storage_summary) != RETAINED_V16_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18312331264
+    if schema_digest(storage_summary) != RETAINED_V17_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18316525568
+    if schema_digest(storage_summary) != RETAINED_V18_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18337497088
     current_tools["cadence_storage_summary"] = storage_summary
     if (
-        schema_digest(storage_summary) != RETAINED_V15_STORAGE_SUMMARY_SHA256
+        schema_digest(storage_summary) != RETAINED_V19_STORAGE_SUMMARY_SHA256
         or any(schemas.get(name) != current_tools[name] for name in FRESH_CONSUMER_TOOLS)
     ):
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")

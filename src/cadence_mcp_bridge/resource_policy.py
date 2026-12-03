@@ -175,3 +175,59 @@ class RetainedV15ResourceCounter(ContractModel):
     count: Annotated[int, Field(strict=True, ge=177, le=500)]
     result_reserved_bytes: Annotated[int, Field(strict=True, ge=18289262592, le=18293456896)]
     policy: RetainedV15ResourcePolicy
+
+
+class RetainedV16ResourcePolicy(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    attempt_ceiling: Literal[500]
+    result_ceiling_bytes: Literal[18302894080]
+    policy_sha256: Literal["cb165cf359d6cad39136f494f126c4629ee8bd3d76f935710b7567d534748108"]
+
+
+class RetainedV16ResourceCounter(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    count: Annotated[int, Field(strict=True, ge=178, le=180)]
+    result_reserved_bytes: Annotated[int, Field(strict=True, ge=18293456896, le=18302894080)]
+    policy: RetainedV16ResourcePolicy
+
+
+class RetainedV17ResourcePolicy(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    attempt_ceiling: Literal[500]
+    result_ceiling_bytes: Literal[18312331264]
+    policy_sha256: Literal["6a8f95edf16d0d1f12d6300d1fab112d8da5cdbe0af7d1945b47342b2e2f7f05"]
+
+
+class RetainedV17ResourceCounter(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    count: Annotated[int, Field(strict=True, ge=180, le=182)]
+    result_reserved_bytes: Annotated[int, Field(strict=True, ge=18302894080, le=18312331264)]
+    policy: RetainedV17ResourcePolicy
+
+
+class RetainedV18ResourcePolicy(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    attempt_ceiling: Literal[500]
+    result_ceiling_bytes: Literal[18316525568]
+    policy_sha256: Literal["3085b86a3023e3e1f4a53478710572c45072cc0d00e446199626bcb17638a942"]
+
+
+class RetainedV18ResourceCounter(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    count: Annotated[int, Field(strict=True, ge=181, le=183)]
+    result_reserved_bytes: Annotated[int, Field(strict=True, ge=18307088384, le=18316525568)]
+    policy: RetainedV18ResourcePolicy
+
+
+class RetainedV19ResourcePolicy(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    attempt_ceiling: Literal[500]
+    result_ceiling_bytes: Literal[18337497088]
+    policy_sha256: Literal["b679d4a8e79bea283d2e5816c3ae4bdd4ef94a84dab1474be2fc00f3ebaca7de"]
+
+
+class RetainedV19ResourceCounter(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    count: Annotated[int, Field(strict=True, ge=182, le=188)]
+    result_reserved_bytes: Annotated[int, Field(strict=True, ge=18311282688, le=18337497088)]
+    policy: RetainedV19ResourcePolicy

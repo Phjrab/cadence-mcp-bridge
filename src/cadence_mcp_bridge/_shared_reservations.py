@@ -86,6 +86,57 @@ RESULT_POLICY_V15_SHA = "e49c3dee5562d448dacc15476759bfdd4abd49ab57e360093144c6b
 RESULT_POLICY_V15_BASELINE = {
     "campaign_id": "AUTO-PHASE-01", "count": 177, "result_reserved_bytes": 18289262592,
 }
+RESULT_POLICY_V16_FILE = "result-policy-v16.json"
+RESULT_POLICY_V16_BYTES = 18302894080
+RESULT_POLICY_V16_SHA = "cb165cf359d6cad39136f494f126c4629ee8bd3d76f935710b7567d534748108"
+RESULT_POLICY_V16_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 178, "result_reserved_bytes": 18293456896,
+}
+# Reservations are spent in order. Native grants and electrical qualification
+# remain separate from these accounting slots.
+RESULT_POLICY_V16_SEQUENCE = (
+    ("01de6a0b-90f0-40fa-a670-ca4ebd041474", 4194304),
+    ("07b76d92-0c7b-4858-a557-a3fbb72a5258", 5242880),
+)
+RESULT_POLICY_V17_FILE = "result-policy-v17.json"
+RESULT_POLICY_V17_BYTES = 18312331264
+RESULT_POLICY_V17_SHA = "6a8f95edf16d0d1f12d6300d1fab112d8da5cdbe0af7d1945b47342b2e2f7f05"
+RESULT_POLICY_V17_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 180, "result_reserved_bytes": 18302894080,
+}
+# Reservations are spent in order. Native grants and electrical qualification
+# remain separate from these accounting slots.
+RESULT_POLICY_V17_SEQUENCE = (
+    ("636e506a-bcae-47cb-a907-6ff5f5040ffb", 4194304),
+    ("87ad8103-f56f-4087-98e8-7059786caa72", 5242880),
+)
+RESULT_POLICY_V18_FILE = "result-policy-v18.json"
+RESULT_POLICY_V18_BYTES = 18316525568
+RESULT_POLICY_V18_SHA = "3085b86a3023e3e1f4a53478710572c45072cc0d00e446199626bcb17638a942"
+RESULT_POLICY_V18_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 181, "result_reserved_bytes": 18307088384,
+}
+# Reservations are spent in order. Native grants and electrical qualification
+# remain separate from these accounting slots.
+RESULT_POLICY_V18_SEQUENCE = (
+    ("b6852c70-711c-4dc7-9823-9f383e7a84de", 4194304),
+    ("5f7dec8e-0ab4-4a64-8769-e6e9aa796e0e", 5242880),
+)
+RESULT_POLICY_V19_FILE = "result-policy-v19.json"
+RESULT_POLICY_V19_BYTES = 18337497088
+RESULT_POLICY_V19_SHA = "b679d4a8e79bea283d2e5816c3ae4bdd4ef94a84dab1474be2fc00f3ebaca7de"
+RESULT_POLICY_V19_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 182, "result_reserved_bytes": 18311282688,
+}
+# The final inherited slot still requires a separate qualified ADC grant.
+RESULT_POLICY_V19_SEQUENCE = (
+    ("48bcbc2e-0448-4646-9b7e-b2c4523032ec", 4194304),
+    ("a6a8e03e-f480-4622-b259-8d5c692c4171", 4194304),
+    ("50fd6929-cc3f-4a64-b967-4ba0af841ae7", 4194304),
+    ("4ff3dc31-fdc1-4db5-9ddb-90fb4b3b8eb7", 4194304),
+    ("02fd5ba2-b4ab-4b94-9fd9-2d95fbc3faa6", 4194304),
+    ("5f7dec8e-0ab4-4a64-8769-e6e9aa796e0e", 5242880),
+)
 RETAINED_SUCCESSORS = {
     7: (RESULT_POLICY_V7_FILE, RESULT_POLICY_V7_SHA, RESULT_POLICY_V7_BYTES,
         RESULT_POLICY_V7_BASELINE, RESULT_POLICY_FILE, MAX_POLICY_BYTES),
@@ -105,6 +156,14 @@ RETAINED_SUCCESSORS = {
          RESULT_POLICY_V14_BASELINE, RESULT_POLICY_V13_FILE, RESULT_POLICY_V13_BYTES),
     15: (RESULT_POLICY_V15_FILE, RESULT_POLICY_V15_SHA, RESULT_POLICY_V15_BYTES,
          RESULT_POLICY_V15_BASELINE, RESULT_POLICY_V14_FILE, RESULT_POLICY_V14_BYTES),
+    16: (RESULT_POLICY_V16_FILE, RESULT_POLICY_V16_SHA, RESULT_POLICY_V16_BYTES,
+         RESULT_POLICY_V16_BASELINE, RESULT_POLICY_V15_FILE, RESULT_POLICY_V15_BYTES),
+    17: (RESULT_POLICY_V17_FILE, RESULT_POLICY_V17_SHA, RESULT_POLICY_V17_BYTES,
+         RESULT_POLICY_V17_BASELINE, RESULT_POLICY_V16_FILE, RESULT_POLICY_V16_BYTES),
+    18: (RESULT_POLICY_V18_FILE, RESULT_POLICY_V18_SHA, RESULT_POLICY_V18_BYTES,
+         RESULT_POLICY_V18_BASELINE, RESULT_POLICY_V17_FILE, RESULT_POLICY_V17_BYTES),
+    19: (RESULT_POLICY_V19_FILE, RESULT_POLICY_V19_SHA, RESULT_POLICY_V19_BYTES,
+         RESULT_POLICY_V19_BASELINE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V18_BYTES),
 }
 LEGACY_BASE_COUNT = 21
 LEGACY_BASE_BYTES = 1611661312
@@ -270,7 +329,7 @@ def counter_shape(value, manifest=None):
     # A retained journal parses immutable historical counters without consulting
     # today's policy. Live state separately enforces the effective ceiling.
     shape(value, 32, 3088056320,
-          RESULT_POLICY_V15_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V19_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def marker_shape(value, manifest=None):
@@ -280,7 +339,7 @@ def marker_shape(value, manifest=None):
     # starting at the first post-reservation22 /1,745,879,040 values. The
     # unincremented policy baseline is never a valid attempt-reserved marker.
     shape(value, 22, 1745879040,
-          RESULT_POLICY_V15_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V19_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def open_lock(root):
@@ -479,10 +538,23 @@ def effective_policy(root, manifest):
     v13 = os.path.join(root, REGISTRY, RESULT_POLICY_V13_FILE)
     v14 = os.path.join(root, REGISTRY, RESULT_POLICY_V14_FILE)
     v15 = os.path.join(root, REGISTRY, RESULT_POLICY_V15_FILE)
+    v16 = os.path.join(root, REGISTRY, RESULT_POLICY_V16_FILE)
+    v17 = os.path.join(root, REGISTRY, RESULT_POLICY_V17_FILE)
+    v18 = os.path.join(root, REGISTRY, RESULT_POLICY_V18_FILE)
+    v19 = os.path.join(root, REGISTRY, RESULT_POLICY_V19_FILE)
     if manifest["schema_version"] == 2:
-        if any(os.path.lexists(p) for p in (path, v7, v8, v9, v10, v11, v12, v13, v14, v15)):
+        siblings = (path, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
+        if any(os.path.lexists(p) for p in siblings):
             raise ValueError("reservation_retained_policy_on_fresh_domain")
         return manifest["policy"]
+    if os.path.lexists(v19) and not os.path.lexists(v18):
+        raise ValueError("reservation_retained_v19_predecessor")
+    if os.path.lexists(v18) and not os.path.lexists(v17):
+        raise ValueError("reservation_retained_v18_predecessor")
+    if os.path.lexists(v17) and not os.path.lexists(v16):
+        raise ValueError("reservation_retained_v17_predecessor")
+    if os.path.lexists(v16) and not os.path.lexists(v15):
+        raise ValueError("reservation_retained_v16_predecessor")
     if os.path.lexists(v15) and not os.path.lexists(v14):
         raise ValueError("reservation_retained_v15_predecessor")
     if os.path.lexists(v14) and not os.path.lexists(v13):
@@ -547,7 +619,8 @@ def effective_policy(root, manifest):
     policy["result_ceiling_bytes"] = MAX_POLICY_BYTES
     for version, prior, successor in (
         (7, path, v7), (8, v7, v8), (9, v8, v9), (10, v9, v10), (11, v10, v11), (12, v11, v12),
-        (13, v12, v13), (14, v13, v14), (15, v14, v15),
+        (13, v12, v13), (14, v13, v14), (15, v14, v15), (16, v15, v16), (17, v16, v17),
+        (18, v17, v18), (19, v18, v19),
     ):
         if os.path.lexists(successor):
             retained_successor(root, manifest, prior, successor, version)
@@ -626,7 +699,8 @@ def audit(root, counter, manifest, manifest_sha):
     entries = os.listdir(registry)
     policy_files = (RESULT_POLICY_V7_FILE, RESULT_POLICY_V8_FILE, RESULT_POLICY_V9_FILE,
                     RESULT_POLICY_V10_FILE, RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE,
-                    RESULT_POLICY_V13_FILE, RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE)
+                    RESULT_POLICY_V13_FILE, RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE,
+                    RESULT_POLICY_V16_FILE, RESULT_POLICY_V17_FILE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V19_FILE)
     maximum_entries = 501 + sum(name in entries for name in policy_files)
     if len(entries) > maximum_entries:
         raise ValueError("reservation_identity_inventory_limit")
@@ -636,7 +710,8 @@ def audit(root, counter, manifest, manifest_sha):
             "manifest.json", "legacy-seal.json", RESULT_POLICY_FILE, RESULT_POLICY_V7_FILE,
             RESULT_POLICY_V8_FILE, RESULT_POLICY_V9_FILE, RESULT_POLICY_V10_FILE,
             RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE, RESULT_POLICY_V13_FILE,
-            RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE,
+            RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE, RESULT_POLICY_V16_FILE,
+            RESULT_POLICY_V17_FILE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V19_FILE,
         ):
             continue
         op = entry[:-5] if entry.endswith(".json") else ""
@@ -696,6 +771,15 @@ def expected_bytes(count, records, manifest=None):
     return total
 
 
+def check_ordered_slot(version, count, operation_id, amount):
+    baseline = RETAINED_SUCCESSORS[version][3]
+    sequence = {16: RESULT_POLICY_V16_SEQUENCE, 17: RESULT_POLICY_V17_SEQUENCE,
+                18: RESULT_POLICY_V18_SEQUENCE, 19: RESULT_POLICY_V19_SEQUENCE}[version]
+    index = count - baseline["count"]
+    if not 0 <= index < len(sequence) or (operation_id, amount) != sequence[index]:
+        raise ValueError("reservation_retained_v%d_sequence" % version)
+
+
 def state(root, binding):
     manifest = identity_manifest(root, binding)
     counter_path = os.path.join(root, LEDGER)
@@ -730,6 +814,17 @@ def state(root, binding):
             prefix_bytes = expected_bytes(baseline["count"], records, manifest)
             if prefix_bytes != baseline["result_reserved_bytes"]:
                 raise ValueError("reservation_retained_v%d_baseline" % version)
+    if policy["result_ceiling_bytes"] >= RESULT_POLICY_V16_BYTES:
+        for intent, receipt in records:
+            before = intent["before"]["count"]
+            if before >= RESULT_POLICY_V16_BASELINE["count"]:
+                version = 16
+                for successor in (17, 18, 19):
+                    _, _, limit, baseline, _, _ = RETAINED_SUCCESSORS[successor]
+                    if policy["result_ceiling_bytes"] >= limit and before >= baseline["count"]:
+                        version = successor
+                check_ordered_slot(version, before, intent["operation_id"],
+                                   intent["binding"]["reserve_bytes"])
     return counter, records
 
 
@@ -849,6 +944,14 @@ def _reserve_held(session, operation_id, binding):
         raise ValueError("reservation_grant_capacity")
     manifest = identity_manifest(root, binding)
     policy = effective_policy(root, manifest)
+    if policy["result_ceiling_bytes"] == RESULT_POLICY_V16_BYTES:
+        check_ordered_slot(16, counter["count"], operation_id, amount)
+    elif policy["result_ceiling_bytes"] == RESULT_POLICY_V17_BYTES:
+        check_ordered_slot(17, counter["count"], operation_id, amount)
+    elif policy["result_ceiling_bytes"] == RESULT_POLICY_V18_BYTES:
+        check_ordered_slot(18, counter["count"], operation_id, amount)
+    elif policy["result_ceiling_bytes"] == RESULT_POLICY_V19_BYTES:
+        check_ordered_slot(19, counter["count"], operation_id, amount)
     if binding["max_reserved_bytes"] > policy["result_ceiling_bytes"]:
         raise ValueError("reservation_grant_policy_capacity")
     if (

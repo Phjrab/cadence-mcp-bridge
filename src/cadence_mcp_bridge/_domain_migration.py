@@ -813,6 +813,17 @@ def retained_successor_snapshot(value, root, lock, version):
         controls.append(os.path.join(registry, accounting.RESULT_POLICY_V11_FILE))
     if version >= 14:
         controls.append(os.path.join(registry, accounting.RESULT_POLICY_V12_FILE))
+    if version >= 16:
+        # Also attest the two intervening receipts in the v16 plan snapshot.
+        controls.extend(os.path.join(registry, name) for name in (
+            accounting.RESULT_POLICY_V13_FILE, accounting.RESULT_POLICY_V14_FILE,
+        ))
+    if version >= 17:
+        controls.append(os.path.join(registry, accounting.RESULT_POLICY_V15_FILE))
+    if version >= 18:
+        controls.append(os.path.join(registry, accounting.RESULT_POLICY_V16_FILE))
+    if version >= 19:
+        controls.append(os.path.join(registry, accounting.RESULT_POLICY_V17_FILE))
     seal = os.path.join(registry, "legacy-seal.json")
     if os.path.lexists(seal):
         controls.append(seal)
@@ -1011,8 +1022,16 @@ def main():
         "apply-result-limit-v13",
         "plan-result-limit-v14",
         "plan-result-limit-v15",
+        "plan-result-limit-v16",
+        "plan-result-limit-v17",
+        "plan-result-limit-v18",
+        "plan-result-limit-v19",
         "apply-result-limit-v14",
         "apply-result-limit-v15",
+        "apply-result-limit-v16",
+        "apply-result-limit-v17",
+        "apply-result-limit-v18",
+        "apply-result-limit-v19",
     ):
         raise ValueError("fixed_existing_migration_command_required")
     if os.name != "posix":
@@ -1059,6 +1078,22 @@ def main():
         result = retained_successor_plan(data, assets, 15)
     elif sys.argv[1] == "apply-result-limit-v15":
         result = apply_retained_successor(data, assets, 15)
+    elif sys.argv[1] == "plan-result-limit-v16":
+        result = retained_successor_plan(data, assets, 16)
+    elif sys.argv[1] == "apply-result-limit-v16":
+        result = apply_retained_successor(data, assets, 16)
+    elif sys.argv[1] == "plan-result-limit-v17":
+        result = retained_successor_plan(data, assets, 17)
+    elif sys.argv[1] == "apply-result-limit-v17":
+        result = apply_retained_successor(data, assets, 17)
+    elif sys.argv[1] == "plan-result-limit-v18":
+        result = retained_successor_plan(data, assets, 18)
+    elif sys.argv[1] == "apply-result-limit-v18":
+        result = apply_retained_successor(data, assets, 18)
+    elif sys.argv[1] == "plan-result-limit-v19":
+        result = retained_successor_plan(data, assets, 19)
+    elif sys.argv[1] == "apply-result-limit-v19":
+        result = apply_retained_successor(data, assets, 19)
     elif sys.argv[1] in ("inventory-existing", "inventory-legacy-seal"):
         result = plan(data, assets, sys.argv[1] == "inventory-legacy-seal")
     else:

@@ -259,7 +259,11 @@ async def test_current_fresh_output_drift_and_historical_substitution_rejected(
         18_200_133_631, 18_200_133_632, 18_200_133_633,
         18_222_153_727, 18_222_153_728, 18_222_153_729,
         18_289_262_591, 18_289_262_592, 18_289_262_593,
-        18_293_456_895, 18_293_456_897,
+        18_293_456_895, 18_293_456_896, 18_293_456_897,
+        18_302_894_079, 18_302_894_080, 18_302_894_081,
+        18_312_331_263, 18_312_331_264, 18_312_331_265,
+        18_316_525_567, 18_316_525_568, 18_316_525_569,
+        18_337_497_087, 18_337_497_089,
     ],
 )
 async def test_current_storage_ceiling_rejects_stale_and_unreviewed_maximum(maximum: int) -> None:
@@ -275,7 +279,7 @@ async def test_current_storage_ceiling_does_not_allow_other_output_drift() -> No
     schemas = await audit.inventory()
     properties = schemas["cadence_storage_summary"]["outputSchema"]["properties"]
     ceiling = properties["result_ceiling_bytes"]
-    assert ceiling["maximum"] == 18_293_456_896
+    assert ceiling["maximum"] == 18_337_497_088
     ceiling["minimum"] = 0
     with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
         audit.inspect(ROOT, schemas)
