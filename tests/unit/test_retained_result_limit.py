@@ -387,7 +387,7 @@ def test_v7_rejects_scope_drift_and_broken_predecessor(retained_v7_domain):
         ledger.effective_policy(str(root), anchor)
 
 
-@pytest.mark.parametrize("version", range(7, 20))
+@pytest.mark.parametrize("version", range(7, 21))
 def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_path, monkeypatch,
                                                       version):
     root, value, anchor, previous_operation, permit, old_receipt = retained_v7_domain
@@ -415,7 +415,8 @@ def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_pa
         if prior_version >= 16:
             # v17 and v18 consumed only their short experiment before the next migration.
             seq = {16: ledger.RESULT_POLICY_V16_SEQUENCE, 17: ledger.RESULT_POLICY_V17_SEQUENCE,
-                   18: ledger.RESULT_POLICY_V18_SEQUENCE}[prior_version][:next_count-current_count]
+                   18: ledger.RESULT_POLICY_V18_SEQUENCE,
+                   19: ledger.RESULT_POLICY_V19_SEQUENCE}[prior_version][:next_count-current_count]
             for op, amount in seq:
                 (root / ledger.JOBS / op / "work").mkdir(parents=True, mode=0o700)
                 ledger.reserve(str(root), op, dict(grant, reserve_bytes=amount))
@@ -497,7 +498,8 @@ def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_pa
             sequence = {16: ledger.RESULT_POLICY_V16_SEQUENCE,
                         17: ledger.RESULT_POLICY_V17_SEQUENCE,
                         18: ledger.RESULT_POLICY_V18_SEQUENCE,
-                        19: ledger.RESULT_POLICY_V19_SEQUENCE}[version]
+                        19: ledger.RESULT_POLICY_V19_SEQUENCE,
+                        20: ledger.RESULT_POLICY_V20_SEQUENCE}[version]
             long = sequence[-1]
             for operation, _size in sequence:
                 (root / ledger.JOBS / operation / "work").mkdir(parents=True, mode=0o700)

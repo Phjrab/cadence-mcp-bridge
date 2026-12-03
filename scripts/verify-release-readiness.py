@@ -74,6 +74,9 @@ RETAINED_V18_STORAGE_SUMMARY_SHA256 = (
 RETAINED_V19_STORAGE_SUMMARY_SHA256 = (
     "a3d741b782d19077922095169f253df75e27ac5c14f13aceb3ddf42a12c2d7d8"
 )
+RETAINED_V20_STORAGE_SUMMARY_SHA256 = (
+    "1ba8c494058243fcbfed8b6b5d121811e29b68455dbfed38a63f548ddce71559"
+)
 FRESH_CONSUMER_TOOLS = {
     "cadence_amplifier_sweep_result",
     "cadence_bandwidth_study_result",
@@ -243,9 +246,12 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
     if schema_digest(storage_summary) != RETAINED_V18_STORAGE_SUMMARY_SHA256:
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
     ceiling["maximum"] = 18337497088
+    if schema_digest(storage_summary) != RETAINED_V19_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18341691392
     current_tools["cadence_storage_summary"] = storage_summary
     if (
-        schema_digest(storage_summary) != RETAINED_V19_STORAGE_SUMMARY_SHA256
+        schema_digest(storage_summary) != RETAINED_V20_STORAGE_SUMMARY_SHA256
         or any(schemas.get(name) != current_tools[name] for name in FRESH_CONSUMER_TOOLS)
     ):
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")

@@ -210,6 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
             "plan-result-limit-v17",
             "plan-result-limit-v18",
             "plan-result-limit-v19",
+            "plan-result-limit-v20",
         ],
     )
     domain_plan.add_argument("--profile", type=Path, required=True)
@@ -251,6 +252,7 @@ def build_parser() -> argparse.ArgumentParser:
             "apply-result-limit-v17",
             "apply-result-limit-v18",
             "apply-result-limit-v19",
+            "apply-result-limit-v20",
         ],
     )
     for name in ("profile", "plan", "output"):
@@ -1053,6 +1055,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "apply-result-limit-v17",
                 "apply-result-limit-v18",
                 "apply-result-limit-v19",
+                "apply-result-limit-v20",
             }:
                 report = domain_provisioning.apply_existing(
                     arguments.profile,
@@ -1076,6 +1079,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     result_limit_v17=arguments.domain_action == "apply-result-limit-v17",
                     result_limit_v18=arguments.domain_action == "apply-result-limit-v18",
                     result_limit_v19=arguments.domain_action == "apply-result-limit-v19",
+                    result_limit_v20=arguments.domain_action == "apply-result-limit-v20",
                 )
             else:
                 report = domain_provisioning.prepare(
@@ -1097,6 +1101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     result_limit_v17=arguments.domain_action == "plan-result-limit-v17",
                     result_limit_v18=arguments.domain_action == "plan-result-limit-v18",
                     result_limit_v19=arguments.domain_action == "plan-result-limit-v19",
+                    result_limit_v20=arguments.domain_action == "plan-result-limit-v20",
                 )
         except (OSError, ValueError):
             print(

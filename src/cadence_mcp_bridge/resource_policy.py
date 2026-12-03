@@ -231,3 +231,17 @@ class RetainedV19ResourceCounter(ContractModel):
     count: Annotated[int, Field(strict=True, ge=182, le=188)]
     result_reserved_bytes: Annotated[int, Field(strict=True, ge=18311282688, le=18337497088)]
     policy: RetainedV19ResourcePolicy
+
+
+class RetainedV20ResourcePolicy(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    attempt_ceiling: Literal[500]
+    result_ceiling_bytes: Literal[18341691392]
+    policy_sha256: Literal["afa7fd05f6235c4cf49ec5fc11e0f99707087ef93edd9906c10b7b11e65a7c6e"]
+
+
+class RetainedV20ResourceCounter(ContractModel):
+    campaign_id: Literal["AUTO-PHASE-01"]
+    count: Annotated[int, Field(strict=True, ge=187, le=189)]
+    result_reserved_bytes: Annotated[int, Field(strict=True, ge=18332254208, le=18341691392)]
+    policy: RetainedV20ResourcePolicy

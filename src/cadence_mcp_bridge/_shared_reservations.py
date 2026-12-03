@@ -137,6 +137,16 @@ RESULT_POLICY_V19_SEQUENCE = (
     ("02fd5ba2-b4ab-4b94-9fd9-2d95fbc3faa6", 4194304),
     ("5f7dec8e-0ab4-4a64-8769-e6e9aa796e0e", 5242880),
 )
+RESULT_POLICY_V20_FILE = "result-policy-v20.json"
+RESULT_POLICY_V20_BYTES = 18341691392
+RESULT_POLICY_V20_SHA = "afa7fd05f6235c4cf49ec5fc11e0f99707087ef93edd9906c10b7b11e65a7c6e"
+RESULT_POLICY_V20_BASELINE = {
+    "campaign_id": "AUTO-PHASE-01", "count": 187, "result_reserved_bytes": 18332254208,
+}
+RESULT_POLICY_V20_SEQUENCE = (
+    ("4d4fc27f-d9be-4b47-b77a-909678dcdd58", 4194304),
+    ("5f7dec8e-0ab4-4a64-8769-e6e9aa796e0e", 5242880),
+)
 RETAINED_SUCCESSORS = {
     7: (RESULT_POLICY_V7_FILE, RESULT_POLICY_V7_SHA, RESULT_POLICY_V7_BYTES,
         RESULT_POLICY_V7_BASELINE, RESULT_POLICY_FILE, MAX_POLICY_BYTES),
@@ -164,6 +174,8 @@ RETAINED_SUCCESSORS = {
          RESULT_POLICY_V18_BASELINE, RESULT_POLICY_V17_FILE, RESULT_POLICY_V17_BYTES),
     19: (RESULT_POLICY_V19_FILE, RESULT_POLICY_V19_SHA, RESULT_POLICY_V19_BYTES,
          RESULT_POLICY_V19_BASELINE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V18_BYTES),
+    20: (RESULT_POLICY_V20_FILE, RESULT_POLICY_V20_SHA, RESULT_POLICY_V20_BYTES,
+         RESULT_POLICY_V20_BASELINE, RESULT_POLICY_V19_FILE, RESULT_POLICY_V19_BYTES),
 }
 LEGACY_BASE_COUNT = 21
 LEGACY_BASE_BYTES = 1611661312
@@ -329,7 +341,7 @@ def counter_shape(value, manifest=None):
     # A retained journal parses immutable historical counters without consulting
     # today's policy. Live state separately enforces the effective ceiling.
     shape(value, 32, 3088056320,
-          RESULT_POLICY_V19_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V20_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def marker_shape(value, manifest=None):
@@ -339,7 +351,7 @@ def marker_shape(value, manifest=None):
     # starting at the first post-reservation22 /1,745,879,040 values. The
     # unincremented policy baseline is never a valid attempt-reserved marker.
     shape(value, 22, 1745879040,
-          RESULT_POLICY_V19_BYTES if manifest is not None else MAX_POLICY_BYTES)
+          RESULT_POLICY_V20_BYTES if manifest is not None else MAX_POLICY_BYTES)
 
 
 def open_lock(root):
@@ -542,11 +554,14 @@ def effective_policy(root, manifest):
     v17 = os.path.join(root, REGISTRY, RESULT_POLICY_V17_FILE)
     v18 = os.path.join(root, REGISTRY, RESULT_POLICY_V18_FILE)
     v19 = os.path.join(root, REGISTRY, RESULT_POLICY_V19_FILE)
+    v20 = os.path.join(root, REGISTRY, RESULT_POLICY_V20_FILE)
     if manifest["schema_version"] == 2:
-        siblings = (path, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19)
+        siblings = (path, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20)
         if any(os.path.lexists(p) for p in siblings):
             raise ValueError("reservation_retained_policy_on_fresh_domain")
         return manifest["policy"]
+    if os.path.lexists(v20) and not os.path.lexists(v19):
+        raise ValueError("reservation_retained_v20_predecessor")
     if os.path.lexists(v19) and not os.path.lexists(v18):
         raise ValueError("reservation_retained_v19_predecessor")
     if os.path.lexists(v18) and not os.path.lexists(v17):
@@ -620,7 +635,7 @@ def effective_policy(root, manifest):
     for version, prior, successor in (
         (7, path, v7), (8, v7, v8), (9, v8, v9), (10, v9, v10), (11, v10, v11), (12, v11, v12),
         (13, v12, v13), (14, v13, v14), (15, v14, v15), (16, v15, v16), (17, v16, v17),
-        (18, v17, v18), (19, v18, v19),
+        (18, v17, v18), (19, v18, v19), (20, v19, v20),
     ):
         if os.path.lexists(successor):
             retained_successor(root, manifest, prior, successor, version)
@@ -700,7 +715,8 @@ def audit(root, counter, manifest, manifest_sha):
     policy_files = (RESULT_POLICY_V7_FILE, RESULT_POLICY_V8_FILE, RESULT_POLICY_V9_FILE,
                     RESULT_POLICY_V10_FILE, RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE,
                     RESULT_POLICY_V13_FILE, RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE,
-                    RESULT_POLICY_V16_FILE, RESULT_POLICY_V17_FILE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V19_FILE)
+                    RESULT_POLICY_V16_FILE, RESULT_POLICY_V17_FILE, RESULT_POLICY_V18_FILE,
+                    RESULT_POLICY_V19_FILE, RESULT_POLICY_V20_FILE)
     maximum_entries = 501 + sum(name in entries for name in policy_files)
     if len(entries) > maximum_entries:
         raise ValueError("reservation_identity_inventory_limit")
@@ -712,6 +728,7 @@ def audit(root, counter, manifest, manifest_sha):
             RESULT_POLICY_V11_FILE, RESULT_POLICY_V12_FILE, RESULT_POLICY_V13_FILE,
             RESULT_POLICY_V14_FILE, RESULT_POLICY_V15_FILE, RESULT_POLICY_V16_FILE,
             RESULT_POLICY_V17_FILE, RESULT_POLICY_V18_FILE, RESULT_POLICY_V19_FILE,
+            RESULT_POLICY_V20_FILE,
         ):
             continue
         op = entry[:-5] if entry.endswith(".json") else ""
@@ -774,7 +791,8 @@ def expected_bytes(count, records, manifest=None):
 def check_ordered_slot(version, count, operation_id, amount):
     baseline = RETAINED_SUCCESSORS[version][3]
     sequence = {16: RESULT_POLICY_V16_SEQUENCE, 17: RESULT_POLICY_V17_SEQUENCE,
-                18: RESULT_POLICY_V18_SEQUENCE, 19: RESULT_POLICY_V19_SEQUENCE}[version]
+                18: RESULT_POLICY_V18_SEQUENCE, 19: RESULT_POLICY_V19_SEQUENCE,
+                20: RESULT_POLICY_V20_SEQUENCE}[version]
     index = count - baseline["count"]
     if not 0 <= index < len(sequence) or (operation_id, amount) != sequence[index]:
         raise ValueError("reservation_retained_v%d_sequence" % version)
@@ -819,7 +837,7 @@ def state(root, binding):
             before = intent["before"]["count"]
             if before >= RESULT_POLICY_V16_BASELINE["count"]:
                 version = 16
-                for successor in (17, 18, 19):
+                for successor in (17, 18, 19, 20):
                     _, _, limit, baseline, _, _ = RETAINED_SUCCESSORS[successor]
                     if policy["result_ceiling_bytes"] >= limit and before >= baseline["count"]:
                         version = successor
@@ -952,6 +970,8 @@ def _reserve_held(session, operation_id, binding):
         check_ordered_slot(18, counter["count"], operation_id, amount)
     elif policy["result_ceiling_bytes"] == RESULT_POLICY_V19_BYTES:
         check_ordered_slot(19, counter["count"], operation_id, amount)
+    elif policy["result_ceiling_bytes"] == RESULT_POLICY_V20_BYTES:
+        check_ordered_slot(20, counter["count"], operation_id, amount)
     if binding["max_reserved_bytes"] > policy["result_ceiling_bytes"]:
         raise ValueError("reservation_grant_policy_capacity")
     if (
