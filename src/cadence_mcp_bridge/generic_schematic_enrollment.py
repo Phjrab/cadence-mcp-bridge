@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 
 from pydantic import Field
 
@@ -103,9 +104,11 @@ def _packet(output: Path, documents: dict[str, VariableModel]) -> None:
     if output.exists():
         existing()
         return
-    with TemporaryDirectory(dir=output.parent) as temp:
-        stage = Path(temp) / "packet"
-        stage.mkdir()
+    # On Windows mkdtemp gives its creator an exclusive DACL. Renaming a child
+    # of that directory would deny the operator selected on the destination parent.
+    stage = output.parent / (".schematic-packet-" + uuid4().hex)
+    stage.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+    try:
         for name, blob in blobs.items():
             (stage / name).write_bytes(blob)
         try:
@@ -114,6 +117,11 @@ def _packet(output: Path, documents: dict[str, VariableModel]) -> None:
             if not output.is_dir():
                 raise
             existing()
+    finally:
+        if stage.exists():
+            for name in blobs:
+                (stage / name).unlink(missing_ok=True)
+            stage.rmdir()
 
 
 def _stock_reader(
