@@ -345,3 +345,58 @@ def test_analog_only_capture_uses_original_custody_and_all_native_rows(tmp_path:
     source["operation_id"] = str(uuid4())
     with pytest.raises(ValueError):
         measure_apertures(js(source), tmp_path, out)
+
+
+def test_declared_diagnostics_are_checked_even_outside_primary_window(tmp_path: Path) -> None:
+    path = fixture(tmp_path)
+    m = json.loads(path.read_bytes())
+    m["auxiliary_columns"] = ["/extra"]
+    m["qualification_offsets_fs"] = [-400000, 0, 400000]
+    path.write_bytes(js(m))
+    source = read_manifest(path)
+    lines = (tmp_path / "results/wave.tsv").read_text().splitlines()
+    head = lines[0].split("\t") + ["/extra"]
+    fields = lines[2 + 7].split("\t")
+    fields[head.index("cmpB")] = "0.9"
+    lines[2 + 7] = "\t".join(fields)
+    raw = ("\t".join(head) + "\n" + "".join(x + "\t1\n" for x in lines[1:])).encode()
+    assert analog(raw, source, head)[2][1]
+    assert not analog(raw, source.model_copy(update={"qualification_offsets_fs": None}), head)[2][1]
+    with pytest.raises(ValueError, match="native signal"):
+        analog(raw.replace(b"\t1\n", b"\tnan\n", 1), source, head)
+    m["qualification_offsets_fs"] = [-1, 0, 1]
+    path.write_bytes(js(m))
+    with pytest.raises(ValueError, match="qualification"):
+        read_manifest(path)
+
+
+def test_irregular_predeclared_grid_and_criteria_binding(tmp_path: Path) -> None:
+    from cadence_mcp_bridge.paper_irregular import verify_plan
+
+    path = fixture(tmp_path)
+    m = json.loads(path.read_bytes())
+    for key in ("rtl", "compiler_sha256", "vvp_sha256", "acquisition", "signals"):
+        m.pop(key)
+    m.update(nodes=["/a", "/b/c"], times_fs=[0, 7, 89], time_tolerance_fs=1, expected_wave_rows=3)
+    c = tmp_path / "support/criteria.json"
+    c.write_bytes(
+        js(
+            dict(
+                operation_id=m["operation_id"],
+                source_operation_id=m["source_operation_id"],
+                source_input_sha256=m["parent_revision_sha256"],
+                deck_sha256=m["execution_input_sha256"],
+                reader_sha256=m["reader_sha256"],
+                stop_fs=89,
+                strobe_count=3,
+                timestamp_table_sha256=rtl.sha(b"0\n7\n89\n"),
+                time_tolerance_s=1e-15,
+                signal_order=["a", "b.c"],
+            )
+        )
+    )
+    m["criteria_sha256"] = rtl.sha(c.read_bytes())
+    assert verify_plan(js(m), tmp_path).times_fs == (0, 7, 89)
+    m["times_fs"][1] = 8
+    with pytest.raises(ValueError, match="irregular input"):
+        verify_plan(js(m), tmp_path)

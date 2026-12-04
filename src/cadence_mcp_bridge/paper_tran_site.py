@@ -15,6 +15,7 @@ from pydantic import Field
 
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.operator_transport import run_fixed
+from cadence_mcp_bridge.paper_tran_trace import span
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel
 
@@ -59,15 +60,19 @@ class Capsule:
             "exec(compile(sys.stdin.buffer.read(),fn,'exec'),"
             "{'__name__':'__main__','__file__':fn,'__package__':None})"
         )
-        rc, raw, error = run_fixed(
-            [sys.executable, "-I", "-B", "-c", launch, str(program.path), *args],
-            payload,
-            dict(os.environ),
-            timeout=60,
-            limit=65536,
-        )
-        if rc or error:
-            raise ValueError("enrolled transient transport stopped; reconcile its existing job")
+        with span("capsule_" + args[0], self.profile.operation_id) as timing:
+            rc, raw, error = run_fixed(
+                [sys.executable, "-I", "-B", "-c", launch, str(program.path), *args],
+                payload,
+                dict(os.environ),
+                timeout=60,
+                limit=65536,
+            )
+            if rc or error:
+                raise ValueError("enrolled transient transport stopped; reconcile its existing job")
+            timing.update(script_bytes=len(payload), response_bytes=len(raw))
+            if args[0] == "status":
+                timing["phase"] = json.loads(raw).get("phase")
         return raw
 
     def status(self) -> str:

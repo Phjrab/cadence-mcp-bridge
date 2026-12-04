@@ -16,6 +16,7 @@ from pydantic import Field, model_validator
 
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.paper_tran import TranCase, TranJournal, run_case
+from cadence_mcp_bridge.paper_tran_trace import span, tracing
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel, canonical_digest
 
@@ -44,6 +45,10 @@ class ClockedAcquisition(Acquisition):
     kind: Literal["clocked-acquisition"]
 
 
+class IrregularAcquisition(Acquisition):
+    kind: Literal["irregular-acquisition"]
+
+
 class SampledTransient(Acquisition):
     kind: Literal["sampled-transient"]
     evaluator: Literal["paired-sc-charge"]
@@ -52,7 +57,7 @@ class SampledTransient(Acquisition):
 
 
 Case = Annotated[
-    RegisteredTran | AdcAcquisition | ClockedAcquisition | SampledTransient,
+    RegisteredTran | AdcAcquisition | ClockedAcquisition | IrregularAcquisition | SampledTransient,
     Field(discriminator="kind"),
 ]
 
@@ -102,6 +107,21 @@ def _check_inputs(case: Acquisition) -> bool:
             (case.artifacts_directory / "results" / name).is_file()
             for name in ("result.json", "custody.json", "wave.tsv")
         )
+    if isinstance(case, IrregularAcquisition):
+        from cadence_mcp_bridge.paper_irregular import verify_plan
+
+        irregular = verify_plan(raw, case.artifacts_directory)
+        if (
+            str(irregular.operation_id),
+            irregular.plan_sha256,
+            irregular.execution_input_sha256,
+        ) != (case.operation_id, case.plan_sha256, case.execution_input_sha256):
+            raise ValueError("irregular capture identity differs")
+        files = irregular.files
+        return all(
+            (case.artifacts_directory / p).is_file()
+            for p in (files.result, files.waveform, files.custody)
+        )
     from cadence_mcp_bridge.paper_adc_case import ClockedWaveManifest
 
     source = (
@@ -122,6 +142,11 @@ def _check_inputs(case: Acquisition) -> bool:
 
 
 def _project(case: Acquisition, journal: Path) -> dict[str, Any]:
+    with span("project", case.operation_id):
+        return _publish(case, journal)
+
+
+def _publish(case: Acquisition, journal: Path) -> dict[str, Any]:
     from cadence_mcp_bridge.paper_adc_measurement import measure
 
     root = journal.with_suffix(".reports") / case.operation_id
@@ -145,6 +170,10 @@ def _project(case: Acquisition, journal: Path) -> dict[str, Any]:
                 case.execution_input_sha256,
                 case.reader.sha256,
             )
+        elif isinstance(case, IrregularAcquisition):
+            from cadence_mcp_bridge.paper_irregular import measure_irregular
+
+            compact = measure_irregular(leaf_bytes(case.measurement), case.artifacts_directory)
         elif isinstance(case, ClockedAcquisition):
             from cadence_mcp_bridge.paper_adc_measurement import measure_apertures
 
@@ -179,9 +208,20 @@ def _project(case: Acquisition, journal: Path) -> dict[str, Any]:
 
 
 def _acquire(
-    case: Acquisition, journal: Path, *, execute: bool, observe: bool, wait: int
+    case: Acquisition,
+    journal: Path,
+    *,
+    execute: bool,
+    observe: bool,
+    wait: int,
+    poll_until: float | None,
+    first_poll: int,
+    poll_cap: int,
+    ready: bool | None,
 ) -> dict[str, Any]:
-    if _check_inputs(case):
+    if ready is None:
+        ready = _check_inputs(case)
+    if ready:
         return _project(case, journal)
     if not (execute or observe) or not case.site_catalog_sha256:
         return {
@@ -193,6 +233,7 @@ def _acquire(
 
     site = enrolled_site(case)
     claim = WorkflowReceipt(journal, "paper-native:" + case.operation_id, case.plan_sha256)
+    submitted = False
     phase = site.status()
     if phase == "ABSENT":
         if claim.claimed("submit") or site.previously_attempted():
@@ -208,17 +249,21 @@ def _acquire(
                 "operation_id": case.operation_id,
             }
         site.confirmed()
-        phase = site.submit_once() if claim.claim("submit") else site.status()
+        submitted = claim.claim("submit")
+        phase = site.submit_once() if submitted else site.status()
     deadline = time.monotonic() + wait
-    interval = 2
+    if poll_until is not None:
+        deadline = min(deadline, poll_until)
+    interval = first_poll if submitted else 2
     while (
         phase
         in {"CLAIMED", "PREPARED", "ACCEPTED", "ADMITTED", "DISPATCHED", "RUNNING", "EXTRACTING"}
         and time.monotonic() < deadline
     ):
-        time.sleep(min(interval, max(0, deadline - time.monotonic())))
+        with span("poll_wait", case.operation_id):
+            time.sleep(min(interval, max(0, deadline - time.monotonic())))
         phase = site.status()
-        interval = min(interval * 2, 60)
+        interval = min(interval * 2, poll_cap)
     if phase != "SUCCEEDED":
         return {"stage": "acquisition", "status": phase, "operation_id": case.operation_id}
     site.fetch()
@@ -232,7 +277,15 @@ def evaluate(
     execute: bool = False,
     observe: bool = False,
     if_result: str | None = None,
+    wait_seconds: int | None = None,
+    first_poll: int = 2,
+    poll_cap: int = 60,
 ) -> dict[str, Any]:
+    if wait_seconds is not None and not 0 <= wait_seconds <= 7500:
+        raise ValueError("wait-seconds must be 0 to 7500")
+    if not 2 <= first_poll <= 600 or not 2 <= poll_cap <= 60:
+        raise ValueError("first poll must be 2 to 600 seconds and poll cap 2 to 60")
+    poll_until = None if wait_seconds is None else time.monotonic() + wait_seconds
     identity = canonical_digest(bundle)
     whole = WorkflowReceipt(journal, "paper-workflow:" + identity, identity)
     if previous := whole.result():
@@ -240,9 +293,13 @@ def evaluate(
             return {"status": "UNCHANGED", "original_result_sha256": if_result, "cache_hit": True}
         return {**previous, "cache_hit": True}
     recipes: dict[str, TranCase] = {}
+    ready: bool | None = None
     for case in bundle.cases:
         if isinstance(case, Acquisition):
-            _check_inputs(case)
+            with span("preflight", case.operation_id):
+                present = _check_inputs(case)
+                if len(bundle.cases) == 1:
+                    ready = present
         else:
             source = TranCase.model_validate_json(leaf_bytes(case.recipe))
             if (source.submission.operation_id, source.submission.expected_plan_sha256) != (
@@ -259,7 +316,15 @@ def evaluate(
         if value is None:
             if isinstance(case, Acquisition):
                 value = _acquire(
-                    case, journal, execute=execute, observe=observe, wait=bundle.wait_seconds
+                    case,
+                    journal,
+                    execute=execute,
+                    observe=observe,
+                    wait=bundle.wait_seconds,
+                    poll_until=poll_until,
+                    first_poll=first_poll,
+                    poll_cap=poll_cap,
+                    ready=ready,
                 )
             else:
                 recipe = recipes[case.operation_id]
@@ -271,7 +336,10 @@ def evaluate(
                         "operation_id": case.operation_id,
                     }
                 else:
-                    value = asyncio.run(run_case(recipe, stock, execute=execute))
+                    with span("registered", case.operation_id):
+                        value = asyncio.run(
+                            run_case(recipe, stock, execute=execute, poll_until=poll_until)
+                        )
                     value.pop("cache_hit", None)
             if value["status"] != "SUCCEEDED":
                 return {**value, "completed_cases": len(cases), "cache_hit": False}
@@ -297,7 +365,17 @@ def _adc_comparison(bundle: PaperWorkflow, results: list[dict[str, Any]]) -> dic
             "status": "NOT_COMPARABLE",
             "reason": "candidate does not identify this baseline as its parent",
         }
-    if (left.acquisition, left.rtl, left.signals, left.compiler_sha256, left.vvp_sha256) != (
+    if (
+        left.qualification_offsets_fs,
+        left.auxiliary_columns,
+        left.acquisition,
+        left.rtl,
+        left.signals,
+        left.compiler_sha256,
+        left.vvp_sha256,
+    ) != (
+        right.qualification_offsets_fs,
+        right.auxiliary_columns,
         right.acquisition,
         right.rtl,
         right.signals,
@@ -343,12 +421,70 @@ def workflow_cli(args: argparse.Namespace) -> int:
     bundle = PaperWorkflow.model_validate_json(
         leaf_bytes(ReportLeaf(path=args.recipe.absolute(), sha256=args.sha256))
     )
-    result = evaluate(
-        bundle,
-        args.journal.absolute(),
-        execute=args.execute,
-        observe=args.observe,
-        if_result=args.if_result_sha256,
-    )
-    print(_encode(result).decode("ascii"))
-    return 0 if result["status"] in ("SUCCEEDED", "UNCHANGED") else 2
+    if args.execute and args.if_result_sha256:
+        raise ValueError("digest observation cannot authorize execution")
+    journal = args.journal.absolute()
+    with tracing(journal, args.trace) as path, span("client") as timing:
+        result = evaluate(
+            bundle,
+            journal,
+            execute=args.execute,
+            observe=args.observe,
+            if_result=args.if_result_sha256,
+            wait_seconds=args.wait_seconds,
+            first_poll=args.first_poll_seconds,
+            poll_cap=args.poll_cap_seconds,
+        )
+        terminal = result["status"] in ("SUCCEEDED", "UNCHANGED")
+        if args.compact:
+            result = compact_result(result)
+            if not terminal:
+                state_digest = hashlib.sha256(
+                    _encode([canonical_digest(bundle), result])
+                ).hexdigest()
+                result["observation_sha256"] = state_digest
+                if args.if_result_sha256 == state_digest:
+                    result["observed_status"] = result["status"]
+                    result["status"] = "UNCHANGED"
+        if path is not None:
+            result = {**result, "trace": str(path)}
+        encoded = _encode(result)
+        timing.update(
+            workflow_sha256=canonical_digest(bundle),
+            status=result["status"],
+            cache_hit=result["cache_hit"],
+            json_bytes=len(encoded),
+        )
+        print(encoded.decode("ascii"))
+        return 0 if terminal else 2
+
+
+def compact_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Keep electrical verdicts distinct from successful acquisition."""
+    if "cases" not in result:
+        return result
+    rows = []
+    for case in result["cases"]:
+        metrics = case.get("measurement", {})
+        row = {
+            k: case[k]
+            for k in ("operation_id", "status", "original_result_sha256", "report_directory")
+            if k in case
+        }
+        row["measurement"] = {
+            k: metrics[k]
+            for k in (
+                "scope",
+                "passed",
+                "actual_wave_rows",
+                "qualified_edges",
+                "edges",
+                "ones",
+                "transitions",
+                "wave_sha256",
+                "qualification_offsets_fs",
+            )
+            if k in metrics
+        }
+        rows.append(row)
+    return {**result, "cases": rows}

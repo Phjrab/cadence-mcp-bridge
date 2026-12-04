@@ -143,7 +143,7 @@ class CaptureFiles(Recipe):
         return self
 
 
-class ClockedWaveManifest(Recipe):
+class CaptureManifest(Recipe):
     """Physical analog acquisition, independent of a downstream digital filter."""
 
     schema_version: Literal[1]
@@ -162,12 +162,50 @@ class ClockedWaveManifest(Recipe):
     expected_psf_sha256: Sha | None = None
     expected_wave_sha256: Sha | None = None
     files: CaptureFiles = Field(default_factory=CaptureFiles)
+
+
+class IrregularWaveManifest(CaptureManifest):
+    """Predeclared finite transient grid including startup and nonperiodic probes."""
+
+    nodes: tuple[Node, ...] = Field(min_length=1, max_length=64)
+    times_fs: tuple[FsTime, ...] = Field(min_length=2, max_length=65536)
+    time_tolerance_fs: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def check_grid(self) -> Self:
+        if (
+            self.operation_id == self.source_operation_id
+            or len(set(self.nodes)) != len(self.nodes)
+            or any(not x.startswith("/") for x in self.nodes)
+            or self.times_fs[0] != 0
+            or len(self.times_fs) != self.expected_wave_rows
+            or any(b - a <= 2 * self.time_tolerance_fs for a, b in pairwise(self.times_fs))
+        ):
+            raise ValueError("invalid irregular channels or acquisition times")
+        return self
+
+
+class ClockedWaveManifest(CaptureManifest):
     signals: SignalMap
     acquisition: ClockAperture
+    auxiliary_columns: tuple[Node, ...] = Field(default=(), max_length=32)
+    qualification_offsets_fs: tuple[int, ...] | None = None
 
     @model_validator(mode="after")
     def check_grid(self) -> Self:
         a = self.acquisition
+        nodes = [*self.signals.model_dump(exclude_none=True).values(), *self.auxiliary_columns]
+        if len({v.removeprefix("/").replace(".", "/") for v in nodes}) != len(nodes):
+            raise ValueError("overlapping waveform channels")
+        q = self.qualification_offsets_fs
+        if q is not None and (
+            tuple(sorted(set(q))) != q
+            or 0 not in q
+            or q[0] >= 0
+            or q[-1] <= 0
+            or not set(q).issubset(a.aperture_fs)
+        ):
+            raise ValueError("qualification requires ordered observed offsets around zero")
         if self.operation_id == self.source_operation_id or self.expected_wave_rows != (
             2 + a.edge_count * (len(a.aperture_fs) + len(a.plateau_fs))
         ):

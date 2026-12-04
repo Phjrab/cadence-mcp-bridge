@@ -39,3 +39,31 @@ python -I -m cadence_mcp_bridge paper-tran workflow --recipe short.json --sha256
 ```
 
 The returned analog summary includes the number of qualified edges, high decisions, transitions, phase-plateau samples and decision-stream digest. CIC or frequency-domain analysis requires an ADC measurement manifest with the actual RTL and FFT window. For a retained short case the two commands above run locally. Fresh execution also requires the confirmed site enrollment described above.
+
+## Bound a call and reconnect
+
+Keep the manifest, digest, operation IDs and SQLite path identical. The limits below control a client call and do not change any approved native setting.
+
+```console
+python -I -m cadence_mcp_bridge paper-tran workflow --recipe cases.json --sha256 HASH --journal study.sqlite --execute --wait-seconds 0 --compact --trace
+python -I -m cadence_mcp_bridge paper-tran workflow --recipe cases.json --sha256 HASH --journal study.sqlite --observe --wait-seconds 90 --compact --trace
+python -I -m cadence_mcp_bridge paper-tran workflow --recipe cases.json --sha256 HASH --journal study.sqlite --observe --wait-seconds 0 --compact --if-result-sha256 PREVIOUS_DIGEST
+```
+
+A zero polling budget still allows one status check per reached case, an authorized initial submission in execute mode, and retrieval of a finished capture. The budget limits polling across the call. In-flight transport, local verification and fetching may take additional time. Observe never submits. If a later case is still absent, resume with execute only under its existing authorization. Preserve the journal and reconcile any unknown outcome against the original ID.
+
+Use the observation digest for pending states and the original result digest after success. A repeated pending observation still exits 2 and includes its observed status, even when the response says UNCHANGED. Only completed results are cached. Read a full result by dropping compact and the digest. Successful acquisition alone establishes no electrical verdict.
+
+Capsule polling normally backs off from 2 to 60 seconds. For a predictable long job, set --first-poll-seconds using the lower end of earlier durations. This affects only a fresh submission. Use --poll-cap-seconds for later polls, balancing transport count against time to detect completion. Reconnecting always checks immediately. For example, in an idealized 500-second run with zero transport time, default polling first sees completion at 542 seconds after 13 post-submit queries. A 440-second first delay and a 20-second cap see completion at 500 seconds after four queries. An early failure could then go unnoticed for 440 seconds. Use the short wait mode when early visibility matters.
+
+The optional JSONL trace in study.reports records wall timestamps and monotonic durations, including capsule calls, polling sleeps, projection and the client envelope. Capsule byte counts cover the local adapter protocol, which can perform multiple remote transfers. The client JSON byte count excludes the newline and interpreter startup. A verified clocked capture contributes available native finish, solver, reader and total elapsed fields. Compare native finish to the first successful status and fetch only when clock alignment is known. Nested spans overlap. A cache hit does not replay native timing. Missing times, SSH counts and model billing remain unknown.
+
+## Reuse an expanded clocked capture
+
+A clocked measurement manifest can include up to 32 auxiliary_columns after its standard physical signals in the native criteria order. Declare their exact waveform headers. Every row, timestamp and channel is still checked. The optional qualification_offsets_fs selects an ordered subset of measured aperture offsets with samples on both sides of zero and at zero. This permits retaining extra timing probes while applying the same predeclared central decision window. Omitting the field checks the entire aperture. Changing the measurement manifest creates a separate projection under the original ID. Retain the original reader, criteria, deck, journal, custody and waveform. The same-ID site submit claim remains shared. For two-case spectral comparisons the extra channels and qualification protocol must also agree.
+
+## Nonperiodic transient samples
+
+For startup, hold and other nonuniform observations use an irregular-acquisition case with the same enrollment and measurement file fields as a clocked acquisition. Its measurement manifest shares the capture identities, file paths, row and byte limits. Replace signals and acquisition with nodes (ordered absolute waveform headers), times_fs (strictly increasing integer femtoseconds from zero), and time_tolerance_fs. The supplied grid must hash to the native criteria timestamp_table_sha256 using one decimal integer and LF per row. The criteria must also identify the original operation, parent input, deck, reader, channel order, tolerance and stop. The manifest is limited to 1 MiB and 65,536 samples.
+
+The existing acquisition journal and transfer adapter verify the successful terminal chain, reservation, PSF identity and complete waveform before returning channel ranges. CAPTURE_VERIFIED_ONLY leaves the circuit verdict to the separately pinned evaluator. Match its input to wave_sha256 and retain the evaluator's identity alongside its verdict. A changed scoring rule can reuse this same acquisition.

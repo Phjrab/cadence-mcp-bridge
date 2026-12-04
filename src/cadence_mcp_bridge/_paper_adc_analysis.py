@@ -21,7 +21,7 @@ def analog(
     table = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="ascii"), delimiter="\t")
     head = next(table)
     declared = s.model_dump(exclude_none=True)
-    cols = list(declared.values())
+    cols = [*declared.values(), *m.auxiliary_columns]
     role_index = {role: i for i, role in enumerate(declared)}
     check(
         head == original_columns and len(head) == len(set(head)) and set(head) == set(cols),
@@ -49,7 +49,9 @@ def analog(
         return 0 if v <= a.plateau_logic_v[0] else 1 if v >= a.plateau_logic_v[1] else None
 
     sample(0)
-    center = a.aperture_fs.index(0)
+    qualification = m.qualification_offsets_fs or a.aperture_fs
+    selected = set(qualification)
+    center = qualification.index(0)
     edges = []
     bits = []
     valid = []
@@ -75,7 +77,8 @@ def analog(
     w.writerow(["index", "time_s", "input_v", "bit"])
     for i in range(a.edge_count):
         origin = i * a.period_fs
-        window = [sample(origin + a.first_edge_fs + d) for d in a.aperture_fs]
+        all_samples = [sample(origin + a.first_edge_fs + d) for d in a.aperture_fs]
+        window = [z for d, z in zip(a.aperture_fs, all_samples, strict=True) if d in selected]
         t, clock, value, vin = window[center][:4]
         bit = int(value > (a.clock_threshold_v if a.bit_threshold_v is None else a.bit_threshold_v))
         rail = a.logic_high_v if bit else a.logic_low_v

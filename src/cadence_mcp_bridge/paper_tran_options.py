@@ -25,10 +25,30 @@ def add_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     workflow.add_argument("--recipe", type=Path, required=True)
     workflow.add_argument("--sha256", required=True)
     workflow.add_argument("--journal", type=Path, required=True)
+    workflow.add_argument(
+        "--wait-seconds", type=int, help="Cap polling across this call (0 to 7500)."
+    )
+    workflow.add_argument(
+        "--first-poll-seconds",
+        type=int,
+        default=2,
+        help="First capsule delay after a new submission only (2 to 600).",
+    )
+    workflow.add_argument(
+        "--poll-cap-seconds", type=int, default=60, help="Capsule backoff ceiling (2 to 60)."
+    )
+    workflow.add_argument(
+        "--compact", action="store_true", help="Only return case metrics and evidence references."
+    )
+    workflow.add_argument(
+        "--trace",
+        action="store_true",
+        help="Append phase timings to a new file under the journal reports.",
+    )
     access = workflow.add_mutually_exclusive_group()
     access.add_argument("--execute", action="store_true", help="Allow a confirmed fresh operation.")
     access.add_argument("--observe", action="store_true", help="Look up a live enrolled case.")
-    access.add_argument("--if-result-sha256", help="Return a compact unchanged receipt.")
+    workflow.add_argument("--if-result-sha256", help="Return a compact unchanged receipt.")
     commands.add_parser("workflow-schema", help="Describe the paper transient workflow recipe.")
     registry = commands.add_parser(
         "registry", help="Compile a group of observed transient routes locally."

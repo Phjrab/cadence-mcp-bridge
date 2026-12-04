@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
 from uuid import uuid4
@@ -12,17 +13,17 @@ from cadence_mcp_bridge import paper_tran_site
 from cadence_mcp_bridge.paper_tran_workflow import PaperWorkflow, evaluate
 
 
-def h(raw):
+def h(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def put(path, obj):
+def put(path: Path, obj: object) -> dict[str, str]:
     raw = obj if isinstance(obj, bytes) else json.dumps(obj, sort_keys=True).encode()
     path.write_bytes(raw)
     return {"path": str(path), "sha256": h(raw)}
 
 
-def sc_fixture(tmp_path, *, rail=False):
+def sc_fixture(tmp_path: Path, *, rail: bool = False) -> tuple[PaperWorkflow, Callable[[], None]]:
     op = str(uuid4())
     plan = "1" * 64
     parent = str(uuid4())
@@ -104,7 +105,7 @@ def sc_fixture(tmp_path, *, rail=False):
         lines.append("\t".join(map(str, vals)))
     wave = ("\n".join(lines) + "\n").encode()
 
-    def materialize():
+    def materialize() -> None:
         put(results / "wave.tsv", wave)
         common = dict(
             operation_id=op,
@@ -141,7 +142,9 @@ def sc_fixture(tmp_path, *, rail=False):
 
 
 @pytest.mark.parametrize("rail", [False, True])
-def test_archived_charge_verdict_and_unchanged_without_remote(tmp_path, monkeypatch, rail):
+def test_archived_charge_verdict_and_unchanged_without_remote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rail: bool
+) -> None:
     bundle, capture = sc_fixture(tmp_path, rail=rail)
     capture()
     monkeypatch.setattr(
@@ -161,7 +164,9 @@ def test_archived_charge_verdict_and_unchanged_without_remote(tmp_path, monkeypa
     }
 
 
-def test_failed_reply_hash_mismatch_and_same_id_no_repeat(tmp_path, monkeypatch):
+def test_failed_reply_hash_mismatch_and_same_id_no_repeat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bundle, capture = sc_fixture(tmp_path)
     job = Mock()
     job.status.return_value = "ABSENT"
@@ -187,9 +192,11 @@ def test_failed_reply_hash_mismatch_and_same_id_no_repeat(tmp_path, monkeypatch)
         evaluate(bundle, tmp_path / "other.db")
 
 
-def test_changed_source_refused_before_new_claim(tmp_path, monkeypatch):
+def test_changed_source_refused_before_new_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bundle, _ = sc_fixture(tmp_path)
-    Path(bundle.cases[0].measurement.path).write_text("{}")
+    (tmp_path / "criteria.json").write_text("{}")
     monkeypatch.setattr(
         paper_tran_site, "enrolled_site", lambda _: pytest.fail("late source check")
     )
@@ -197,7 +204,9 @@ def test_changed_source_refused_before_new_claim(tmp_path, monkeypatch):
         evaluate(bundle, tmp_path / "db", execute=True)
 
 
-def test_missing_previous_transfer_rejected_before_native_lookup(tmp_path, monkeypatch):
+def test_missing_previous_transfer_rejected_before_native_lookup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     bundle, _ = sc_fixture(tmp_path)
     case = bundle.model_dump(mode="json")
     original = Path(case["cases"][0]["measurement"]["path"])
@@ -210,3 +219,113 @@ def test_missing_previous_transfer_rejected_before_native_lookup(tmp_path, monke
     )
     with pytest.raises(ValueError, match="missing SC window"):
         evaluate(revised, tmp_path / "db", execute=True)
+
+
+def test_resume_with_wait_override_trace_and_original_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cadence_mcp_bridge.paper_tran_trace import tracing
+    from cadence_mcp_bridge.paper_tran_workflow import compact_result
+
+    bundle, capture = sc_fixture(tmp_path, rail=True)
+    bundle = bundle.model_copy(update={"wait_seconds": 60})
+    journal = tmp_path / "resume.sqlite"
+    job = Mock()
+    job.status.side_effect = ["ABSENT", "SUCCEEDED"]
+    job.previously_attempted.return_value = False
+    job.submit_once.return_value = "RUNNING"
+    job.fetch.side_effect = capture
+    monkeypatch.setattr(paper_tran_site, "enrolled_site", lambda _: job)
+    assert evaluate(bundle, journal, execute=True, wait_seconds=0)["status"] == "RUNNING"
+    with tracing(journal, True) as trace:
+        result = evaluate(bundle, journal, observe=True, wait_seconds=0)
+    digest = result["original_result_sha256"]
+    assert compact_result(result)["cases"][0]["measurement"]["passed"] is False
+    assert trace is not None
+    assert [json.loads(x)["stage"] for x in trace.read_text().splitlines()] == [
+        "preflight",
+        "project",
+    ]
+    assert evaluate(bundle, journal, observe=True, if_result=digest)["status"] == "UNCHANGED"
+    assert job.status.call_count == 2
+    job.submit_once.assert_called_once()
+    job.fetch.assert_called_once()
+
+
+def test_poll_tradeoff_and_no_post_resume_initial_delay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cadence_mcp_bridge import paper_tran_workflow as workflow
+
+    bundle, capture = sc_fixture(tmp_path)
+    bundle = bundle.model_copy(update={"wait_seconds": 800})
+    clock = [0.0]
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(workflow, "time", Mock(monotonic=lambda: clock[0], sleep=sleep))
+    job = Mock()
+    job.status.side_effect = ["ABSENT", "RUNNING", "EXTRACTING", "EXTRACTING", "SUCCEEDED"]
+    job.previously_attempted.return_value = False
+    job.submit_once.return_value = "RUNNING"
+    job.fetch.side_effect = capture
+    monkeypatch.setattr(paper_tran_site, "enrolled_site", lambda _: job)
+    journal = tmp_path / "db"
+    assert (
+        evaluate(bundle, journal, execute=True, wait_seconds=43, first_poll=40, poll_cap=10)[
+            "status"
+        ]
+        == "EXTRACTING"
+    )
+    assert sleeps == [40, 3]
+    assert (
+        evaluate(bundle, journal, observe=True, first_poll=40, poll_cap=10)["status"] == "SUCCEEDED"
+    )
+    assert sleeps == [40, 3, 2]
+    job.submit_once.assert_called_once()
+    with pytest.raises(ValueError, match="poll cap"):
+        evaluate(bundle, journal, poll_cap=0)
+
+
+def test_pending_digest_keeps_nonterminal_exit_and_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import argparse
+
+    from cadence_mcp_bridge.paper_tran_options import add_parser
+    from cadence_mcp_bridge.paper_tran_workflow import workflow_cli
+
+    bundle, _ = sc_fixture(tmp_path)
+    recipe = tmp_path / "recipe.json"
+    recipe.write_text(bundle.model_dump_json())
+    parser = argparse.ArgumentParser()
+    add_parser(parser.add_subparsers())
+    job = Mock()
+    job.status.return_value = "RUNNING"
+    monkeypatch.setattr(paper_tran_site, "enrolled_site", lambda _: job)
+    args = [
+        "paper-tran",
+        "workflow",
+        "--recipe",
+        str(recipe),
+        "--sha256",
+        h(recipe.read_bytes()),
+        "--journal",
+        str(tmp_path / "pending.db"),
+        "--observe",
+        "--compact",
+        "--trace",
+    ]
+    assert workflow_cli(parser.parse_args(args)) == 2
+    first = json.loads(capsys.readouterr().out)
+    assert (
+        workflow_cli(parser.parse_args([*args, "--if-result-sha256", first["observation_sha256"]]))
+        == 2
+    )
+    again = json.loads(capsys.readouterr().out)
+    assert again["status"] == "UNCHANGED" and again["observed_status"] == "RUNNING"
+    assert again["trace"] != first["trace"]
+    job.submit_once.assert_not_called()

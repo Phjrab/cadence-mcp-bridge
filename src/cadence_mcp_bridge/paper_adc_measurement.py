@@ -9,7 +9,12 @@ from typing import Any
 
 from ._paper_adc_analysis import analog, spectra
 from ._paper_adc_rtl import check, put, read_or_replay, sha
-from .paper_adc_case import AdcMeasurementManifest, ClockedWaveManifest, read_manifest
+from .paper_adc_case import (
+    AdcMeasurementManifest,
+    CaptureManifest,
+    ClockedWaveManifest,
+    read_manifest,
+)
 
 __all__ = ["AdcMeasurementManifest", "read_manifest", "verify_inputs", "measure"]
 
@@ -41,6 +46,7 @@ def verify_inputs(m: ClockedWaveManifest, root: Path) -> None:
         s.phase2,
         s.integrator,
         s.feedback,
+        *m.auxiliary_columns,
     ]
 
     def canonical_node(node: str) -> str:
@@ -74,6 +80,12 @@ def verify_inputs(m: ClockedWaveManifest, root: Path) -> None:
 
 
 def native(m: ClockedWaveManifest, root: Path) -> tuple[bytes, dict[str, Any], dict[str, Any], str]:
+    return verified_capture(m, root, m.acquisition.stop_fs, m.acquisition.time_tolerance_fs)
+
+
+def verified_capture(
+    m: CaptureManifest, root: Path, stop_fs: int, tolerance_fs: float
+) -> tuple[bytes, dict[str, Any], dict[str, Any], str]:
     record_raw = data(root, m.files.result, 128 * 1024)
     record = json.loads(record_raw)
     custody_raw = data(root, m.files.custody, 256 * 1024)
@@ -125,9 +137,8 @@ def native(m: ClockedWaveManifest, root: Path) -> tuple[bytes, dict[str, Any], d
         and record["wave_sha256"] == custody["wave_sha256"] == sha(wave)
         and record["wave_bytes"] == custody["raw_bytes"] == len(wave)
         and record["samples"] == m.expected_wave_rows
-        and abs(record["t_first_s"] * 1e15) <= m.acquisition.time_tolerance_fs
-        and abs(record["t_last_s"] * 1e15 - m.acquisition.stop_fs)
-        <= m.acquisition.time_tolerance_fs,
+        and abs(record["t_first_s"] * 1e15) <= tolerance_fs
+        and abs(record["t_last_s"] * 1e15 - stop_fs) <= tolerance_fs,
         "incomplete original native waveform or terminal custody",
     )
     for expected, value in [
@@ -136,6 +147,18 @@ def native(m: ClockedWaveManifest, root: Path) -> tuple[bytes, dict[str, Any], d
         (m.expected_psf_sha256, psf),
     ]:
         check(expected is None or expected == value, "retained golden output hash differs")
+    from cadence_mcp_bridge.paper_tran_trace import span
+
+    with span("native_report", str(m.operation_id)) as timing:
+        for key in (
+            "finished_unix",
+            "overall_seconds",
+            "spectre_wall_seconds",
+            "reader_wall_seconds",
+        ):
+            if type(record.get(key)) in (int, float) and 0 <= record[key] < 1e12:
+                timing[key] = record[key]
+        timing["wave_bytes"] = len(wave)
     return wave, record, custody, sha(custody_raw)
 
 
@@ -218,6 +241,11 @@ def measure_apertures(raw: bytes, root: Path, output: Path) -> dict[str, Any]:
         decisions_sha256=sha(vector),
         edges=len(bits),
         qualified_edges=sum(valid),
+        **(
+            {"qualification_offsets_fs": list(m.qualification_offsets_fs)}
+            if m.qualification_offsets_fs
+            else {}
+        ),
         ones=sum(bits),
         transitions=transitions,
         analog=stats,

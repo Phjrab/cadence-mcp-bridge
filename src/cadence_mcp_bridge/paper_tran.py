@@ -167,7 +167,9 @@ def _route(case: TranCase) -> dict[str, Any]:
     return route
 
 
-async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> dict[str, Any]:
+async def run_case(
+    case: TranCase, journal: TranJournal, *, execute: bool, poll_until: float | None = None
+) -> dict[str, Any]:
     if previous := journal.result():
         return dict(previous, cache_hit=True)
     route = _route(case)
@@ -210,6 +212,8 @@ async def run_case(case: TranCase, journal: TranJournal, *, execute: bool) -> di
     else:
         state_native = await native.observe(query)
     until = time.monotonic() + case.deadline_seconds
+    if poll_until is not None:
+        until = min(until, poll_until)
     interval = 0.5
     while (
         state_native.progress.phase
