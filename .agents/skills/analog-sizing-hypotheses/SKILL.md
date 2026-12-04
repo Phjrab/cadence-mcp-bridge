@@ -11,6 +11,12 @@ For a new campaign use the normal prelayout planner. Read the persisted hypothes
 
 After detached verification and measurement, join original receipts, effective inputs and per-device OPs to the separate outcome. Compare each measured value in its native unit against the same-condition parent and predeclared criterion. State the Pareto tradeoff and next experiment. Two simultaneous changes require more than a single before/after pair to assign individual causality. Keep historical reconstructions labeled and separate from prospective journal entries.
 
-See the [Korean examples and executable host exercise](../../../docs/examples/prelayout/sizing-decisions.md).
+Use the [synthetic decision example](../../../docs/examples/sizing-decision.md) for topology, timing or dimension changes.
+
+Before any write, give the hypothesis an ID. Pin the parent operation, effective deck, conditions and observation digests. Identify the failing interval and distinguish measured, calculated, approximate and untested claims. Explain why this stage, direction and exact value or connection were selected. Include alternatives, expected benefit, possible regressions, the entire applied vector with units, held controls, acquisition windows, pass thresholds and limits on runs, time and bytes. An unobserved requirement stays unverified.
+
+For clocked feedback, map capture, transfer and consumption to explicit cycle indices. Check startup, setup, hold, complementary controls, load and loop latency. Separate observations at sample points from continuous guarantees. Treat a changed output grid or solver setting as a new condition. Check sensitivity before promotion.
+
+Append outcomes separately by hypothesis ID. Bind saved and independently reopened values, fresh netlist, actual input, original operation, measured criteria and next decision. Report execution status independently of functional acceptance. Preserve rejected hypotheses and unknown outcomes.
 
 For a feedback circuit, establish the signed transfer and the physical symbol-to-subcircuit pin order before proposing a new W/L or capacitor ratio. Record the reset history and phase used for each operating point. Keep the standalone signed-step decision and the full-loop bitstream decision attached to their respective acquisitions. A constant CIC output makes SNR and ENOB undefined.
