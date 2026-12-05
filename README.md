@@ -4,22 +4,22 @@ A Windows-side [Model Context Protocol](https://modelcontextprotocol.io) server 
 AI agent (tested with the Codex app) run **bounded, auditable Cadence simulations** on your own
 CentOS/Cadence/PDK virtual machine.
 
-You register your own schematic and saved ADE state once. The agent can then plan, submit and
-query DC/AC/TRAN analyses and 1D sweeps through typed MCP tools, without a shell, SKILL, OCEAN or
-netlist interface. Every job has a stable ID, a resource ledger and verified provenance, so a
-lost response or app restart never runs the same work twice.
+Register a schematic, its saved ADE state and the supported analyses and result signals. With
+an active finite grant, the client can plan and submit the registered operations and query
+their results. Run IDs, plan hashes, receipts and resource accounting let the operator recover
+the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
-| **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Use this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
+| **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
 | **2.2.0.dev0** | Development on `main`. Experimental features, each with its own evidence. | [Research guide](docs/examples/research/README.md) · [Candidate workflow](docs/EXPLICIT_CANDIDATES_01.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
 
 ## What it does
 
 - **Register your circuit.** Your schematic, ADE L state, PDK models and result signals are
-  recorded with hashes. A common execution template serves any supported circuit, with no
-  circuit-specific patch or extractor.
+  recorded with hashes. Each execution route requires the corresponding registration,
+  supported analysis and result reader.
 - **Run bounded analyses.** DC operating point, AC on typed frequency grids, TRAN with typed
   stop/max-step settings, and bounded 1D sweeps. All of them run on owned work copies. Your
   original OA/ADE and PDK files are not modified.
@@ -38,26 +38,35 @@ unrestricted OA/PSF access or license bypass.
 
 ## What is new on `main` (2.2.0.dev0)
 
-These are development results. They are not in the published 2.1.0 files.
+The development CLI and MCP server include these workflows:
 
-- **Device width edit.** A verified PM0 width change on one owned AMP copy (20 µm → 120 nm,
-  L = 1 µm), with Cadence save, independent reopen and netlist checks
-  ([PR #174](https://github.com/Phjrab/cadence-mcp-bridge/pull/174)). General W/L editing and
-  performance measurement on that copy are not covered.
-- **Retained DC and device operating points.** The registered AMP and inverter results can be
-  read back through MCP without new execution authority
-  ([PR #175](https://github.com/Phjrab/cadence-mcp-bridge/pull/175)).
-- **Owned layout editing (MVP).** Inspect, fork, plan, apply, diff and same-ID replay for an
-  owned layout revision through MCP and CLI. One operator-registered batch of eight
-  `connect_terminal` edits has been verified on the VM. DRC, LVS and PEX are not available yet.
-  See [layout MCP and CLI](docs/LAYOUT_MCP_CLI.md).
+- **Registered device edits and analysis.** Apply an approved MOS change to an owned schematic
+  revision, then check the independently reopened design and netlist. An analysis of that saved
+  revision needs its own registered case. The research guide covers the setup, reads of retained
+  DC and device operating points, and how to resume a recorded operation.
+  [Research workflows](docs/examples/research/README.md)
+- **Declared schematics.** Describe the circuit, testbench, sources and units in a typed case.
+  Validate it locally, then use operator registration and a finite grant for the approved native
+  generation or solve. [Schematic workflow](docs/generic-schematic-workflow.md)
+- **Retained measurements.** Read frequency crossings from eligible registered AC results, or
+  re-read a completed transient study using its original capture and receipt. Nonperiodic
+  samples require the explicit acquisition path; the guide describes the supported sample
+  representation and the journal used on reconnect. [Research guide](docs/examples/research/README.md)
+  · [Transient workflow](docs/paper-transient-workflow.md)
+- **Prelayout candidate workflow.** A site operator can bind an owned design and its approved
+  analyses to a candidate manifest. The journal records each step so the operator can resume
+  that candidate and inspect its retained results. [Prelayout workflow](docs/prelayout-workflow.md)
+- **Owned layout edits.** Inspect and fork a layout revision, plan and apply a registered edit,
+  then compare revisions or replay the same operation ID. The acceptance record identifies the
+  verified connection edits and the scope of the check.
+  [Layout MCP and CLI](docs/LAYOUT_MCP_CLI.md) · [Acceptance record](docs/LAYOUT_EDIT_ACCEPTANCE.md)
 
 ## Supported environment
 
 | Part | Observed and supported |
 | --- | --- |
 | Host | Windows, Python 3.12.10 (package accepts 3.12–3.13; 3.13 is not qualified) |
-| VM | Professor-provided CentOS 6.5 / i686 / Python 2.6.6 in personal VMware |
+| VM | Qualified site configuration: CentOS 6.5 / i686 / Python 2.6.6 on VMware |
 | Cadence | Virtuoso IC6.1.5.500.15, Spectre 12.1.0.347.isr3, ordinary OCEAN execution |
 | Client | Codex app (qualified with 2.0.0). See [client compatibility](docs/CLIENT_COMPATIBILITY_V1.md) for others |
 
@@ -70,12 +79,22 @@ software entitlement is required.
 
 ## Install 2.1.0
 
-Have Python 3.12 ready and enable the Windows OpenSSH Client. Download the wheel, the locked
-runtime file and `SHA256SUMS` from the same release, and compare every file's hash before
-installing.
+On Windows, install Python 3.12 and enable the OpenSSH Client. From the
+[2.1.0 release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0), download
+the wheel, `locked-runtime-2.1.0.txt` and `SHA256SUMS` into one directory. Run these commands
+there in PowerShell:
 
 ```powershell
+Get-FileHash -Algorithm SHA256 .\SHA256SUMS
+Get-FileHash -Algorithm SHA256 .\locked-runtime-2.1.0.txt
 Get-FileHash -Algorithm SHA256 .\cadence_mcp_bridge-2.1.0-py3-none-any.whl
+```
+
+Compare the first digest with the SHA-256 published in the release description. Compare the
+next two with the entries for those filenames in the verified `SHA256SUMS`. When all three
+match, install the locked dependencies and the wheel:
+
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r locked-runtime-2.1.0.txt
 .\.venv\Scripts\python.exe -m pip install --no-deps .\cadence_mcp_bridge-2.1.0-py3-none-any.whl
@@ -84,6 +103,10 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m cadence_mcp_bridge operator-starter --output .\my-operator-setup
 ```
 
+The wheel installation, starter export and unconfigured MCP connection were also checked on
+macOS with Python 3.12.10. There `doctor` exits 1 because it checks for the Windows `ssh.exe`.
+Use the Windows host for the OpenSSH preflight and site qualification.
+
 The starter export contains the complete setup guide and fictional environment, design and PDK
 templates. It needs no developer checkout, private journal or past job. Keep your settings and
 journals outside the package. Import, `doctor` and MCP startup do not initialize accounting,
@@ -91,8 +114,8 @@ repair permissions or run EDA tools.
 
 ## First setup
 
-Follow `my-operator-setup/README.md` in order. Every command has `--help` and closed JSON
-schemas.
+Follow `my-operator-setup/README.md` in order. Run the relevant subcommand with `--help`
+for its required inputs. The exported templates contain fictional values.
 
 1. **Plan.** Run `operator-setup guide --mode fresh` for a new installation, or
    `--mode existing` to keep an existing resource domain. The guide is local only.
@@ -122,13 +145,17 @@ side.
 
 ## Run, query and repeat
 
-1. `operation plan` → review the registered analysis and its inputs.
-2. `operation submit` with that plan hash and one UUID you choose.
-3. `operation status` and `operation result` until the job finishes.
+The CLI steps below identify subcommands. Use their `--help` output and the registered inputs
+from the operator guide when constructing a request.
 
-The MCP equivalents are `cadence_plan_operation`, `cadence_submit_operation`,
-`cadence_operation_status` and `cadence_operation_result`. They accept registered logical
-inputs only. `native-sweep` runs registered bounded 1D points under the same ledger.
+1. `operation plan` prepares the registered analysis and its inputs for review.
+2. `operation submit` submits the plan hash with a caller-chosen UUID.
+3. `operation journal-status` reads the local record. Use `operation reconcile` to reconcile
+   the submitted job, and `operation result` to retrieve its retained result.
+
+After native operations are bound to the operator context, the server exposes
+`cadence_plan_operation`, `cadence_submit_operation`, `cadence_operation_status` and
+`cadence_operation_result`. They accept registered logical inputs only. `native-sweep` runs registered bounded 1D points under the same ledger.
 
 After a lost response or restart, query and retry with the **same UUID and plan**. Do not mint
 a new ID, delete journals or reset accounting to hide uncertainty.
@@ -142,15 +169,16 @@ a new ID, delete journals or reset accounting to hide uncertainty.
 | `operator-analog` | Experimental readers for sampled bandwidth, input nulling, step averages and an ideal loop margin | Not general performance guarantees. [Qualification](docs/releases/2.1.0/QUALIFICATION.md) |
 | `operator-recovery` | Explicit extraction-only recovery that keeps the original failure | Qualified only on one registered inverter DC route |
 | `operator-design` | Local immutable design revisions with a bounded CMOS inverter plan | Local only, synthetic values. [Foundation](docs/M2_FOUNDATION_01.md) · [Owned inverter result](docs/M2_OWNED_INVERTER_01.md) |
-| `physical-assess` and physical metadata collection | Assess typed physical metadata; collect it only with a separate finite authorization | File presence does not prove a layout/DRC/LVS/PEX backend. [Status](docs/M2_PHYSICAL_METADATA_01_STATUS.md) · [Runbook](docs/M2_PHYSICAL_READINESS_01.md) · [Recovery](docs/PHYSICAL_METADATA_RECOVERY_OPERATOR_V1.md) |
+| `operator-design physical-assess` and physical metadata collection | Assess typed physical metadata; collect it only with a separate finite authorization | File presence does not prove a layout/DRC/LVS/PEX backend. [Status](docs/M2_PHYSICAL_METADATA_01_STATUS.md) · [Runbook](docs/M2_PHYSICAL_READINESS_01.md) · [Recovery](docs/PHYSICAL_METADATA_RECOVERY_OPERATOR_V1.md) |
 
 None of these tools runs automatically on import, `doctor`, reporting or same-ID retry.
 
 ## Update, rollback and legacy clients
 
-Since 2.0.0, a bare launch without settings returns `SETUP_REQUIRED` and never contacts a
-developer VM. New operators use `serve-operator` with their own context. To keep the historical
-fixed-circuit behavior, select `serve` explicitly:
+A bare launch starts the default stdio MCP server. A client can initialize it and list its
+tools before configuration. A call requiring an operator context returns `SETUP_REQUIRED`
+until you supply one. New operators use `serve-operator` with their own context. Existing
+clients can select the historical fixed-circuit mode explicitly:
 
 ```toml
 args = ["-m", "cadence_mcp_bridge", "serve"]
@@ -176,8 +204,8 @@ upgrade; uninstalling keeps every journal and remote result, ledger and history.
 ## Limits
 
 - Cancellation works only for pending jobs; running simulators are not terminated.
-- General transistor W/L, finger and multiplicity editing, multidimensional search and
-  automatic candidates are not supplied.
+- Device changes on `main` are limited to the registered editable fields and the owned copy.
+  General transistor editing and unconstrained multidimensional search remain outside that scope.
 - Layout generation, DRC, LVS and PEX backends are not supplied.
 - General phase margin, offset, slew, arbitrary PVT, other PDKs and cloud or multi-user EDA are
   not claimed.
@@ -196,11 +224,30 @@ upgrade; uninstalling keeps every journal and remote result, ledger and history.
 | Physical capability observations | [M2_PHYSICAL_OBSERVATIONS](docs/M2_PHYSICAL_OBSERVATIONS.md) |
 | Earlier 2.0.0 acceptance record | [GENERIC_ACCEPTANCE_CURRENT](docs/generic_release/GENERIC_ACCEPTANCE_CURRENT.json) |
 
-## Development and license
+## Repository and development
 
-Hosted Windows and Linux CI uses synthetic data and locked dependencies for lint, type,
-security, contract, package and installation checks. It has no Cadence, PDK or license access;
-actual VM and app evidence is recorded separately. See [contribution guidance](CONTRIBUTING.md).
+| Directory | Contents |
+| --- | --- |
+| `src/cadence_mcp_bridge/` | Windows host package, CLI and MCP server |
+| `remote/` | Guest-side helpers and runtime files |
+| `scripts/` | Build, verification and release checks |
+| `tests/` | Synthetic tests and separately configured integration checks |
+| `docs/` | Operator guides, contracts, qualification and release records |
+
+From a checkout of `main`, use the repository lockfile to install the development version and
+inspect a local command:
+
+```sh
+uv sync --locked --all-groups --python 3.12.10
+uv run --no-sync python -m cadence_mcp_bridge --version
+uv run --no-sync python -m cadence_mcp_bridge schematic validate --help
+```
+
+`main` is the default branch. Submit changes from a task branch through a pull request. Hosted
+Windows and Linux CI exercises synthetic inputs, packaging and installation. Live Cadence and
+client qualification are recorded separately. [Contribution guide](CONTRIBUTING.md)
+
+## License and distribution
 
 Apache-2.0 covers the original bridge code within its licensing rights. Dependencies, Cadence,
 the PDK and MCP clients keep their own terms. Imported planning material is marked
