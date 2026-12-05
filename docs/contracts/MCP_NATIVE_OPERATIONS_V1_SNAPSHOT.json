@@ -2120,6 +2120,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -2208,7 +2221,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -2224,6 +2239,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -2245,6 +2266,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -2541,6 +2573,26 @@
             "title": "Mos",
             "type": "object"
           },
+          "MosGenerationObservation": {
+            "additionalProperties": false,
+            "description": "Raw CDF and matching independently reopened OA junction literals.",
+            "properties": {
+              "cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Cdf Sha256",
+                "type": "string"
+              },
+              "junctions": {
+                "$ref": "#/$defs/MosJunctions"
+              }
+            },
+            "required": [
+              "cdf_sha256",
+              "junctions"
+            ],
+            "title": "MosGenerationObservation",
+            "type": "object"
+          },
           "MosGeometry": {
             "additionalProperties": false,
             "properties": {
@@ -2576,6 +2628,17 @@
               },
               "source": {
                 "$ref": "#/$defs/Evidence"
+              },
+              "generation_observation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MosGenerationObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -2588,6 +2651,43 @@
               "source"
             ],
             "title": "MosGeometry",
+            "type": "object"
+          },
+          "MosJunctions": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "As",
+                "type": "string"
+              },
+              "ad": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ad",
+                "type": "string"
+              },
+              "ps": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ps",
+                "type": "string"
+              },
+              "pd": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Pd",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "ad",
+              "ps",
+              "pd"
+            ],
+            "title": "MosJunctions",
             "type": "object"
           },
           "NodeObservation": {
@@ -2734,6 +2834,196 @@
               "period_s"
             ],
             "title": "Pulse",
+            "type": "object"
+          },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "default": 1,
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
             "type": "object"
           },
           "ResearchCircuit": {
@@ -2944,6 +3234,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -2961,6 +3302,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -2969,6 +3321,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -3096,6 +3589,188 @@
               "points"
             ],
             "title": "Wire",
+            "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -3228,6 +3903,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -3316,7 +4004,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -3332,6 +4022,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -3353,6 +4049,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -3649,6 +4356,26 @@
             "title": "Mos",
             "type": "object"
           },
+          "MosGenerationObservation": {
+            "additionalProperties": false,
+            "description": "Raw CDF and matching independently reopened OA junction literals.",
+            "properties": {
+              "cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Cdf Sha256",
+                "type": "string"
+              },
+              "junctions": {
+                "$ref": "#/$defs/MosJunctions"
+              }
+            },
+            "required": [
+              "cdf_sha256",
+              "junctions"
+            ],
+            "title": "MosGenerationObservation",
+            "type": "object"
+          },
           "MosGeometry": {
             "additionalProperties": false,
             "properties": {
@@ -3684,6 +4411,17 @@
               },
               "source": {
                 "$ref": "#/$defs/Evidence"
+              },
+              "generation_observation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MosGenerationObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3696,6 +4434,43 @@
               "source"
             ],
             "title": "MosGeometry",
+            "type": "object"
+          },
+          "MosJunctions": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "As",
+                "type": "string"
+              },
+              "ad": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ad",
+                "type": "string"
+              },
+              "ps": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ps",
+                "type": "string"
+              },
+              "pd": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Pd",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "ad",
+              "ps",
+              "pd"
+            ],
+            "title": "MosJunctions",
             "type": "object"
           },
           "NodeObservation": {
@@ -3842,6 +4617,196 @@
               "period_s"
             ],
             "title": "Pulse",
+            "type": "object"
+          },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "default": 1,
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
             "type": "object"
           },
           "ResearchCircuit": {
@@ -4039,6 +5004,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -4056,6 +5072,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -4064,6 +5091,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -4191,6 +5359,188 @@
               "points"
             ],
             "title": "Wire",
+            "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -4354,6 +5704,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -4442,7 +5805,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -4458,6 +5823,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -4479,6 +5850,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -4775,6 +6157,26 @@
             "title": "Mos",
             "type": "object"
           },
+          "MosGenerationObservation": {
+            "additionalProperties": false,
+            "description": "Raw CDF and matching independently reopened OA junction literals.",
+            "properties": {
+              "cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Cdf Sha256",
+                "type": "string"
+              },
+              "junctions": {
+                "$ref": "#/$defs/MosJunctions"
+              }
+            },
+            "required": [
+              "cdf_sha256",
+              "junctions"
+            ],
+            "title": "MosGenerationObservation",
+            "type": "object"
+          },
           "MosGeometry": {
             "additionalProperties": false,
             "properties": {
@@ -4810,6 +6212,17 @@
               },
               "source": {
                 "$ref": "#/$defs/Evidence"
+              },
+              "generation_observation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MosGenerationObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -4822,6 +6235,43 @@
               "source"
             ],
             "title": "MosGeometry",
+            "type": "object"
+          },
+          "MosJunctions": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "As",
+                "type": "string"
+              },
+              "ad": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ad",
+                "type": "string"
+              },
+              "ps": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ps",
+                "type": "string"
+              },
+              "pd": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Pd",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "ad",
+              "ps",
+              "pd"
+            ],
+            "title": "MosJunctions",
             "type": "object"
           },
           "NodeObservation": {
@@ -4968,6 +6418,196 @@
               "period_s"
             ],
             "title": "Pulse",
+            "type": "object"
+          },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "default": 1,
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
             "type": "object"
           },
           "ResearchCircuit": {
@@ -5195,6 +6835,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -5212,6 +6903,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -5220,6 +6922,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -5348,6 +7191,188 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
+            "type": "object"
           }
         },
         "properties": {
@@ -5393,6 +7418,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -5481,7 +7519,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -5497,6 +7537,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -5518,6 +7564,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -5709,6 +7766,26 @@
             "title": "Mos",
             "type": "object"
           },
+          "MosGenerationObservation": {
+            "additionalProperties": false,
+            "description": "Raw CDF and matching independently reopened OA junction literals.",
+            "properties": {
+              "cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Cdf Sha256",
+                "type": "string"
+              },
+              "junctions": {
+                "$ref": "#/$defs/MosJunctions"
+              }
+            },
+            "required": [
+              "cdf_sha256",
+              "junctions"
+            ],
+            "title": "MosGenerationObservation",
+            "type": "object"
+          },
           "MosGeometry": {
             "additionalProperties": false,
             "properties": {
@@ -5744,6 +7821,17 @@
               },
               "source": {
                 "$ref": "#/$defs/Evidence"
+              },
+              "generation_observation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MosGenerationObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -5756,6 +7844,43 @@
               "source"
             ],
             "title": "MosGeometry",
+            "type": "object"
+          },
+          "MosJunctions": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "As",
+                "type": "string"
+              },
+              "ad": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ad",
+                "type": "string"
+              },
+              "ps": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ps",
+                "type": "string"
+              },
+              "pd": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Pd",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "ad",
+              "ps",
+              "pd"
+            ],
+            "title": "MosJunctions",
             "type": "object"
           },
           "OwnedMosBlockPlan": {
@@ -5926,6 +8051,196 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "default": 1,
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "RevisionBinding": {
             "additionalProperties": false,
             "properties": {
@@ -6025,6 +8340,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -6042,6 +8408,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -6050,6 +8427,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -6178,6 +8696,188 @@
             ],
             "title": "Wire",
             "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -6254,6 +8954,19 @@
               "capacitance_f": {
                 "title": "Capacitance F",
                 "type": "string"
+              },
+              "primitive_cdf_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Primitive Cdf Sha256"
               }
             },
             "required": [
@@ -6342,7 +9055,9 @@
                       "child": "#/$defs/Child",
                       "nmos": "#/$defs/Mos",
                       "pmos": "#/$defs/Mos",
-                      "voltage": "#/$defs/VoltageSource"
+                      "voltage": "#/$defs/VoltageSource",
+                      "current": "#/$defs/CurrentSource",
+                      "resistor": "#/$defs/Resistor"
                     },
                     "propertyName": "kind"
                   },
@@ -6358,6 +9073,12 @@
                     },
                     {
                       "$ref": "#/$defs/Capacitor"
+                    },
+                    {
+                      "$ref": "#/$defs/Resistor"
+                    },
+                    {
+                      "$ref": "#/$defs/CurrentSource"
                     }
                   ]
                 },
@@ -6379,6 +9100,17 @@
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Symbol"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "readability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Readability"
                   },
                   {
                     "type": "null"
@@ -6637,6 +9369,26 @@
             "title": "MosBlockEvidence",
             "type": "object"
           },
+          "MosGenerationObservation": {
+            "additionalProperties": false,
+            "description": "Raw CDF and matching independently reopened OA junction literals.",
+            "properties": {
+              "cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Cdf Sha256",
+                "type": "string"
+              },
+              "junctions": {
+                "$ref": "#/$defs/MosJunctions"
+              }
+            },
+            "required": [
+              "cdf_sha256",
+              "junctions"
+            ],
+            "title": "MosGenerationObservation",
+            "type": "object"
+          },
           "MosGeometry": {
             "additionalProperties": false,
             "properties": {
@@ -6672,6 +9424,17 @@
               },
               "source": {
                 "$ref": "#/$defs/Evidence"
+              },
+              "generation_observation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MosGenerationObservation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -6684,6 +9447,43 @@
               "source"
             ],
             "title": "MosGeometry",
+            "type": "object"
+          },
+          "MosJunctions": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "As",
+                "type": "string"
+              },
+              "ad": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ad",
+                "type": "string"
+              },
+              "ps": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Ps",
+                "type": "string"
+              },
+              "pd": {
+                "maxLength": 32,
+                "pattern": "^[0-9]{1,20}(?:\\.[0-9]{1,20})?(?:[eE][+-]?[0-9]{1,2})?[afpnum]?$",
+                "title": "Pd",
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "ad",
+              "ps",
+              "pd"
+            ],
+            "title": "MosJunctions",
             "type": "object"
           },
           "NetlistedChild": {
@@ -6750,6 +9550,15 @@
                 },
                 "maxItems": 128,
                 "title": "Children",
+                "type": "array"
+              },
+              "primitives": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/NetlistedPrimitive"
+                },
+                "maxItems": 128,
+                "title": "Primitives",
                 "type": "array"
               }
             },
@@ -6992,6 +9801,196 @@
             "title": "Pulse",
             "type": "object"
           },
+          "Readability": {
+            "additionalProperties": false,
+            "properties": {
+              "schema_version": {
+                "default": 1,
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "title": "Schema Version",
+                "type": "integer"
+              },
+              "style": {
+                "$ref": "#/$defs/ReadableStyle",
+                "default": {
+                  "grid": "0.0625",
+                  "clearance": 3,
+                  "text_height": 2,
+                  "viewport_px": [
+                    1280,
+                    800
+                  ],
+                  "min_text_px": 10,
+                  "max_text_px": 18
+                }
+              },
+              "symbols": {
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Symbols",
+                "type": "array"
+              },
+              "slots": {
+                "items": {
+                  "$ref": "#/$defs/StageSlot"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "title": "Slots",
+                "type": "array"
+              },
+              "port_sides": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "top",
+                      "bottom"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "Port Sides",
+                "type": "object"
+              },
+              "label_nets": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Label Nets",
+                "type": "array"
+              },
+              "passive_values": {
+                "default": false,
+                "title": "Passive Values",
+                "type": "boolean"
+              },
+              "prefer_direct_wires": {
+                "default": false,
+                "title": "Prefer Direct Wires",
+                "type": "boolean"
+              },
+              "overview_labels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OverviewLabels"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "port_symbol": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SymbolFrame"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "mirrored_y": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Mirrored Y",
+                "type": "array"
+              },
+              "port_anchors": {
+                "patternProperties": {
+                  "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$": {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                },
+                "title": "Port Anchors",
+                "type": "object"
+              }
+            },
+            "required": [
+              "symbols",
+              "slots"
+            ],
+            "title": "Readability",
+            "type": "object"
+          },
+          "ReadableStyle": {
+            "additionalProperties": false,
+            "properties": {
+              "grid": {
+                "default": "0.0625",
+                "title": "Grid",
+                "type": "string"
+              },
+              "clearance": {
+                "default": 3,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Clearance",
+                "type": "integer"
+              },
+              "text_height": {
+                "default": 2,
+                "maximum": 2048,
+                "minimum": 1,
+                "title": "Text Height",
+                "type": "integer"
+              },
+              "viewport_px": {
+                "default": [
+                  1280,
+                  800
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 16384,
+                    "minimum": 160,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Viewport Px",
+                "type": "array"
+              },
+              "min_text_px": {
+                "default": 10,
+                "maximum": 40,
+                "minimum": 6,
+                "title": "Min Text Px",
+                "type": "integer"
+              },
+              "max_text_px": {
+                "default": 18,
+                "maximum": 64,
+                "minimum": 8,
+                "title": "Max Text Px",
+                "type": "integer"
+              }
+            },
+            "title": "ReadableStyle",
+            "type": "object"
+          },
           "ReopenedChild": {
             "additionalProperties": false,
             "properties": {
@@ -7090,7 +10089,10 @@
                     "mapping": {
                       "child": "#/$defs/ReopenedChild",
                       "nmos": "#/$defs/ReopenedMos",
-                      "pmos": "#/$defs/ReopenedMos"
+                      "pmos": "#/$defs/ReopenedMos",
+                      "capacitor": "#/$defs/ReopenedPrimitive",
+                      "current": "#/$defs/ReopenedPrimitive",
+                      "resistor": "#/$defs/ReopenedPrimitive"
                     },
                     "propertyName": "kind"
                   },
@@ -7100,6 +10102,9 @@
                     },
                     {
                       "$ref": "#/$defs/ReopenedChild"
+                    },
+                    {
+                      "$ref": "#/$defs/ReopenedPrimitive"
                     }
                   ]
                 },
@@ -7328,6 +10333,57 @@
             "title": "SpectreMos",
             "type": "object"
           },
+          "StageSlot": {
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Instance",
+                "type": "string"
+              },
+              "group": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Group",
+                "type": "string"
+              },
+              "column": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Column",
+                "type": "integer"
+              },
+              "row": {
+                "maximum": 127,
+                "minimum": 0,
+                "title": "Row",
+                "type": "integer"
+              },
+              "source_symbol": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vdc",
+                      "vsin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Symbol"
+              }
+            },
+            "required": [
+              "instance",
+              "group",
+              "column",
+              "row"
+            ],
+            "title": "StageSlot",
+            "type": "object"
+          },
           "Symbol": {
             "additionalProperties": false,
             "properties": {
@@ -7345,6 +10401,17 @@
                 "minItems": 1,
                 "title": "Pins",
                 "type": "array"
+              },
+              "differential": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DifferentialGlyph"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -7353,6 +10420,147 @@
               "pins"
             ],
             "title": "Symbol",
+            "type": "object"
+          },
+          "SymbolContact": {
+            "additionalProperties": false,
+            "properties": {
+              "terminal": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Terminal",
+                "type": "string"
+              },
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "At",
+                "type": "array"
+              },
+              "side": {
+                "enum": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "terminal",
+              "at",
+              "side"
+            ],
+            "title": "SymbolContact",
+            "type": "object"
+          },
+          "SymbolFrame": {
+            "additionalProperties": false,
+            "description": "Local R0 symbol geometry in ticks of the profile grid.",
+            "properties": {
+              "master": {
+                "pattern": "^(?:[A-Za-z][\\w#-]*|@owned)/[A-Za-z_][\\w#-]*/symbol$",
+                "title": "Master",
+                "type": "string"
+              },
+              "bbox": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 100000,
+                    "minimum": -100000,
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bbox",
+                "type": "array"
+              },
+              "exact_bbox": {
+                "anyOf": [
+                  {
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exact Bbox"
+              },
+              "pins": {
+                "items": {
+                  "$ref": "#/$defs/SymbolContact"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Pins",
+                "type": "array"
+              },
+              "evidence_sha256": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Evidence Sha256"
+              }
+            },
+            "required": [
+              "master",
+              "bbox",
+              "pins"
+            ],
+            "title": "SymbolFrame",
             "type": "object"
           },
           "SymbolPin": {
@@ -7480,6 +10688,283 @@
               "points"
             ],
             "title": "Wire",
+            "type": "object"
+          },
+          "CurrentSource": {
+            "additionalProperties": false,
+            "properties": {
+              "dc_a": {
+                "title": "Dc A",
+                "type": "string"
+              },
+              "kind": {
+                "const": "current",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "dc_a",
+              "primitive_cdf_sha256"
+            ],
+            "title": "CurrentSource",
+            "type": "object"
+          },
+          "NetlistedPrimitive": {
+            "additionalProperties": false,
+            "properties": {
+              "effective_value": {
+                "title": "Effective Value",
+                "type": "string"
+              },
+              "model": {
+                "enum": [
+                  "capacitor",
+                  "resistor",
+                  "isource"
+                ],
+                "title": "Model",
+                "type": "string"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "terminals": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                    "type": "string"
+                  }
+                ],
+                "title": "Terminals",
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "model",
+              "terminals",
+              "effective_value"
+            ],
+            "title": "NetlistedPrimitive",
+            "type": "object"
+          },
+          "ReopenedPrimitive": {
+            "additionalProperties": false,
+            "properties": {
+              "effective_value": {
+                "title": "Effective Value",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "capacitor",
+                  "resistor",
+                  "current"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "master": {
+                "$ref": "#/$defs/Master"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "master",
+              "effective_value"
+            ],
+            "title": "ReopenedPrimitive",
+            "type": "object"
+          },
+          "Resistor": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "resistor",
+                "title": "Kind",
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "title": "Links",
+                "type": "array"
+              },
+              "name": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Name",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/Placement"
+              },
+              "primitive_cdf_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Primitive Cdf Sha256",
+                "type": "string"
+              },
+              "resistance_ohm": {
+                "title": "Resistance Ohm",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "placement",
+              "links",
+              "kind",
+              "resistance_ohm",
+              "primitive_cdf_sha256"
+            ],
+            "title": "Resistor",
+            "type": "object"
+          },
+          "DifferentialGlyph": {
+            "additionalProperties": false,
+            "description": "Observed signal polarity and power terminals of a right-facing amplifier.",
+            "properties": {
+              "positive": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Positive",
+                "type": "string"
+              },
+              "negative": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Negative",
+                "type": "string"
+              },
+              "output": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Output",
+                "type": "string"
+              },
+              "supply": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Supply",
+                "type": "string"
+              },
+              "ground": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                "title": "Ground",
+                "type": "string"
+              },
+              "polarity_evidence_sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Polarity Evidence Sha256",
+                "type": "string"
+              }
+            },
+            "required": [
+              "positive",
+              "negative",
+              "output",
+              "supply",
+              "ground",
+              "polarity_evidence_sha256"
+            ],
+            "title": "DifferentialGlyph",
+            "type": "object"
+          },
+          "OverviewLabels": {
+            "additionalProperties": false,
+            "description": "Reserve larger physical text lanes for the named landmarks on a sheet.",
+            "properties": {
+              "height": {
+                "maximum": 24,
+                "minimum": 3,
+                "title": "Height",
+                "type": "integer"
+              },
+              "instances": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Instances",
+                "type": "array"
+              },
+              "groups": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "ports": {
+                "default": [],
+                "items": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_#!-]{0,63}$",
+                  "type": "string"
+                },
+                "title": "Ports",
+                "type": "array"
+              }
+            },
+            "required": [
+              "height"
+            ],
+            "title": "OverviewLabels",
             "type": "object"
           }
         },
@@ -8810,12 +12295,51 @@
                 "pattern": "^[a-z][a-z0-9-]{0,63}$",
                 "title": "Signal",
                 "type": "string"
+              },
+              "thresholds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TransientSlewThresholds"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
               "signal"
             ],
             "title": "TransientSlew",
+            "type": "object"
+          },
+          "TransientSlewThresholds": {
+            "additionalProperties": false,
+            "properties": {
+              "lower_v": {
+                "title": "Lower V",
+                "type": "number"
+              },
+              "upper_v": {
+                "title": "Upper V",
+                "type": "number"
+              },
+              "direction": {
+                "enum": [
+                  "rising",
+                  "falling"
+                ],
+                "title": "Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lower_v",
+              "upper_v",
+              "direction"
+            ],
+            "title": "TransientSlewThresholds",
             "type": "object"
           },
           "TransientWindow": {
@@ -9257,7 +12781,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -9744,12 +13268,51 @@
                 "pattern": "^[a-z][a-z0-9-]{0,63}$",
                 "title": "Signal",
                 "type": "string"
+              },
+              "thresholds": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TransientSlewThresholds"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
               "signal"
             ],
             "title": "TransientSlew",
+            "type": "object"
+          },
+          "TransientSlewThresholds": {
+            "additionalProperties": false,
+            "properties": {
+              "lower_v": {
+                "title": "Lower V",
+                "type": "number"
+              },
+              "upper_v": {
+                "title": "Upper V",
+                "type": "number"
+              },
+              "direction": {
+                "enum": [
+                  "rising",
+                  "falling"
+                ],
+                "title": "Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lower_v",
+              "upper_v",
+              "direction"
+            ],
+            "title": "TransientSlewThresholds",
             "type": "object"
           },
           "TransientSupplyContribution": {
@@ -9935,7 +13498,10 @@
             "$ref": "#/$defs/TransientMeasurements"
           },
           "sample_kind": {
-            "const": "NATIVE_SAVED_VECTOR",
+            "enum": [
+              "NATIVE_SAVED_VECTOR",
+              "UNVERIFIED"
+            ],
             "title": "Sample Kind",
             "type": "string"
           },
@@ -9951,9 +13517,16 @@
             "type": "string"
           },
           "waveforms_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Waveforms Sha256",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waveforms Sha256"
           },
           "terminal_receipt_sha256": {
             "pattern": "^[0-9a-f]{64}$",
@@ -10015,6 +13588,45 @@
                 "exclusiveMinimum": 0,
                 "title": "Reference Frequency Hz",
                 "type": "number"
+              },
+              "bandwidth_drop_db": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bandwidth Drop Db"
+              },
+              "minimum_search_stop_hz": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Minimum Search Stop Hz"
+              },
+              "maximum_adjacent_frequency_ratio": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 1,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Maximum Adjacent Frequency Ratio"
               }
             },
             "required": [
@@ -10460,7 +14072,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -11208,7 +14820,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },
@@ -12082,7 +15694,7 @@
               "sample_count": {
                 "anyOf": [
                   {
-                    "maximum": 256,
+                    "maximum": 65536,
                     "minimum": 2,
                     "type": "integer"
                   },

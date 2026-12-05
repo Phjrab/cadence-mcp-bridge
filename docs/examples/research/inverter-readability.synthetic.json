@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "style": {
+    "grid": "0.0625",
+    "clearance": 4,
+    "text_height": 2,
+    "viewport_px": [
+      1280,
+      800
+    ],
+    "min_text_px": 10,
+    "max_text_px": 18
+  },
+  "symbols": [
+    {
+      "master": "TestPdk/N/symbol",
+      "bbox": [
+        -4,
+        -4,
+        4,
+        4
+      ],
+      "pins": [
+        {
+          "terminal": "D",
+          "at": [
+            0,
+            4
+          ],
+          "side": "top"
+        },
+        {
+          "terminal": "G",
+          "at": [
+            -4,
+            0
+          ],
+          "side": "left"
+        },
+        {
+          "terminal": "S",
+          "at": [
+            0,
+            -4
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "B",
+          "at": [
+            4,
+            0
+          ],
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "master": "TestPdk/P/symbol",
+      "bbox": [
+        -4,
+        -4,
+        4,
+        4
+      ],
+      "pins": [
+        {
+          "terminal": "D",
+          "at": [
+            0,
+            4
+          ],
+          "side": "top"
+        },
+        {
+          "terminal": "G",
+          "at": [
+            -4,
+            0
+          ],
+          "side": "left"
+        },
+        {
+          "terminal": "S",
+          "at": [
+            0,
+            -4
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "B",
+          "at": [
+            4,
+            0
+          ],
+          "side": "right"
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "instance": "MP",
+      "group": "inverter",
+      "column": 0,
+      "row": 0
+    },
+    {
+      "instance": "MN",
+      "group": "inverter",
+      "column": 0,
+      "row": 1
+    }
+  ],
+  "port_sides": {
+    "vin": "left",
+    "vout": "right",
+    "vdd": "top",
+    "vss": "bottom"
+  },
+  "label_nets": [
+    "vdd",
+    "vss"
+  ]
+}

@@ -110,7 +110,8 @@ def assemble_research(
         raw = read_candidate_document(target)
         registration = NativeRegistration.model_validate_json(raw)
         (route,) = registration.routes
-        reader_fields = set(ReaderDefinition.model_fields)
+        assembled_reader = route.reader.model_dump(include=set(ReaderDefinition.model_fields))
+        assembled_reader["saved_summary_only"] = route.reader.schema_version == 4
         if (
             registration.identity_manifest_sha256 != request.identity_manifest_sha256
             or route.validation_request != probe.validation_request
@@ -119,7 +120,7 @@ def assemble_research(
             or route.source_state != observation.source_state
             or route.libraries != observation.libraries
             or route.model_files != observation.model_files
-            or route.reader.model_dump(include=reader_fields) != reader.model_dump()
+            or assembled_reader != reader.model_dump()
         ):
             raise OperationRejected("research_registration_assembled_route_mismatch")
         for ref in (request.probe, request.observation, request.reader_definition, request.handoff):

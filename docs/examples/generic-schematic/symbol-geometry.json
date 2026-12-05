@@ -1,0 +1,335 @@
+{
+  "grid": "0.0625",
+  "symbols": [
+    {
+      "master": "gpdk090/nmos1v/symbol",
+      "bbox": [
+        -7,
+        -6,
+        13,
+        5
+      ],
+      "exact_bbox": [
+        "-0.425",
+        "-0.3625",
+        "0.8",
+        "0.28125"
+      ],
+      "pins": [
+        {
+          "terminal": "S",
+          "at": [
+            4,
+            -3
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "G",
+          "at": [
+            0,
+            0
+          ],
+          "side": "left"
+        },
+        {
+          "terminal": "B",
+          "at": [
+            4,
+            0
+          ],
+          "side": "right"
+        },
+        {
+          "terminal": "D",
+          "at": [
+            4,
+            3
+          ],
+          "side": "top"
+        }
+      ],
+      "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+    },
+    {
+      "master": "gpdk090/pmos1v/symbol",
+      "bbox": [
+        -7,
+        -6,
+        13,
+        5
+      ],
+      "exact_bbox": [
+        "-0.425",
+        "-0.3625",
+        "0.8",
+        "0.28125"
+      ],
+      "pins": [
+        {
+          "terminal": "S",
+          "at": [
+            4,
+            3
+          ],
+          "side": "top"
+        },
+        {
+          "terminal": "G",
+          "at": [
+            0,
+            0
+          ],
+          "side": "left"
+        },
+        {
+          "terminal": "B",
+          "at": [
+            4,
+            0
+          ],
+          "side": "right"
+        },
+        {
+          "terminal": "D",
+          "at": [
+            4,
+            -3
+          ],
+          "side": "bottom"
+        }
+      ],
+      "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+    },
+    {
+      "master": "basic/iopin/symbol",
+      "bbox": [
+        -2,
+        -1,
+        2,
+        5
+      ],
+      "exact_bbox": [
+        "-0.1125",
+        "-0.0625",
+        "0.1125",
+        "0.25625"
+      ],
+      "pins": [
+        {
+          "terminal": "iopin",
+          "at": [
+            0,
+            0
+          ],
+          "side": "right"
+        }
+      ],
+      "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+    },
+    {
+      "master": "analogLib/idc/symbol",
+      "bbox": [
+        -12,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.73125",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    },
+    {
+      "master": "analogLib/res/symbol",
+      "bbox": [
+        -13,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.7625",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        },
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    },
+    {
+      "master": "analogLib/cap/symbol",
+      "bbox": [
+        -13,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.7625",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        },
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    },
+    {
+      "master": "analogLib/vdc/symbol",
+      "bbox": [
+        -13,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.7625",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    },
+    {
+      "master": "analogLib/vpulse/symbol",
+      "bbox": [
+        -12,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.73125",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    },
+    {
+      "master": "analogLib/vsin/symbol",
+      "bbox": [
+        -12,
+        -7,
+        10,
+        1
+      ],
+      "exact_bbox": [
+        "-0.73125",
+        "-0.4",
+        "0.5875",
+        "0.025"
+      ],
+      "pins": [
+        {
+          "terminal": "MINUS",
+          "at": [
+            0,
+            -6
+          ],
+          "side": "bottom"
+        },
+        {
+          "terminal": "PLUS",
+          "at": [
+            0,
+            0
+          ],
+          "side": "top"
+        }
+      ],
+      "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+    }
+  ]
+}
