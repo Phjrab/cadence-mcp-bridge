@@ -21,7 +21,7 @@
 
 | ID | 작업 | 완료 기준 | 필요한 사용자 조치 |
 |---|---|---|---|
-| C-01 | **연결 방식 결정.** Claude Desktop(채팅/Code 탭), Claude Code CLI, Desktop 앱에 연결된 claude.ai 클라우드 세션(로컬 MCP 프록시) 중 무엇을 쓸지 정한다. 권장은 Claude Desktop에 등록하는 것이다. 클라우드 세션은 Desktop에 등록된 로컬 서버를 프록시로 쓰므로 같은 등록 하나로 해결되는지 확인한다. | 선택과 이유를 이 문서 하단 기록에 남김 | 사용할 앱 선택 |
+| C-01 | **연결 방식 결정.** Claude Desktop(채팅/Code 탭), Claude Code CLI, Desktop 앱에 연결된 claude.ai 세션 중 무엇을 쓸지 정한다. 권장은 Claude Desktop에 등록하는 것이다. 클라우드 세션을 선택하면 해당 앱 버전에서 Desktop의 로컬 MCP 등록을 사용할 수 있는지 확인한다. | 선택과 이유를 이 문서 하단 기록에 남김 | 사용할 앱 선택 |
 | C-02 | **설정 내보내기.** 현재 Codex가 쓰는 runtime settings와 context에서 `cadence-mcp-bridge operator-setup export-client --settings … --context … --output claude-fragment.json --format claude-desktop`을 실행한다. Codex 설정과 같은 Python 경로, settings, context, 저널 경로를 가리키는지 비교한다. | 두 설정의 실행 파일, 인자, 환경변수 차이가 "클라이언트 형식"뿐임을 표로 확인 | 없음(로컬) |
 | C-03 | **Claude Desktop에 등록.** `%APPDATA%\Claude\claude_desktop_config.json`을 백업한 뒤 `mcpServers`에 한 항목만 원자적으로 추가한다. 같은 내용으로 다시 실행해도 변경이 없어야 한다. Codex의 `install-codex-mcp.ps1`과 같은 방식의 스크립트(`scripts/install-claude-mcp.ps1`, `-WhatIf`/`-Confirm`)를 만든다. | 스크립트 테스트(백업, 멱등, 중복 없음), 앱 재시작 후 서버 연결 확인 | 앱 재시작 |
 | C-04 | **도구 목록과 스키마 호환성.** Claude 앱이 실제로 노출하는 도구 이름을 읽어 검토된 목록과 비교한다. 도구 수가 많아 앱에서 잘리거나, 일부 스키마(예: `$ref`, `oneOf`, 큰 `request` 객체)를 거부하는지 확인한다. 문제가 있으면 클라이언트별 분기 대신 서버 공통 스키마를 고친다. | 노출 이름 = 검토 목록, 거부된 스키마 0 | 없음 |
