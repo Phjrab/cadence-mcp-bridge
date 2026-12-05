@@ -112,6 +112,11 @@ try {
         --workspace (Join-Path $resolvedTemporaryRoot "candidates-acceptance")
     if ($LASTEXITCODE -ne 0) { throw "Installed synthetic candidate workflow acceptance failed." }
 
+    & $python -I -X utf8 (Join-Path $projectRoot "scripts\verify-generic-schematic-install.py") `
+        --example (Join-Path $projectRoot "docs\examples\generic-schematic\common-source-r2.json") `
+        --workspace (Join-Path $resolvedTemporaryRoot "schematic-acceptance")
+    if ($LASTEXITCODE -ne 0) { throw "Installed schematic CLI/stdio acceptance failed." }
+
     # Same-version artifact reinstall is preservation evidence, not N-to-N+1 qualification.
     & $uv pip install --no-deps --reinstall-package cadence-mcp-bridge --link-mode copy `
         --python $python $wheel[0].FullName

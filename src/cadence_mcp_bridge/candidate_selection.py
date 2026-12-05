@@ -303,10 +303,11 @@ def _dominates(left: tuple[float, ...], right: tuple[float, ...]) -> bool:
     return all(a >= b for a, b in zip(left, right, strict=True)) and left != right
 
 
-def _select(
+def assess_candidate_values(
     measurements: Mapping[str, Mapping[str, tuple[float | None, str | None]]],
     goals: tuple[CandidateGoal, ...],
 ) -> tuple[SelectionStatus, tuple[CandidateDecision, ...]]:
+    """Apply explicit limits and Pareto objectives to a comparable measurement table."""
     assessments: dict[str, tuple[GoalAssessment, ...]] = {}
     eligible: dict[str, tuple[float, ...]] = {}
     for candidate_id, values in measurements.items():
@@ -477,7 +478,7 @@ def _selection(
             }
             for candidate, values in measurements.items()
         }
-    status, decisions = _select(goal_values, request.goals)
+    status, decisions = assess_candidate_values(goal_values, request.goals)
     baseline = measurements[baseline_id]
     rows = []
     for decision in decisions:

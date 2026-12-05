@@ -1,4 +1,5 @@
 *.py text eol=lf
+src/cadence_mcp_bridge/_paper_adc_capture.sv text eol=lf
 *.sh text eol=lf
 LICENSE -text
 remote/discovery/wp14-role-discovery.il text eol=lf
@@ -97,3 +98,6 @@ remote/phase-campaign/amplifier-sweep-v*/*.ocn text eol=lf
 src/cadence_mcp_bridge/_pmos_default_reopen.ocn text eol=lf
 src/cadence_mcp_bridge/_amp_pm0_default_edit.ocn text eol=lf
 src/cadence_mcp_bridge/_amp_pm0_default_verify.ocn text eol=lf
+docs/examples/generic-schematic/** text eol=lf
+docs/examples/generic-schematic/**/*.png binary
+docs/examples/paper-adc/reference/ota-feedback-polarity.md text eol=lf

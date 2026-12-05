@@ -68,7 +68,7 @@ class ReportMetric(VariableModel):
     frequency_hz: float | None = None
     start_s: float | None = None
     stop_s: float | None = None
-    sample_count: Annotated[int, Field(ge=2, le=256)] | None = None
+    sample_count: Annotated[int, Field(ge=2, le=65536)] | None = None
     source_role: Literal["supply", "bias", "stimulus"] | None = None
 
     @model_validator(mode="after")
@@ -249,7 +249,9 @@ def _metrics(result: dict[str, Any]) -> tuple[ReportMetric, ...]:
                 })))
     else:
         for sample in result["transient"]:
-            if sample.get("unit") != "V":
+            if sample.get("unit") != "V" or (
+                sample["sample_count"] > 4096 and result.get("saved_tran_summary_only") is not True
+            ):
                 raise OperationRejected("report_metric_unit_invalid")
             for kind in ("minimum", "maximum", "first", "last", "time_weighted_mean"):
                 metrics.append(ReportMetric.model_validate_json(json.dumps({

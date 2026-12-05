@@ -84,6 +84,7 @@ def inspect_artifact(artifact: Path, project: Path) -> dict[str, object]:
                 "_pmos_default_reopen.ocn",
                 "_amp_pm0_default_edit.ocn",
                 "_amp_pm0_default_verify.ocn",
+                "_paper_adc_capture.sv",
             }
         )
     }

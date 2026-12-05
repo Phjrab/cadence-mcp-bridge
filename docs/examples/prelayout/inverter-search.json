@@ -1,0 +1,235 @@
+{
+  "circuit_id": "synthetic-inverter",
+  "source_sha256": "5a1a02fd6c3fd2e3fc1a8c9c7e0edf3f7fa23f57a992bfbae7b56fd2dccf6cba",
+  "conditions_sha256": "733caf7bcf9c62f3162693363ba40d1f8a2ee07cda6929179003520d6e7282e4",
+  "families": {
+    "n": {
+      "model": "fixture_nmos",
+      "lifecycle_sha256": "e9be404eec0948088a42703bc5b7ac0878e66a0e1536ba06be671e676b36b96c",
+      "constraints_sha256": "6188d686e419a266388f653a294389c7563d59ed14b6ae30e38eceb5d0fd0aed",
+      "w_bounds": {
+        "minimum": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "maximum": {
+          "value": "3000",
+          "unit": "nm"
+        },
+        "grid_step": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "grid_origin_nm": "100"
+      },
+      "l_bounds": {
+        "minimum": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "maximum": {
+          "value": "500",
+          "unit": "nm"
+        },
+        "grid_step": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "grid_origin_nm": "100"
+      },
+      "multipliers": [
+        1,
+        2
+      ],
+      "fingers": [
+        1
+      ]
+    },
+    "p": {
+      "model": "fixture_pmos",
+      "lifecycle_sha256": "e9be404eec0948088a42703bc5b7ac0878e66a0e1536ba06be671e676b36b96c",
+      "constraints_sha256": "6188d686e419a266388f653a294389c7563d59ed14b6ae30e38eceb5d0fd0aed",
+      "w_bounds": {
+        "minimum": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "maximum": {
+          "value": "3000",
+          "unit": "nm"
+        },
+        "grid_step": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "grid_origin_nm": "100"
+      },
+      "l_bounds": {
+        "minimum": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "maximum": {
+          "value": "500",
+          "unit": "nm"
+        },
+        "grid_step": {
+          "value": "100",
+          "unit": "nm"
+        },
+        "grid_origin_nm": "100"
+      },
+      "multipliers": [
+        1,
+        2
+      ],
+      "fingers": [
+        1
+      ]
+    }
+  },
+  "devices": {
+    "MN": {
+      "family": "n",
+      "group": "pull-down",
+      "terminals": [
+        "out",
+        "in",
+        "vss",
+        "vss"
+      ],
+      "before": {
+        "w_nm": 1000,
+        "fw_nm": 1000,
+        "l_nm": 200,
+        "m": 1,
+        "fingers": 1
+      }
+    },
+    "MP": {
+      "family": "p",
+      "group": "pull-up",
+      "terminals": [
+        "out",
+        "in",
+        "vdd",
+        "vdd"
+      ],
+      "before": {
+        "w_nm": 1500,
+        "fw_nm": 1500,
+        "l_nm": 200,
+        "m": 1,
+        "fingers": 1
+      }
+    }
+  },
+  "variables": [
+    {
+      "name": "pull-down-w",
+      "axis": "w_nm",
+      "levels": [
+        800,
+        900,
+        1000,
+        1100,
+        1200
+      ],
+      "baseline": 1000,
+      "targets": [
+        {
+          "device": "MN"
+        }
+      ],
+      "initial_direction": 1,
+      "op_key": "mn-id",
+      "expected_effect": "Probe pull-down strength near the current DC point.",
+      "risk": "DC switching voltage and power may change.",
+      "op_pivot": 2e-05
+    },
+    {
+      "name": "pull-up-w",
+      "axis": "w_nm",
+      "levels": [
+        1300,
+        1400,
+        1500,
+        1600,
+        1700
+      ],
+      "baseline": 1500,
+      "targets": [
+        {
+          "device": "MP"
+        }
+      ],
+      "initial_direction": -1,
+      "op_key": "mp-id",
+      "expected_effect": "Probe pull-up strength near the current DC point.",
+      "risk": "AC bandwidth can move with load capacitance.",
+      "op_pivot": 2e-05
+    }
+  ],
+  "metrics": [
+    {
+      "name": "gain-db",
+      "phase": "ac",
+      "unit": "dB",
+      "meaningful_change": 0.01,
+      "goal": {
+        "metric_id": "gain-db",
+        "unit": "dB",
+        "objective": "maximize"
+      }
+    },
+    {
+      "name": "bandwidth-hz",
+      "phase": "ac",
+      "unit": "Hz",
+      "meaningful_change": 1000,
+      "goal": {
+        "metric_id": "bandwidth-hz",
+        "unit": "Hz",
+        "objective": "maximize"
+      }
+    },
+    {
+      "name": "unity-hz",
+      "phase": "ac",
+      "unit": "Hz",
+      "meaningful_change": 50000,
+      "goal": {
+        "metric_id": "unity-hz",
+        "unit": "Hz",
+        "objective": "maximize"
+      }
+    },
+    {
+      "name": "power-w",
+      "phase": "dc",
+      "unit": "W",
+      "meaningful_change": 1e-08,
+      "goal": {
+        "metric_id": "power-w",
+        "unit": "W",
+        "objective": "minimize"
+      }
+    },
+    {
+      "name": "vout-v",
+      "phase": "dc",
+      "unit": "V",
+      "meaningful_change": 0,
+      "goal": {
+        "metric_id": "vout-v",
+        "unit": "V",
+        "required": {
+          "comparison": "range",
+          "target": "0.2",
+          "upper_target": "0.8"
+        }
+      }
+    }
+  ],
+  "round_size": 2
+}
