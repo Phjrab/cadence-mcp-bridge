@@ -230,10 +230,14 @@ def reader(job_root, analysis, registration, operation_id, plan_sha, input_sha, 
         raise ValueError("native_render_analysis")
     nodes, sources = registration["nodes"], registration["sources"]
     maximum = registration["maximum_samples"]
-    if type(maximum) not in INTEGERS or not 2 <= maximum <= 256:
+    if type(maximum) not in INTEGERS or not 2 <= maximum <= (4096 if version == 3 else 256):
         raise ValueError("native_render_sample_bound")
     if (
-        not 1 <= len(nodes) <= 8 or len(sources) > 8 or version not in (1, 2)
+        not 1 <= len(nodes) <= 8 or len(sources) > 8 or version not in (1, 2, 3)
+        or (version == 3 and (
+            analysis != "tran" or maximum <= 256 or len(nodes) + len(sources) > 6
+            or any(source["role"] != "supply" for source in sources)
+        ))
         or (version == 1 and analysis != "dc" and sources)
         or (version == 2 and (
             analysis != "tran" or not 1 <= len(sources) <= 6
@@ -252,7 +256,35 @@ def reader(job_root, analysis, registration, operation_id, plan_sha, input_sha, 
         "  unless(selectResult('" + result + ") close(port) exit(1))",
         '  fprintf(port "' + header + '\\n")',
     ]
-    if analysis == "dc":
+    if version == 3:
+        # Preserve every real value on the original shared PSF axis in one row.
+        # The legacy frame-size and native result transport caps still apply.
+        lines += ["  let((axes series n value)", "    axes=nil series=nil"]
+        picks = [(selector(node["selector"]), False) for node in nodes]
+        picks += [(selector(source["current_selector"], True), True) for source in sources]
+        for picked, current in picks:
+            fallback = picked[1:-5] + ":p" if current else picked[1:]
+            lines += [
+                '    wave=mcpGenericData("' + picked + '" "' + fallback + '")',
+                "    unless(wave && drIsWaveform(wave) close(port) exit(1))",
+                "    xVec=drGetWaveformXVec(wave) yVec=drGetWaveformYVec(wave)",
+                "    n=drVectorLength(xVec)",
+                "    unless(n>=2 && n<=" + str(maximum) + " && n==drVectorLength(yVec)"
+                " && (!count || count==n) close(port) exit(1))",
+                "    count=n axes=cons(xVec axes) series=cons(yVec series)",
+            ]
+        lines += [
+            "    axes=reverse(axes) series=reverse(series)",
+            "    for(index 0 sub1(count)",
+            "      axis=drGetElem(car(axes) index)",
+            '      fprintf(port "T|%.17g" axis)',
+            "      foreach(xVec axes unless(drGetElem(xVec index)==axis close(port) exit(1)))",
+            "      foreach(yVec series value=drGetElem(yVec index)",
+            "        unless(numberp(value) && imag(value)==0 close(port) exit(1))",
+            '        fprintf(port "|%.17g" real(value)))',
+            '      fprintf(port "\\n")))',
+        ]
+    elif analysis == "dc":
         for node in nodes:
             name = logical(node["logical_id"])
             selected = selector(node["selector"])
@@ -562,6 +594,63 @@ def partition_input(data):
     if scopes:
         raise ValueError("spectre_scope_unsupported")
     return parameters, includes, analyses, static
+
+
+def tran_supply_saves(data, registration):
+    """Ensure v2 transient input explicitly saves registered supply currents."""
+    if registration.get("schema_version", 1) != 2:
+        return data
+    _, _, analyses, static = partition_input(data)
+    if len(analyses) != 1 or analyses[0][0] != "tran":
+        raise ValueError("spectre_supply_save_requires_tran")
+    top_level = []
+    depth = 0
+    for line in static:
+        if line.startswith(("subckt ", "inline subckt ")):
+            depth += 1
+        elif line == "ends" or line.startswith("ends "):
+            depth -= 1
+        elif not depth:
+            top_level.append(line)
+    node_names = {}
+    for row in registration["nodes"]:
+        name = selector(row["selector"])[1:]
+        node_names[logical(row["logical_id"])] = name
+    sources = registration["sources"]
+    if not 1 <= len(sources) <= 6:
+        raise ValueError("spectre_supply_save_inventory")
+    saved = set(token for line in top_level if line.startswith("save ")
+                for token in line.split()[1:])
+    branches = []
+    for source in sources:
+        selected = selector(source["current_selector"], True)[1:-len("/PLUS")]
+        identifier(selected)
+        if (source["role"] != "supply" or source["current_convention"] !=
+                "positive_into_source_positive_terminal_A"):
+            raise ValueError("spectre_supply_save_convention")
+        terminals = []
+        for end in ("positive_node", "negative_node"):
+            logical_id = source[end]
+            name = "0" if logical_id is None else node_names.get(logical_id)
+            if not matches(r"^[A-Za-z0-9_#][A-Za-z0-9_#.-]{0,127}$", name):
+                raise ValueError("spectre_supply_save_terminal")
+            terminals.append(name)
+        prefix = selected + " (" + " ".join(terminals) + ") vsource "
+        instances = [line for line in top_level if line.startswith(selected + " ")]
+        if len(instances) != 1 or not instances[0].startswith(prefix):
+            raise ValueError("spectre_supply_save_source_binding")
+        options = analysis_options(instances[0][len(prefix):])
+        if set(options) != set(("dc", "type")) or options["type"] != "dc":
+            raise ValueError("spectre_supply_save_source_binding")
+        branch = selected + ":p"
+        if branch in branches:
+            raise ValueError("spectre_supply_save_duplicate_source")
+        branches.append(branch)
+    missing = [branch for branch in branches if branch not in saved]
+    if not missing:
+        return data
+    separator = b"" if data.endswith(b"\n") else b"\n"
+    return data + separator + ("save " + " ".join(missing) + "\n").encode("ascii")
 
 
 def effective_input(data, expected_parameters, expected_includes, inputs, static_sha):

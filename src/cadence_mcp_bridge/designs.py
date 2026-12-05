@@ -36,7 +36,7 @@ LogicalId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$", max_length=6
 BindingName = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_#-]{0,63}$", max_length=64)]
 Analysis = Literal["dc", "ac", "tran"]
 Ids = Annotated[tuple[LogicalId, ...], Field(max_length=32)]
-REGISTRY_LIMIT = 65_536
+REGISTRY_LIMIT = 73_728
 
 
 class DesignRejected(ValueError):
@@ -268,6 +268,9 @@ class DesignAnalysisRegistry(AnalysisRegistryBase):
 
 class DesignMeasurementRegistry(AnalysisRegistryBase):
     schema_version: Literal[4]
+    designs: Annotated[tuple[DesignProfile, ...], Field(max_length=37)]
+    variable_sets: Annotated[tuple[DesignVariables, ...], Field(max_length=37)]
+    analysis_contracts: Annotated[tuple[AnalysisContract, ...], Field(max_length=52)]
     measurement_contracts: Annotated[tuple[RegisteredMeasurement, ...], Field(max_length=512)]
 
     @model_validator(mode="after")

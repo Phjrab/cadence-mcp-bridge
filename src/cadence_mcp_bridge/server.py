@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sys
 from collections.abc import Awaitable
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -143,6 +142,7 @@ from cadence_mcp_bridge.specifications import (
     SpecificationSelection,
 )
 from cadence_mcp_bridge.ssh_backend import OpenSshBackend
+from cadence_mcp_bridge.stdio import run_stdio_server as run_stdio_server
 from cadence_mcp_bridge.storage import (
     CleanupOutcome,
     CleanupPlan,
@@ -1596,10 +1596,17 @@ def create_default_server(
     retained_amp_pm0: tuple[Path, str] | None = None,
     fixed_amp_pm0: bool = False,
     retained_device_op: bool = False,
+    fixed_research_analysis: tuple[Path, str] | None = None,
+    registered_research_generation: tuple[Path, str] | None = None,
+    registered_mos_edit: bool = False,
 ) -> MCPServer:
-    if (fixed_amp_pm0 or retained_device_op) and (
+    dedicated = sum((
+        fixed_amp_pm0, retained_device_op, fixed_research_analysis is not None,
+        registered_research_generation is not None, registered_mos_edit,
+    ))
+    if dedicated and (
         not operator_mode or retained_amp_comparison or retained_amp_pm0
-        or (fixed_amp_pm0 and retained_device_op)
+        or dedicated != 1
     ):
         raise ConfigurationError("Dedicated tools require a dedicated operator launch")
     config = (
@@ -1610,6 +1617,27 @@ def create_default_server(
         )
     )
     if config.runtime_mode == "operator":
+        if registered_mos_edit:
+            from cadence_mcp_bridge.registered_mos_edit_server import (
+                create_registered_mos_edit_server,
+            )
+
+            return create_registered_mos_edit_server(config)
+
+        if registered_research_generation is not None:
+            from cadence_mcp_bridge.research_generation_adapter import (
+                create_research_generation_server,
+            )
+
+            return create_research_generation_server(config, *registered_research_generation)
+
+        if fixed_research_analysis is not None:
+            from cadence_mcp_bridge.fixed_research_analysis_server import (
+                create_fixed_research_analysis_server,
+            )
+
+            return create_fixed_research_analysis_server(config, *fixed_research_analysis)
+
         if fixed_amp_pm0:
             from cadence_mcp_bridge.amplifier_pm0_execution_server import (
                 create_fixed_amp_pm0_server,
@@ -1673,20 +1701,3 @@ def create_default_server(
             amplifier_specifications=amplifier_specs,
         )
     )
-
-
-def run_stdio_server(
-    *, operator_mode: bool = False, retained_amp_comparison: tuple[Path, str] | None = None,
-    retained_amp_pm0: tuple[Path, str] | None = None,
-    fixed_amp_pm0: bool = False,
-    retained_device_op: bool = False,
-) -> None:
-    """Run locally over stdio; all application logging is directed to stderr."""
-
-    logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
-    create_default_server(
-        operator_mode=operator_mode, retained_amp_comparison=retained_amp_comparison,
-        retained_amp_pm0=retained_amp_pm0,
-        fixed_amp_pm0=fixed_amp_pm0,
-        retained_device_op=retained_device_op,
-    ).run("stdio")

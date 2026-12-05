@@ -30,6 +30,7 @@ def fixture(tmp_path: Path) -> Path:
         "src/cadence_mcp_bridge/__init__.py",
         "src/cadence_mcp_bridge/models.py",
         "src/cadence_mcp_bridge/measurement_models.py",
+        "docs/schemas/paper-tran-workflow-v1.schema.json",
         "docs/contracts/MCP_FRESH_POLICY_CONSUMER_V1_SNAPSHOT.json",
         "docs/contracts/MCP_STANDARD_VM_RESOURCE_CONSUMER_V2_SNAPSHOT.json",
         "docs/contracts/MCP_V1_COMPATIBILITY_SNAPSHOT.json",
@@ -250,11 +251,37 @@ async def test_current_fresh_output_drift_and_historical_substitution_rejected(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("maximum", [17_381_195_776, 17_632_854_016, 17_767_071_745])
+@pytest.mark.parametrize(
+    "maximum",
+    [
+        17_381_195_776, 17_632_854_016, 17_767_071_744, 17_767_071_745,
+        18_169_724_928, 18_183_356_415, 18_183_356_416, 18_183_356_417,
+        18_200_133_631, 18_200_133_632, 18_200_133_633,
+        18_222_153_727, 18_222_153_728, 18_222_153_729,
+        18_289_262_591, 18_289_262_592, 18_289_262_593,
+        18_293_456_895, 18_293_456_896, 18_293_456_897,
+        18_302_894_079, 18_302_894_080, 18_302_894_081,
+        18_312_331_263, 18_312_331_264, 18_312_331_265,
+        18_316_525_567, 18_316_525_568, 18_316_525_569,
+        18_337_497_087, 18_337_497_088, 18_337_497_089,
+        18_341_691_391, 18_341_691_393,
+    ],
+)
 async def test_current_storage_ceiling_rejects_stale_and_unreviewed_maximum(maximum: int) -> None:
     schemas = await audit.inventory()
     storage_summary = schemas["cadence_storage_summary"]
     storage_summary["outputSchema"]["properties"]["result_ceiling_bytes"]["maximum"] = maximum
+    with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
+        audit.inspect(ROOT, schemas)
+
+
+@pytest.mark.asyncio
+async def test_current_storage_ceiling_does_not_allow_other_output_drift() -> None:
+    schemas = await audit.inventory()
+    properties = schemas["cadence_storage_summary"]["outputSchema"]["properties"]
+    ceiling = properties["result_ceiling_bytes"]
+    assert ceiling["maximum"] == 18_341_691_392
+    ceiling["minimum"] = 0
     with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
         audit.inspect(ROOT, schemas)
 

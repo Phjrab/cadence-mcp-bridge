@@ -13,8 +13,8 @@ from cadence_mcp_bridge.cmos_delay import _crossings
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.generic_measurements import MAX_SAMPLES, SourceSignal
 from cadence_mcp_bridge.native_service import NativeOperationQuery, NativeOperationService
-from cadence_mcp_bridge.operator_operations import OperationRejected
-from cadence_mcp_bridge.result_reports import make_report
+from cadence_mcp_bridge.operator_operations import DurableOperation, OperationRejected
+from cadence_mcp_bridge.result_reports import ResultReport, make_report
 from cadence_mcp_bridge.variable_contracts import LogicalId, VariableModel, canonical_digest
 
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -46,8 +46,21 @@ class TransientDelay(VariableModel):
     response: TransientEdge
 
 
+class TransientSlewThresholds(VariableModel):
+    lower_v: Finite
+    upper_v: Finite
+    direction: Literal["rising", "falling"]
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.lower_v >= self.upper_v:
+            raise ValueError("slew thresholds must be strictly increasing")
+        return self
+
+
 class TransientSlew(VariableModel):
     signal: LogicalId
+    thresholds: TransientSlewThresholds | None = None
 
 
 class TransientSettling(VariableModel):
@@ -91,7 +104,11 @@ class _CurrentPoint(VariableModel):
 
 _Wave = Annotated[list[_Point], Field(min_length=2, max_length=MAX_SAMPLES)]
 _Waves = TypeAdapter(dict[LogicalId, _Wave])
-_CurrentWave = Annotated[list[_CurrentPoint], Field(min_length=2, max_length=MAX_SAMPLES)]
+_DenseWave = Annotated[list[_Point], Field(min_length=2, max_length=4096)]
+_DenseWaves: TypeAdapter[dict[str, list[_Point]]] = TypeAdapter(
+    Annotated[dict[LogicalId, _DenseWave], Field(max_length=6)]
+)
+_CurrentWave = Annotated[list[_CurrentPoint], Field(min_length=2, max_length=4096)]
 
 
 class TransientSupplyEvidence(VariableModel):
@@ -156,6 +173,37 @@ def _delay(
     )
 
 
+def _threshold_slew(
+    axis: list[float], values: list[float], window: TransientWindow, spec: TransientSlewThresholds,
+) -> dict[str, Any]:
+    selected = []
+    levels = (spec.lower_v, spec.upper_v)
+    if spec.direction == "falling":
+        levels = levels[::-1]
+    for threshold in levels:
+        try:
+            eligible = [point for point in _crossings(axis, values, threshold)
+                        if window.start_s <= point.time_s <= window.stop_s]
+        except ValueError:
+            return _metric("V/s", "ambiguous_threshold_contact")
+        if not eligible:
+            return _metric("V/s", "edge_missing")
+        if len(eligible) != 1 or eligible[0].direction != spec.direction:
+            return _metric("V/s", "ambiguous_edges")
+        selected.append(eligible[0])
+    start, stop = selected
+    elapsed = stop.time_s - start.time_s
+    if elapsed <= 0:
+        return _metric("V/s", "invalid_threshold_crossing_order")
+    if start.bracket_s == stop.bracket_s:
+        return _metric("V/s", "insufficient_threshold_resolution")
+    return _metric(
+        "V/s", None, (levels[1] - levels[0]) / elapsed,
+        method="signed_slope_between_threshold_crossings",
+        start=start.model_dump(mode="json"), stop=stop.model_dump(mode="json"),
+    )
+
+
 def _settling(
     axis: list[float], series: list[float], window: TransientWindow, spec: TransientSettling,
 ) -> dict[str, Any]:
@@ -166,15 +214,20 @@ def _settling(
     if outside and outside[-1] == len(times) - 1:
         return _metric("s", "outside_tolerance_at_window_end")
     entry = times[0]
+    entry_bracket = None
     if outside:
         i = outside[-1]
         boundary = spec.target_v + math.copysign(spec.tolerance_v, values[i] - spec.target_v)
         weight = (boundary - values[i]) / (values[i + 1] - values[i])
         entry = times[i] + weight * (times[i + 1] - times[i])
+        entry_bracket = [
+            axis[bisect_right(axis, times[i]) - 1], axis[bisect_left(axis, times[i + 1])]
+        ]
     hold = times[-1] - entry
     if hold < spec.minimum_hold_s:
         return _metric("s", "insufficient_hold_duration", observed_hold_s=hold)
-    return _metric("s", None, entry - window.start_s, entry_s=entry, observed_hold_s=hold,
+    return _metric("s", None, entry - window.start_s, entry_s=entry, entry_bracket_s=entry_bracket,
+                   observed_hold_s=hold,
                    method="last_band_entry_held_through_window_end_piecewise_linear")
 
 
@@ -272,6 +325,14 @@ def evaluate_research_transient(
     waves = _Waves.validate_python(waveforms)
     if sum(map(len, waves.values())) > 1536:
         raise OperationRejected("research_transient_waveforms_exceed_limit")
+    return _evaluate_samples(query, waves, sample_kind, supply)
+
+
+def _evaluate_samples(
+    query: ResearchTransientQuery, waves: dict[str, list[_Point]],
+    sample_kind: Literal["NATIVE_SAVED_VECTOR", "DISPLAY_DOWNSAMPLED", "UNVERIFIED"],
+    supply: TransientSupplyEvidence | None,
+) -> dict[str, Any]:
     window = query.window
     out: dict[str, Any] = {"signals": {}, "measurements": {}}
     series: dict[str, tuple[list[float], list[float], str | None]] = {}
@@ -342,9 +403,14 @@ def evaluate_research_transient(
             measurements["slew"] = _metric("V/s", reason)
         else:
             axis, values, _ = series[signal]
-            slope = (_linear_at(axis, values, window.stop_s)
-                     - _linear_at(axis, values, window.start_s)) / (window.stop_s - window.start_s)
-            measurements["slew"] = _metric("V/s", None, slope, method="signed_window_secant")
+            if query.slew.thresholds is not None:
+                measurements["slew"] = _threshold_slew(axis, values, window, query.slew.thresholds)
+            else:
+                change = _linear_at(axis, values, window.stop_s) - _linear_at(
+                    axis, values, window.start_s,
+                )
+                slope = change / (window.stop_s - window.start_s)
+                measurements["slew"] = _metric("V/s", None, slope, method="signed_window_secant")
     if query.settling:
         signal = query.settling.signal
         reason = unavailable(signal)
@@ -398,7 +464,17 @@ async def capture_research_transient(
     observed.check(record)
     if observed.progress != record.progress:
         raise OperationRejected("research_transient_terminal_identity_mismatch")
-    report = make_report(record, data)
+    return evaluate_verified_result(query, record, data, make_report(record, data))
+
+
+def evaluate_verified_result(
+    query: ResearchTransientQuery, record: DurableOperation,
+    data: dict[str, Any], report: ResultReport,
+) -> dict[str, Any]:
+    if (record.operation_id, record.plan.plan_sha256) != (
+        query.operation_id, query.expected_plan_sha256,
+    ):
+        raise OperationRejected("research_transient_saved_identity_mismatch")
     inputs = report.analysis_conditions.analysis_inputs
     if inputs.analysis != "tran":
         raise OperationRejected("research_transient_analysis_mismatch")
@@ -406,7 +482,10 @@ async def capture_research_transient(
         raise OperationRejected("research_transient_provider_boundary_missing")
     waves = data.get("tran_waveforms", {})
     inventory = {metric.signal_id: metric for metric in report.metrics if metric.kind == "first"}
-    parsed = _Waves.validate_python(waves)
+    if data.get("dense_tran_original") is True:
+        parsed = _DenseWaves.validate_python(waves)
+    else:
+        parsed = _Waves.validate_python(waves)
     for signal, points in parsed.items():
         summary = inventory.get(signal)
         if summary is None or (summary.sample_count, summary.start_s, summary.stop_s) != (
@@ -417,8 +496,8 @@ async def capture_research_transient(
         TransientSupplyEvidence.model_validate_json(_canonical(data["tran_supply_evidence"]))
         if "tran_supply_evidence" in data else None
     )
-    result = evaluate_research_transient(
-        query, waves, sample_kind="NATIVE_SAVED_VECTOR" if parsed else "UNVERIFIED", supply=supply,
+    result = _evaluate_samples(
+        query, parsed, "NATIVE_SAVED_VECTOR" if parsed else "UNVERIFIED", supply,
     )
     if supply is not None:
         result["tran_supply_evidence_sha256"] = canonical_digest(supply)
