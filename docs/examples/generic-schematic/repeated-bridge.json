@@ -1,0 +1,815 @@
+{
+  "schema_version": 1,
+  "operation_id": "ca1b1972-dcad-4d83-b271-61bd3a4975d3",
+  "definition": {
+    "binding": {
+      "workspace_id": "sigmadelta",
+      "design_id": "repeated-bridge",
+      "revision_id": "q1",
+      "source_baseline_sha256": "8e72eb6fb76ee12a77d41cefcf46b995060f31a1e8d27448800339019e9e11f2"
+    },
+    "source": {
+      "reference": "bridge-design-basis.md",
+      "status": "confirmed",
+      "sha256": "8e72eb6fb76ee12a77d41cefcf46b995060f31a1e8d27448800339019e9e11f2"
+    },
+    "dut": "GsSenseArrayQ1",
+    "bench": "GsSenseProbeTbQ1",
+    "circuits": [
+      {
+        "name": "GsSenseArmQ1",
+        "nets": [
+          "excite",
+          "pick",
+          "return",
+          "tap"
+        ],
+        "instances": [
+          {
+            "kind": "resistor",
+            "name": "RFEED",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "excite"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "tap"
+              }
+            ],
+            "resistance_ohm": "2000",
+            "primitive_cdf_sha256": "2a3c3932c4896292f3736ef57324002857a90d2181c1c6c65359e57545a72bb9"
+          },
+          {
+            "kind": "resistor",
+            "name": "RTAP",
+            "placement": {
+              "origin": {
+                "x": "3.5625",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "tap"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "pick"
+              }
+            ],
+            "resistance_ohm": "1000",
+            "primitive_cdf_sha256": "2a3c3932c4896292f3736ef57324002857a90d2181c1c6c65359e57545a72bb9"
+          },
+          {
+            "kind": "resistor",
+            "name": "RRET",
+            "placement": {
+              "origin": {
+                "x": "3.5625",
+                "y": "-1.8125"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "pick"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "return"
+              }
+            ],
+            "resistance_ohm": "2000",
+            "primitive_cdf_sha256": "2a3c3932c4896292f3736ef57324002857a90d2181c1c6c65359e57545a72bb9"
+          }
+        ],
+        "ports": [
+          {
+            "name": "excite",
+            "net": "excite",
+            "direction": "input",
+            "origin": {
+              "x": "-1.75",
+              "y": "-0.875"
+            }
+          },
+          {
+            "name": "pick",
+            "net": "pick",
+            "direction": "output",
+            "origin": {
+              "x": "6.375",
+              "y": "-0.875"
+            }
+          },
+          {
+            "name": "return",
+            "net": "return",
+            "direction": "inputOutput",
+            "origin": {
+              "x": "2.3125",
+              "y": "-3.1875"
+            }
+          }
+        ],
+        "symbol": {
+          "lower_left": {
+            "x": "-1",
+            "y": "-1"
+          },
+          "upper_right": {
+            "x": "1",
+            "y": "1"
+          },
+          "pins": [
+            {
+              "port": "excite",
+              "origin": {
+                "x": "-1",
+                "y": "0"
+              }
+            },
+            {
+              "port": "pick",
+              "origin": {
+                "x": "1",
+                "y": "0"
+              }
+            },
+            {
+              "port": "return",
+              "origin": {
+                "x": "0",
+                "y": "-1"
+              }
+            }
+          ]
+        },
+        "readability": {
+          "schema_version": 3,
+          "style": {
+            "grid": "0.0625",
+            "clearance": 2,
+            "text_height": 2,
+            "viewport_px": [
+              758,
+              740
+            ],
+            "min_text_px": 12,
+            "max_text_px": 20
+          },
+          "symbols": [
+            {
+              "master": "analogLib/res/symbol",
+              "bbox": [
+                -13,
+                -7,
+                10,
+                1
+              ],
+              "exact_bbox": [
+                "-0.7625",
+                "-0.4",
+                "0.5875",
+                "0.025"
+              ],
+              "pins": [
+                {
+                  "terminal": "PLUS",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "top"
+                },
+                {
+                  "terminal": "MINUS",
+                  "at": [
+                    0,
+                    -6
+                  ],
+                  "side": "bottom"
+                }
+              ],
+              "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+            }
+          ],
+          "slots": [
+            {
+              "instance": "RFEED",
+              "group": "Divider",
+              "column": 0,
+              "row": 0
+            },
+            {
+              "instance": "RTAP",
+              "group": "Divider",
+              "column": 1,
+              "row": 0
+            },
+            {
+              "instance": "RRET",
+              "group": "Return",
+              "column": 1,
+              "row": 1
+            }
+          ],
+          "port_sides": {
+            "excite": "left",
+            "pick": "right",
+            "return": "bottom"
+          },
+          "label_nets": [],
+          "passive_values": true,
+          "port_symbol": {
+            "master": "basic/iopin/symbol",
+            "bbox": [
+              -2,
+              -1,
+              2,
+              5
+            ],
+            "exact_bbox": [
+              "-0.1125",
+              "-0.0625",
+              "0.1125",
+              "0.25625"
+            ],
+            "pins": [
+              {
+                "terminal": "iopin",
+                "at": [
+                  0,
+                  0
+                ],
+                "side": "right"
+              }
+            ],
+            "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+          }
+        }
+      },
+      {
+        "name": "GsSenseArrayQ1",
+        "nets": [
+          "common",
+          "drive_hi",
+          "drive_lo",
+          "pick_a",
+          "pick_b"
+        ],
+        "instances": [
+          {
+            "kind": "child",
+            "name": "ARM_A",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "excite",
+                "net": "drive_hi"
+              },
+              {
+                "terminal": "pick",
+                "net": "pick_a"
+              },
+              {
+                "terminal": "return",
+                "net": "common"
+              }
+            ],
+            "circuit": "GsSenseArmQ1"
+          },
+          {
+            "kind": "child",
+            "name": "ARM_B",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "-4.0625"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "excite",
+                "net": "drive_lo"
+              },
+              {
+                "terminal": "pick",
+                "net": "pick_b"
+              },
+              {
+                "terminal": "return",
+                "net": "common"
+              }
+            ],
+            "circuit": "GsSenseArmQ1"
+          },
+          {
+            "kind": "resistor",
+            "name": "RDIFF",
+            "placement": {
+              "origin": {
+                "x": "4.75",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "pick_a"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "pick_b"
+              }
+            ],
+            "resistance_ohm": "10000",
+            "primitive_cdf_sha256": "2a3c3932c4896292f3736ef57324002857a90d2181c1c6c65359e57545a72bb9"
+          }
+        ],
+        "ports": [
+          {
+            "name": "drive_hi",
+            "net": "drive_hi",
+            "direction": "input",
+            "origin": {
+              "x": "-2.75",
+              "y": "0"
+            }
+          },
+          {
+            "name": "drive_lo",
+            "net": "drive_lo",
+            "direction": "input",
+            "origin": {
+              "x": "-2.75",
+              "y": "-4.0625"
+            }
+          },
+          {
+            "name": "common",
+            "net": "common",
+            "direction": "inputOutput",
+            "origin": {
+              "x": "2.8125",
+              "y": "-6.8125"
+            }
+          }
+        ],
+        "symbol": {
+          "lower_left": {
+            "x": "-1",
+            "y": "-1"
+          },
+          "upper_right": {
+            "x": "1",
+            "y": "1"
+          },
+          "pins": [
+            {
+              "port": "drive_hi",
+              "origin": {
+                "x": "-1",
+                "y": "0.5"
+              }
+            },
+            {
+              "port": "drive_lo",
+              "origin": {
+                "x": "-1",
+                "y": "-0.5"
+              }
+            },
+            {
+              "port": "common",
+              "origin": {
+                "x": "0",
+                "y": "-1"
+              }
+            }
+          ]
+        },
+        "readability": {
+          "schema_version": 3,
+          "style": {
+            "grid": "0.0625",
+            "clearance": 4,
+            "text_height": 2,
+            "viewport_px": [
+              758,
+              740
+            ],
+            "min_text_px": 12,
+            "max_text_px": 20
+          },
+          "symbols": [
+            {
+              "master": "@owned/GsSenseArmQ1/symbol",
+              "bbox": [
+                -17,
+                -17,
+                17,
+                16
+              ],
+              "exact_bbox": [
+                "-1.0625",
+                "-1.0625",
+                "1.0625",
+                "1"
+              ],
+              "pins": [
+                {
+                  "terminal": "excite",
+                  "at": [
+                    -16,
+                    0
+                  ],
+                  "side": "left"
+                },
+                {
+                  "terminal": "pick",
+                  "at": [
+                    16,
+                    0
+                  ],
+                  "side": "right"
+                },
+                {
+                  "terminal": "return",
+                  "at": [
+                    0,
+                    -16
+                  ],
+                  "side": "bottom"
+                }
+              ],
+              "evidence_sha256": "03af31ba351a6ceaee2ba68aaaf97cd63456bab9cea68c4c12cdeb7951b54c0a"
+            },
+            {
+              "master": "analogLib/res/symbol",
+              "bbox": [
+                -13,
+                -7,
+                10,
+                1
+              ],
+              "exact_bbox": [
+                "-0.7625",
+                "-0.4",
+                "0.5875",
+                "0.025"
+              ],
+              "pins": [
+                {
+                  "terminal": "PLUS",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "top"
+                },
+                {
+                  "terminal": "MINUS",
+                  "at": [
+                    0,
+                    -6
+                  ],
+                  "side": "bottom"
+                }
+              ],
+              "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+            }
+          ],
+          "slots": [
+            {
+              "instance": "ARM_A",
+              "group": "High_arm",
+              "column": 0,
+              "row": 0
+            },
+            {
+              "instance": "ARM_B",
+              "group": "Low_arm",
+              "column": 0,
+              "row": 1
+            },
+            {
+              "instance": "RDIFF",
+              "group": "Bridge",
+              "column": 1,
+              "row": 0
+            }
+          ],
+          "port_sides": {
+            "drive_hi": "left",
+            "drive_lo": "left",
+            "common": "bottom"
+          },
+          "label_nets": [],
+          "passive_values": true,
+          "port_symbol": {
+            "master": "basic/iopin/symbol",
+            "bbox": [
+              -2,
+              -1,
+              2,
+              5
+            ],
+            "exact_bbox": [
+              "-0.1125",
+              "-0.0625",
+              "0.1125",
+              "0.25625"
+            ],
+            "pins": [
+              {
+                "terminal": "iopin",
+                "at": [
+                  0,
+                  0
+                ],
+                "side": "right"
+              }
+            ],
+            "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+          },
+          "port_anchors": {
+            "drive_lo": "ARM_B",
+            "drive_hi": "ARM_A"
+          }
+        }
+      },
+      {
+        "name": "GsSenseProbeTbQ1",
+        "nets": [
+          "gnd!",
+          "lower",
+          "upper"
+        ],
+        "instances": [
+          {
+            "kind": "child",
+            "name": "XARRAY",
+            "placement": {
+              "origin": {
+                "x": "3.4375",
+                "y": "-2.0625"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "drive_hi",
+                "net": "upper"
+              },
+              {
+                "terminal": "drive_lo",
+                "net": "lower"
+              },
+              {
+                "terminal": "common",
+                "net": "gnd!"
+              }
+            ],
+            "circuit": "GsSenseArrayQ1"
+          },
+          {
+            "kind": "voltage",
+            "name": "VUP",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "upper"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gnd!"
+              }
+            ],
+            "dc_v": "1"
+          },
+          {
+            "kind": "voltage",
+            "name": "VLO",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "-2.0625"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "lower"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gnd!"
+              }
+            ],
+            "dc_v": ".25"
+          }
+        ],
+        "readability": {
+          "schema_version": 3,
+          "style": {
+            "grid": "0.0625",
+            "clearance": 2,
+            "text_height": 2,
+            "viewport_px": [
+              758,
+              740
+            ],
+            "min_text_px": 12,
+            "max_text_px": 20
+          },
+          "symbols": [
+            {
+              "master": "@owned/GsSenseArrayQ1/symbol",
+              "bbox": [
+                -17,
+                -17,
+                16,
+                16
+              ],
+              "exact_bbox": [
+                "-1.0625",
+                "-1.0625",
+                "1",
+                "1"
+              ],
+              "pins": [
+                {
+                  "terminal": "drive_hi",
+                  "at": [
+                    -16,
+                    8
+                  ],
+                  "side": "left"
+                },
+                {
+                  "terminal": "drive_lo",
+                  "at": [
+                    -16,
+                    -8
+                  ],
+                  "side": "left"
+                },
+                {
+                  "terminal": "common",
+                  "at": [
+                    0,
+                    -16
+                  ],
+                  "side": "bottom"
+                }
+              ],
+              "evidence_sha256": "340b655a7f09be55c52576fbb55efbf0d29d5285d5fdc776e97733f8c946057d"
+            },
+            {
+              "master": "analogLib/vdc/symbol",
+              "bbox": [
+                -13,
+                -7,
+                10,
+                1
+              ],
+              "exact_bbox": [
+                "-0.7625",
+                "-0.4",
+                "0.5875",
+                "0.025"
+              ],
+              "pins": [
+                {
+                  "terminal": "MINUS",
+                  "at": [
+                    0,
+                    -6
+                  ],
+                  "side": "bottom"
+                },
+                {
+                  "terminal": "PLUS",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "top"
+                }
+              ],
+              "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+            }
+          ],
+          "slots": [
+            {
+              "instance": "XARRAY",
+              "group": "Bridge",
+              "column": 1,
+              "row": 1
+            },
+            {
+              "instance": "VUP",
+              "group": "Stimulus",
+              "column": 0,
+              "row": 0
+            },
+            {
+              "instance": "VLO",
+              "group": "Stimulus",
+              "column": 0,
+              "row": 1
+            }
+          ],
+          "port_sides": {},
+          "label_nets": [
+            "gnd!"
+          ],
+          "passive_values": true
+        }
+      }
+    ],
+    "analyses": [
+      {
+        "kind": "dc",
+        "temperature_c": "27"
+      }
+    ]
+  },
+  "ground_net": "gnd!",
+  "corner": "NN",
+  "rules": [
+    {
+      "name": "tap_a",
+      "analysis": "dc",
+      "metric": "value",
+      "signals": [
+        "/XARRAY/ARM_A/tap"
+      ],
+      "unit": "V",
+      "minimum": 0.579645,
+      "maximum": 0.581645
+    },
+    {
+      "name": "tap_b",
+      "analysis": "dc",
+      "metric": "value",
+      "signals": [
+        "/XARRAY/ARM_B/tap"
+      ],
+      "unit": "V",
+      "minimum": 0.168355,
+      "maximum": 0.170355
+    },
+    {
+      "name": "pick_a",
+      "analysis": "dc",
+      "metric": "value",
+      "signals": [
+        "/XARRAY/pick_a"
+      ],
+      "unit": "V",
+      "minimum": 0.369968,
+      "maximum": 0.371968
+    },
+    {
+      "name": "pick_b",
+      "analysis": "dc",
+      "metric": "value",
+      "signals": [
+        "/XARRAY/pick_b"
+      ],
+      "unit": "V",
+      "minimum": 0.128032,
+      "maximum": 0.130032
+    }
+  ]
+}

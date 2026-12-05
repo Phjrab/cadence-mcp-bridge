@@ -1,0 +1,25 @@
+[
+  {
+    "candidate_id": "point-c84129549be138d1699f176492e37a790f095b7ab32533bd",
+    "round_index": 0,
+    "values": {
+      "pull-down-w": 1000,
+      "pull-up-w": 1500
+    },
+    "conditions_sha256": "733caf7bcf9c62f3162693363ba40d1f8a2ee07cda6929179003520d6e7282e4",
+    "status": "COMPLETE",
+    "metrics": {
+      "gain-db": 20.0,
+      "power-w": 1e-05,
+      "bandwidth-hz": 300000.0,
+      "unity-hz": 3000000.0,
+      "vout-v": 0.5
+    },
+    "op": {
+      "mn-id": 1e-05,
+      "mp-id": -1e-05
+    },
+    "artifact_sha256": "b08f1b93561775f4a5cf03dbe8a08ca106f916a4f7998714aa85ccb596df8f74",
+    "execution_ids": []
+  }
+]
