@@ -1,0 +1,867 @@
+{
+  "schema_version": 1,
+  "operation_id": "84283cfe-ac3b-42d4-8cde-28088d8ea2cf",
+  "definition": {
+    "binding": {
+      "workspace_id": "sigmadelta",
+      "design_id": "current-mirror",
+      "revision_id": "a1",
+      "parent_revision_id": null,
+      "parent_revision_sha256": null,
+      "source_baseline_sha256": "dac81fedc71b4586664cf75209f1d6245a9895928d0daec2ecd57d26904e9d01"
+    },
+    "source": {
+      "reference": "design-basis.md, initial engineering design and acceptance limits",
+      "status": "confirmed",
+      "sha256": "dac81fedc71b4586664cf75209f1d6245a9895928d0daec2ecd57d26904e9d01"
+    },
+    "dut": "GsMatchedMirrorA1",
+    "bench": "GsMatchedMirrorTbA1",
+    "circuits": [
+      {
+        "name": "GsMatchedMirrorA1",
+        "nets": [
+          "high",
+          "low",
+          "reference",
+          "vss"
+        ],
+        "instances": [
+          {
+            "kind": "nmos",
+            "name": "MREF",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "D",
+                "net": "reference"
+              },
+              {
+                "terminal": "G",
+                "net": "reference"
+              },
+              {
+                "terminal": "S",
+                "net": "vss"
+              },
+              {
+                "terminal": "B",
+                "net": "vss"
+              }
+            ],
+            "master": {
+              "library": "gpdk090",
+              "cell": "nmos1v",
+              "view": "symbol"
+            },
+            "master_source": {
+              "reference": "Source9 CDF V2: observed GPDK090 symbol identity and terminals",
+              "status": "confirmed",
+              "sha256": "a1ea2a0cba449f49344660dfda81d7c7d7039434d2fefd4bf87df740c14131cc"
+            },
+            "geometry": {
+              "w": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "fw": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "fingers": 1,
+              "width_meaning": "total_width",
+              "source": {
+                "reference": "Reviewed non-OTA P4 lookup: saved and independently reopened OA/CDF",
+                "status": "confirmed",
+                "sha256": "77f9b5cc4a106ce42434f311094a42bc2163e98964cbd23bbd21f16a18d43ee3"
+              },
+              "generation_observation": {
+                "cdf_sha256": "ab0e6f0cee35e12a84a17d60228709a2f925f413f59c0633fb025ab15f2871e0",
+                "junctions": {
+                  "as": "420f",
+                  "ad": "420f",
+                  "ps": "3.56u",
+                  "pd": "3.56u"
+                }
+              }
+            },
+            "spectre": {
+              "model": "gpdk090_nmos1v",
+              "width": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "source": {
+                "reference": "Reviewed non-OTA P4 independent Spectre netlist",
+                "status": "confirmed",
+                "sha256": "83a74132888e15dfe5054fec68a9b7d46db39edb88a927a46903a62d78b89e30"
+              }
+            }
+          },
+          {
+            "kind": "nmos",
+            "name": "MLOW",
+            "placement": {
+              "origin": {
+                "x": "3.75",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "D",
+                "net": "low"
+              },
+              {
+                "terminal": "G",
+                "net": "reference"
+              },
+              {
+                "terminal": "S",
+                "net": "vss"
+              },
+              {
+                "terminal": "B",
+                "net": "vss"
+              }
+            ],
+            "master": {
+              "library": "gpdk090",
+              "cell": "nmos1v",
+              "view": "symbol"
+            },
+            "master_source": {
+              "reference": "Source9 CDF V2: observed GPDK090 symbol identity and terminals",
+              "status": "confirmed",
+              "sha256": "a1ea2a0cba449f49344660dfda81d7c7d7039434d2fefd4bf87df740c14131cc"
+            },
+            "geometry": {
+              "w": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "fw": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "fingers": 1,
+              "width_meaning": "total_width",
+              "source": {
+                "reference": "Reviewed non-OTA P4 lookup: saved and independently reopened OA/CDF",
+                "status": "confirmed",
+                "sha256": "77f9b5cc4a106ce42434f311094a42bc2163e98964cbd23bbd21f16a18d43ee3"
+              },
+              "generation_observation": {
+                "cdf_sha256": "ab0e6f0cee35e12a84a17d60228709a2f925f413f59c0633fb025ab15f2871e0",
+                "junctions": {
+                  "as": "420f",
+                  "ad": "420f",
+                  "ps": "3.56u",
+                  "pd": "3.56u"
+                }
+              }
+            },
+            "spectre": {
+              "model": "gpdk090_nmos1v",
+              "width": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "source": {
+                "reference": "Reviewed non-OTA P4 independent Spectre netlist",
+                "status": "confirmed",
+                "sha256": "83a74132888e15dfe5054fec68a9b7d46db39edb88a927a46903a62d78b89e30"
+              }
+            }
+          },
+          {
+            "kind": "nmos",
+            "name": "MHIGH",
+            "placement": {
+              "origin": {
+                "x": "7.5",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "D",
+                "net": "high"
+              },
+              {
+                "terminal": "G",
+                "net": "reference"
+              },
+              {
+                "terminal": "S",
+                "net": "vss"
+              },
+              {
+                "terminal": "B",
+                "net": "vss"
+              }
+            ],
+            "master": {
+              "library": "gpdk090",
+              "cell": "nmos1v",
+              "view": "symbol"
+            },
+            "master_source": {
+              "reference": "Source9 CDF V2: observed GPDK090 symbol identity and terminals",
+              "status": "confirmed",
+              "sha256": "a1ea2a0cba449f49344660dfda81d7c7d7039434d2fefd4bf87df740c14131cc"
+            },
+            "geometry": {
+              "w": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "fw": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "fingers": 1,
+              "width_meaning": "total_width",
+              "source": {
+                "reference": "Reviewed non-OTA P4 lookup: saved and independently reopened OA/CDF",
+                "status": "confirmed",
+                "sha256": "77f9b5cc4a106ce42434f311094a42bc2163e98964cbd23bbd21f16a18d43ee3"
+              },
+              "generation_observation": {
+                "cdf_sha256": "ab0e6f0cee35e12a84a17d60228709a2f925f413f59c0633fb025ab15f2871e0",
+                "junctions": {
+                  "as": "420f",
+                  "ad": "420f",
+                  "ps": "3.56u",
+                  "pd": "3.56u"
+                }
+              }
+            },
+            "spectre": {
+              "model": "gpdk090_nmos1v",
+              "width": {
+                "value": "1.5",
+                "unit": "um"
+              },
+              "length": {
+                "value": "0.25",
+                "unit": "um"
+              },
+              "multiplier": 1,
+              "source": {
+                "reference": "Reviewed non-OTA P4 independent Spectre netlist",
+                "status": "confirmed",
+                "sha256": "83a74132888e15dfe5054fec68a9b7d46db39edb88a927a46903a62d78b89e30"
+              }
+            }
+          }
+        ],
+        "ports": [
+          {
+            "name": "reference",
+            "net": "reference",
+            "direction": "inputOutput",
+            "origin": {
+              "x": "-1.375",
+              "y": "0.0625"
+            }
+          },
+          {
+            "name": "low",
+            "net": "low",
+            "direction": "output",
+            "origin": {
+              "x": "10.875",
+              "y": "-0.375"
+            }
+          },
+          {
+            "name": "high",
+            "net": "high",
+            "direction": "output",
+            "origin": {
+              "x": "10.875",
+              "y": "0.5"
+            }
+          },
+          {
+            "name": "vss",
+            "net": "vss",
+            "direction": "inputOutput",
+            "origin": {
+              "x": "4.75",
+              "y": "-1.3125"
+            }
+          }
+        ],
+        "symbol": {
+          "lower_left": {
+            "x": "-1",
+            "y": "-1"
+          },
+          "upper_right": {
+            "x": "1",
+            "y": "1"
+          },
+          "pins": [
+            {
+              "port": "reference",
+              "origin": {
+                "x": "-1",
+                "y": "0"
+              }
+            },
+            {
+              "port": "low",
+              "origin": {
+                "x": "1",
+                "y": "0.5"
+              }
+            },
+            {
+              "port": "high",
+              "origin": {
+                "x": "1",
+                "y": "-0.5"
+              }
+            },
+            {
+              "port": "vss",
+              "origin": {
+                "x": "0",
+                "y": "-1"
+              }
+            }
+          ]
+        },
+        "readability": {
+          "schema_version": 3,
+          "style": {
+            "grid": "0.0625",
+            "clearance": 2,
+            "text_height": 2,
+            "viewport_px": [
+              758,
+              740
+            ],
+            "min_text_px": 12,
+            "max_text_px": 20
+          },
+          "symbols": [
+            {
+              "master": "gpdk090/nmos1v/symbol",
+              "bbox": [
+                -7,
+                -6,
+                13,
+                5
+              ],
+              "exact_bbox": [
+                "-0.425",
+                "-0.3625",
+                "0.8",
+                "0.28125"
+              ],
+              "pins": [
+                {
+                  "terminal": "S",
+                  "at": [
+                    4,
+                    -3
+                  ],
+                  "side": "bottom"
+                },
+                {
+                  "terminal": "G",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "left"
+                },
+                {
+                  "terminal": "B",
+                  "at": [
+                    4,
+                    0
+                  ],
+                  "side": "right"
+                },
+                {
+                  "terminal": "D",
+                  "at": [
+                    4,
+                    3
+                  ],
+                  "side": "top"
+                }
+              ],
+              "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+            }
+          ],
+          "slots": [
+            {
+              "instance": "MREF",
+              "group": "Reference",
+              "column": 0,
+              "row": 0
+            },
+            {
+              "instance": "MLOW",
+              "group": "Branches",
+              "column": 1,
+              "row": 0
+            },
+            {
+              "instance": "MHIGH",
+              "group": "Branches",
+              "column": 2,
+              "row": 0
+            }
+          ],
+          "port_sides": {
+            "reference": "left",
+            "low": "right",
+            "high": "right",
+            "vss": "bottom"
+          },
+          "label_nets": [],
+          "passive_values": true,
+          "port_symbol": {
+            "master": "basic/iopin/symbol",
+            "bbox": [
+              -2,
+              -1,
+              2,
+              5
+            ],
+            "exact_bbox": [
+              "-0.1125",
+              "-0.0625",
+              "0.1125",
+              "0.25625"
+            ],
+            "pins": [
+              {
+                "terminal": "iopin",
+                "at": [
+                  0,
+                  0
+                ],
+                "side": "right"
+              }
+            ],
+            "evidence_sha256": "7d24dbc88c3768671c72895b0b8632f18716c792fa5152851ea5e30ee4367be0"
+          }
+        }
+      },
+      {
+        "name": "GsMatchedMirrorTbA1",
+        "nets": [
+          "gate_bias",
+          "gnd!",
+          "load_a",
+          "load_b",
+          "vdd"
+        ],
+        "instances": [
+          {
+            "kind": "child",
+            "name": "XCORE",
+            "placement": {
+              "origin": {
+                "x": "3.625",
+                "y": "-2.4375"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "reference",
+                "net": "gate_bias"
+              },
+              {
+                "terminal": "low",
+                "net": "load_a"
+              },
+              {
+                "terminal": "high",
+                "net": "load_b"
+              },
+              {
+                "terminal": "vss",
+                "net": "gnd!"
+              }
+            ],
+            "circuit": "GsMatchedMirrorA1"
+          },
+          {
+            "kind": "voltage",
+            "name": "VSUP",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "vdd"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gnd!"
+              }
+            ],
+            "dc_v": "1"
+          },
+          {
+            "kind": "current",
+            "name": "ISET",
+            "placement": {
+              "origin": {
+                "x": "0",
+                "y": "-2.4375"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "vdd"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gate_bias"
+              }
+            ],
+            "primitive_cdf_sha256": "2a3c3932c4896292f3736ef57324002857a90d2181c1c6c65359e57545a72bb9",
+            "dc_a": "1e-5"
+          },
+          {
+            "kind": "voltage",
+            "name": "VLOW",
+            "placement": {
+              "origin": {
+                "x": "7.625",
+                "y": "0"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "load_a"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gnd!"
+              }
+            ],
+            "dc_v": "0.45"
+          },
+          {
+            "kind": "voltage",
+            "name": "VHIGH",
+            "placement": {
+              "origin": {
+                "x": "7.625",
+                "y": "-4.875"
+              },
+              "orientation": "R0"
+            },
+            "links": [
+              {
+                "terminal": "PLUS",
+                "net": "load_b"
+              },
+              {
+                "terminal": "MINUS",
+                "net": "gnd!"
+              }
+            ],
+            "dc_v": "0.75"
+          }
+        ],
+        "readability": {
+          "schema_version": 3,
+          "style": {
+            "grid": "0.0625",
+            "clearance": 2,
+            "text_height": 2,
+            "viewport_px": [
+              758,
+              740
+            ],
+            "min_text_px": 12,
+            "max_text_px": 20
+          },
+          "symbols": [
+            {
+              "master": "@owned/GsMatchedMirrorA1/symbol",
+              "bbox": [
+                -17,
+                -17,
+                17,
+                16
+              ],
+              "exact_bbox": [
+                "-1.0625",
+                "-1.0625",
+                "1.0625",
+                "1"
+              ],
+              "pins": [
+                {
+                  "terminal": "reference",
+                  "at": [
+                    -16,
+                    0
+                  ],
+                  "side": "left"
+                },
+                {
+                  "terminal": "low",
+                  "at": [
+                    16,
+                    8
+                  ],
+                  "side": "right"
+                },
+                {
+                  "terminal": "high",
+                  "at": [
+                    16,
+                    -8
+                  ],
+                  "side": "right"
+                },
+                {
+                  "terminal": "vss",
+                  "at": [
+                    0,
+                    -16
+                  ],
+                  "side": "bottom"
+                }
+              ],
+              "evidence_sha256": "1a88be7e3c7b5445984a6a470bcdc49a05d7798dc364f76331b25a26198897ac"
+            },
+            {
+              "master": "analogLib/idc/symbol",
+              "bbox": [
+                -12,
+                -7,
+                10,
+                1
+              ],
+              "exact_bbox": [
+                "-0.73125",
+                "-0.4",
+                "0.5875",
+                "0.025"
+              ],
+              "pins": [
+                {
+                  "terminal": "MINUS",
+                  "at": [
+                    0,
+                    -6
+                  ],
+                  "side": "bottom"
+                },
+                {
+                  "terminal": "PLUS",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "top"
+                }
+              ],
+              "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+            },
+            {
+              "master": "analogLib/vdc/symbol",
+              "bbox": [
+                -13,
+                -7,
+                10,
+                1
+              ],
+              "exact_bbox": [
+                "-0.7625",
+                "-0.4",
+                "0.5875",
+                "0.025"
+              ],
+              "pins": [
+                {
+                  "terminal": "MINUS",
+                  "at": [
+                    0,
+                    -6
+                  ],
+                  "side": "bottom"
+                },
+                {
+                  "terminal": "PLUS",
+                  "at": [
+                    0,
+                    0
+                  ],
+                  "side": "top"
+                }
+              ],
+              "evidence_sha256": "878b5ba1f9f8ce74a4033b65072ec303335733627663418aadcd56727f9436f4"
+            }
+          ],
+          "slots": [
+            {
+              "instance": "XCORE",
+              "group": "Mirror",
+              "column": 1,
+              "row": 1
+            },
+            {
+              "instance": "ISET",
+              "group": "Reference",
+              "column": 0,
+              "row": 1
+            },
+            {
+              "instance": "VLOW",
+              "group": "Drain_bench",
+              "column": 2,
+              "row": 0
+            },
+            {
+              "instance": "VHIGH",
+              "group": "Drain_bench",
+              "column": 2,
+              "row": 2
+            },
+            {
+              "instance": "VSUP",
+              "group": "Supply",
+              "column": 0,
+              "row": 0
+            }
+          ],
+          "port_sides": {},
+          "label_nets": [
+            "gnd!",
+            "vdd"
+          ],
+          "passive_values": true
+        }
+      }
+    ],
+    "analyses": [
+      {
+        "kind": "dc",
+        "temperature_c": "27"
+      }
+    ],
+    "observations": [
+      {
+        "kind": "device",
+        "path": [
+          "XCORE",
+          "MREF"
+        ],
+        "quantity": "id"
+      },
+      {
+        "kind": "device",
+        "path": [
+          "XCORE",
+          "MLOW"
+        ],
+        "quantity": "id"
+      },
+      {
+        "kind": "device",
+        "path": [
+          "XCORE",
+          "MHIGH"
+        ],
+        "quantity": "id"
+      }
+    ]
+  },
+  "ground_net": "gnd!",
+  "corner": "NN",
+  "rules": [
+    {
+      "name": "reference_current",
+      "analysis": "dc",
+      "metric": "value",
+      "signals": [
+        "/XCORE/MREF:id"
+      ],
+      "unit": "A",
+      "minimum": 9.5e-06,
+      "maximum": 1.05e-05
+    },
+    {
+      "name": "low_load_ratio",
+      "analysis": "dc",
+      "metric": "real_ratio",
+      "signals": [
+        "/XCORE/MLOW:id",
+        "/XCORE/MREF:id"
+      ],
+      "unit": "A/A",
+      "minimum": 0.7,
+      "maximum": 1.4
+    },
+    {
+      "name": "high_load_ratio",
+      "analysis": "dc",
+      "metric": "real_ratio",
+      "signals": [
+        "/XCORE/MHIGH:id",
+        "/XCORE/MREF:id"
+      ],
+      "unit": "A/A",
+      "minimum": 0.7,
+      "maximum": 1.4
+    }
+  ]
+}

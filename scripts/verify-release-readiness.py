@@ -21,6 +21,7 @@ from cadence_mcp_bridge.designs import (
     DesignRegistry,
 )
 from cadence_mcp_bridge.measurement_bindings import DesignPowerSpecificationRegistry
+from cadence_mcp_bridge.paper_tran_workflow import PaperWorkflow
 from cadence_mcp_bridge.server import create_server
 from cadence_mcp_bridge.service import CadenceService
 from cadence_mcp_bridge.specification_registry import DesignSpecificationRegistry
@@ -42,6 +43,39 @@ RETAINED_V8_STORAGE_SUMMARY_SHA256 = (
 )
 RETAINED_V9_STORAGE_SUMMARY_SHA256 = (
     "b501c3a4ef76272bb91b9d79f5f70774dd84f71f2e5ade79c0e4907f7468d5ac"
+)
+RETAINED_V10_STORAGE_SUMMARY_SHA256 = (
+    "647a55be8534fb191986c887e2d66fc008067bc9f74b40d010c91f55a13e81c0"
+)
+RETAINED_V11_STORAGE_SUMMARY_SHA256 = (
+    "d2a0490a5af1cb6960b541abd41b7a5f9b4a11496ba9a918225c070a914f61b7"
+)
+RETAINED_V12_STORAGE_SUMMARY_SHA256 = (
+    "996aab52c1144e361d20fc468b469fa2e3b569ab8b5112dfe2845dc4c7af3537"
+)
+RETAINED_V13_STORAGE_SUMMARY_SHA256 = (
+    "978960623f58a3e3393fd0bd58afc62f0aafe5e1216445a6ab6367538f3ac2e8"
+)
+RETAINED_V14_STORAGE_SUMMARY_SHA256 = (
+    "22407cfa3cadc7a2029ec5d67a6d0b2d7a277a70150141306c4698ecc4198955"
+)
+RETAINED_V15_STORAGE_SUMMARY_SHA256 = (
+    "2c5e83b7b0df6fb8da9fab82c2982fdc85f966bf2894aea77070ce08c795ac8b"
+)
+RETAINED_V16_STORAGE_SUMMARY_SHA256 = (
+    "5beda97134f8663635db89de489450d962ee11d9d3335fcb8b1db1287d8914a0"
+)
+RETAINED_V17_STORAGE_SUMMARY_SHA256 = (
+    "6a9c415d41647f444f836347c58d7d391db95d0e52a33daa43968888355c8a3f"
+)
+RETAINED_V18_STORAGE_SUMMARY_SHA256 = (
+    "92f5adc0566d5088f59f75646603adc9bbbc6633a34fbf117e5b6cfa5efc1cb5"
+)
+RETAINED_V19_STORAGE_SUMMARY_SHA256 = (
+    "a3d741b782d19077922095169f253df75e27ac5c14f13aceb3ddf42a12c2d7d8"
+)
+RETAINED_V20_STORAGE_SUMMARY_SHA256 = (
+    "1ba8c494058243fcbfed8b6b5d121811e29b68455dbfed38a63f548ddce71559"
 )
 FRESH_CONSUMER_TOOLS = {
     "cadence_amplifier_sweep_result",
@@ -179,9 +213,45 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
     # The reviewed v9 source (02ea8b8969c4) changes the same bound.
     ceiling["maximum"] = 17767071744
+    if schema_digest(storage_summary) != RETAINED_V9_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    # v10 extends the accepted output range. The active VM policy is set separately.
+    ceiling["maximum"] = 18169724928
+    if schema_digest(storage_summary) != RETAINED_V10_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    # v11 (c9768facc81f) changes only this field's maximum.
+    ceiling["maximum"] = 18183356416
+    if schema_digest(storage_summary) != RETAINED_V11_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    # v12 adds a retained successor. This schema bound does not activate it.
+    ceiling["maximum"] = 18200133632
+    if schema_digest(storage_summary) != RETAINED_V12_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18222153728
+    if schema_digest(storage_summary) != RETAINED_V13_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18289262592
+    if schema_digest(storage_summary) != RETAINED_V14_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18293456896
+    if schema_digest(storage_summary) != RETAINED_V15_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18302894080
+    if schema_digest(storage_summary) != RETAINED_V16_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18312331264
+    if schema_digest(storage_summary) != RETAINED_V17_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18316525568
+    if schema_digest(storage_summary) != RETAINED_V18_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18337497088
+    if schema_digest(storage_summary) != RETAINED_V19_STORAGE_SUMMARY_SHA256:
+        raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+    ceiling["maximum"] = 18341691392
     current_tools["cadence_storage_summary"] = storage_summary
     if (
-        schema_digest(storage_summary) != RETAINED_V9_STORAGE_SUMMARY_SHA256
+        schema_digest(storage_summary) != RETAINED_V20_STORAGE_SUMMARY_SHA256
         or any(schemas.get(name) != current_tools[name] for name in FRESH_CONSUMER_TOOLS)
     ):
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
@@ -381,6 +451,10 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
             model.model_json_schema()
         ):
             raise ValueError("published registry schema changed")
+    if read_json(project / "docs/schemas/paper-tran-workflow-v1.schema.json") != (
+        PaperWorkflow.model_json_schema()
+    ):
+        raise ValueError("published transient workflow schema changed")
     metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     lock = tomllib.loads((project / "uv.lock").read_text(encoding="utf-8"))
     versions = [p["version"] for p in lock["package"] if p["name"] == "cadence-mcp-bridge"]

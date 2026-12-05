@@ -59,7 +59,11 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 "src/cadence_mcp_bridge/_runner_bootstrap.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_generic_runner.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_runner_launcher.py" = ["UP", "I", "SIM", "B"]
-"src/cadence_mcp_bridge/_shared_reservations.py" = ["UP", "I", "SIM", "B"]
+# The v19 migration and replay verifier pin the byte-exact Python 2 guest,
+# including the retained policy filename tuple.
+"src/cadence_mcp_bridge/_shared_reservations.py" = ["UP", "I", "SIM", "B", "E501"]
+# The separately admitted Python 2 collector is replayed byte-for-byte.
+"src/cadence_mcp_bridge/generic_schematic_collector.py" = ["E501"]
 "src/cadence_mcp_bridge/_runner_trust.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_operator_preflight_entry.py" = ["UP", "I", "SIM", "B"]
 "src/cadence_mcp_bridge/_storage_worker.py" = ["UP", "I", "SIM", "B", "F821"]
@@ -93,6 +97,11 @@ files = ["src", "tests"]
 [[tool.mypy.overrides]]
 module = "cadence_mcp_bridge._storage_worker"
 ignore_errors = true
+
+# These guest programs also run under Cadence's Python 2.6 interpreter.
+[[tool.mypy.overrides]]
+module = ["cadence_mcp_bridge._mos_cdf_call_contract", "cadence_mcp_bridge._mos_sizing_slot"]
+disable_error_code = ["no-untyped-def", "no-untyped-call"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

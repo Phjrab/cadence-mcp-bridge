@@ -13,6 +13,7 @@ from cadence_mcp_bridge import _domain_migration as migration
 from cadence_mcp_bridge import _runner_bootstrap as installer
 from cadence_mcp_bridge import _shared_reservations as ledger
 from cadence_mcp_bridge import domain_provisioning
+from cadence_mcp_bridge.__main__ import build_parser
 from cadence_mcp_bridge.environments import load_environment
 
 
@@ -386,20 +387,42 @@ def test_v7_rejects_scope_drift_and_broken_predecessor(retained_v7_domain):
         ledger.effective_policy(str(root), anchor)
 
 
-@pytest.mark.parametrize("version", [7, 8, 9])
+@pytest.mark.parametrize("version", range(7, 21))
 def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_path, monkeypatch,
                                                       version):
-    root, value, _, _, permit, _ = retained_v7_domain
+    root, value, anchor, previous_operation, permit, old_receipt = retained_v7_domain
     for prior_version in range(7, version):
         previous = migration.retained_successor_plan(value, "b" * 64, prior_version)
         migration.apply_retained_successor(
             dict(plan=previous["plan"], expected_plan_sha256=previous["plan_sha256"],
                  operator_authority="SYNTHETIC PRIOR"), "b" * 64, prior_version,
         )
-        grant = dict(permit, grant_sha256=str(prior_version) * 64, max_attempts=2,
-                     max_reserved_bytes=256 * 1024**2, reserve_bytes=128 * 1024**2)
-        for _ in range(2):
-            ledger.reserve(str(root), job(root), grant)
+        next_count = ledger.RETAINED_SUCCESSORS[prior_version + 1][3]["count"]
+        current_count = ledger.RETAINED_SUCCESSORS[prior_version][3]["count"]
+        amounts = [128 * 1024**2] * (next_count - current_count)
+        if prior_version in (10, 11):
+            amounts[-1] = 4 * 1024**2  # Separate v10 retry and v11 L200 DC.
+        elif prior_version in (12, 13, 15):
+            amounts = [4 * 1024**2] * (next_count - current_count)  # Retained 4 MiB analyses.
+        elif prior_version == 14:
+            amounts = [4 * 1024**2] * 19 + [size * 1024**2 for size in (16, 12, 5)]
+        grant = dict(
+            permit,
+            grant_sha256=ledger.digest(f"fixture-v{prior_version}".encode("ascii")),
+            max_attempts=len(amounts),
+            max_reserved_bytes=sum(amounts),
+        )
+        if prior_version >= 16:
+            # v17 and v18 consumed only their short experiment before the next migration.
+            seq = {16: ledger.RESULT_POLICY_V16_SEQUENCE, 17: ledger.RESULT_POLICY_V17_SEQUENCE,
+                   18: ledger.RESULT_POLICY_V18_SEQUENCE,
+                   19: ledger.RESULT_POLICY_V19_SEQUENCE}[prior_version][:next_count-current_count]
+            for op, amount in seq:
+                (root / ledger.JOBS / op / "work").mkdir(parents=True, mode=0o700)
+                ledger.reserve(str(root), op, dict(grant, reserve_bytes=amount))
+        else:
+            for amount in amounts:
+                ledger.reserve(str(root), job(root), dict(grant, reserve_bytes=amount))
         value["limits"]["result_reserved_bytes"] = ledger.RETAINED_SUCCESSORS[prior_version][2]
     plan_action = f"plan-result-limit-v{version}"
     apply_action = f"apply-result-limit-v{version}"
@@ -456,6 +479,188 @@ def test_successor_fixed_transport_binds_both_reports(retained_v7_domain, tmp_pa
             "SYNTHETIC FIXTURE ONLY", **flags,
         )
     assert not (tmp_path / "bad-receipt.json").exists()
+    if version >= 11:
+        _, _, ceiling, baseline, prior_name, _ = ledger.RETAINED_SUCCESSORS[version]
+        assert result["result_ceiling_bytes"] == ceiling
+        assert result["reservation_cost"] == 0 and result["execution_authorized"] is False
+        assert ledger.lookup(str(root), previous_operation, permit) == old_receipt
+        assert ledger.read(str(root / ledger.LEDGER)) == baseline
+        wire_plan = json.loads(plan_path.read_bytes())["plan"]
+        request = dict(plan=wire_plan, expected_plan_sha256=plan["plan_sha256"],
+                       operator_authority="SYNTHETIC FIXTURE ONLY")
+        after = snapshot(root)
+        replay = migration.apply_retained_successor(request, helper, version)
+        assert replay == {k: v for k, v in result.items() if k != "remote_contact"} | {
+            "created": False,
+        }
+        assert snapshot(root) == after
+        if version >= 16:
+            sequence = {16: ledger.RESULT_POLICY_V16_SEQUENCE,
+                        17: ledger.RESULT_POLICY_V17_SEQUENCE,
+                        18: ledger.RESULT_POLICY_V18_SEQUENCE,
+                        19: ledger.RESULT_POLICY_V19_SEQUENCE,
+                        20: ledger.RESULT_POLICY_V20_SEQUENCE}[version]
+            long = sequence[-1]
+            for operation, _size in sequence:
+                (root / ledger.JOBS / operation / "work").mkdir(parents=True, mode=0o700)
+
+            def scoped(amount):
+                return dict(permit, grant_sha256=ledger.digest(str(amount).encode()),
+                            reserve_bytes=amount, max_attempts=1, max_reserved_bytes=amount)
+
+            with pytest.raises(ValueError, match=f"v{version}_sequence"):
+                ledger.reserve(str(root), long[0], scoped(long[1]))
+            if version == 18:
+                previous_long, amount = ledger.RESULT_POLICY_V17_SEQUENCE[1]
+                (root / ledger.JOBS / previous_long / "work").mkdir(parents=True, mode=0o700)
+                with pytest.raises(ValueError, match="v18_sequence"):
+                    ledger.reserve(str(root), previous_long, scoped(amount))
+            for number, (operation, size) in enumerate(sequence, baseline["count"] + 1):
+                scope = dict(scoped(size), grant_sha256=ledger.digest(operation.encode("ascii")))
+                receipt = ledger.reserve(str(root), operation, scope)
+                assert ledger.reserve(str(root), operation, scope) == receipt
+                assert ledger.lookup(str(root), operation, scope) == receipt
+                assert ledger.read(str(root / ledger.LEDGER))["count"] == number
+            assert ledger.read(str(root / ledger.LEDGER))["result_reserved_bytes"] == ceiling
+            with pytest.raises(ValueError, match=f"v{version}_sequence"):
+                ledger.reserve(str(root), job(root), scoped(65536))
+        prior = root / ledger.REGISTRY / prior_name
+        prior.rename(tmp_path / "unavailable-predecessor.json")
+        with pytest.raises(ValueError, match=f"retained_v{version}_predecessor"):
+            ledger.effective_policy(str(root), anchor)
+
+
+def test_v11_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 11,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V11",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V10_SHA,
+        "baseline": ledger.RESULT_POLICY_V11_BASELINE,
+        "result_ceiling_bytes": ledger.RESULT_POLICY_V11_BYTES,
+    }
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V11_SHA
+    assert ledger.RESULT_POLICY_V11_BYTES - ledger.RESULT_POLICY_V10_BYTES == 13 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v11", "apply-result-limit-v11"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+def test_v12_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 12,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V12",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V11_SHA,
+        "baseline": {"campaign_id": "AUTO-PHASE-01", "count": 148,
+                     "result_reserved_bytes": 18_145_607_680},
+        "result_ceiling_bytes": 18_200_133_632,
+    }
+    assert proposal["baseline"] == ledger.RESULT_POLICY_V12_BASELINE
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V12_SHA
+    assert ledger.RESULT_POLICY_V12_BYTES - ledger.RESULT_POLICY_V11_BYTES == 16 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v12", "apply-result-limit-v12"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+def test_v13_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 13,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V13",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V12_SHA,
+        "baseline": {"campaign_id": "AUTO-PHASE-01", "count": 151,
+                     "result_reserved_bytes": 18_158_190_592},
+        "result_ceiling_bytes": 18_222_153_728,
+    }
+    assert proposal["baseline"] == ledger.RESULT_POLICY_V13_BASELINE
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V13_SHA
+    assert ledger.RESULT_POLICY_V13_BYTES - ledger.RESULT_POLICY_V12_BYTES == 21 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v13", "apply-result-limit-v13"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+def test_v14_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 14,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V14",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V13_SHA,
+        "baseline": {"campaign_id": "AUTO-PHASE-01", "count": 155,
+                     "result_reserved_bytes": 18_174_967_808},
+        "result_ceiling_bytes": 18_289_262_592,
+    }
+    assert proposal["baseline"] == ledger.RESULT_POLICY_V14_BASELINE
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V14_SHA
+    assert ledger.RESULT_POLICY_V14_BYTES - ledger.RESULT_POLICY_V13_BYTES == 64 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v14", "apply-result-limit-v14"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+def test_v15_policy_identity_and_cli_action_choices():
+    proposal = {
+        "schema_version": 15,
+        "kind": "EXPLICIT_RETAINED_RESULT_LIMIT_V15",
+        "attempt_ceiling": 500,
+        "previous_policy_sha256": ledger.RESULT_POLICY_V14_SHA,
+        "baseline": {"campaign_id": "AUTO-PHASE-01", "count": 177,
+                     "result_reserved_bytes": 18_289_262_592},
+        "result_ceiling_bytes": 18_293_456_896,
+    }
+    assert proposal["baseline"] == ledger.RESULT_POLICY_V15_BASELINE
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RESULT_POLICY_V15_SHA
+    assert ledger.RESULT_POLICY_V15_BYTES - ledger.RESULT_POLICY_V14_BYTES == 4 * 1024**2
+    parser = build_parser()
+    for action in ("plan-result-limit-v15", "apply-result-limit-v15"):
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
+
+
+@pytest.mark.parametrize("version,opening,sequence,prior,ceiling", [
+    (16, ledger.RESULT_POLICY_V16_BASELINE, ledger.RESULT_POLICY_V16_SEQUENCE,
+     ledger.RESULT_POLICY_V15_SHA, 18_302_894_080),
+    (17, ledger.RESULT_POLICY_V17_BASELINE, ledger.RESULT_POLICY_V17_SEQUENCE,
+     ledger.RESULT_POLICY_V16_SHA, 18_312_331_264),
+    (18, ledger.RESULT_POLICY_V18_BASELINE, ledger.RESULT_POLICY_V18_SEQUENCE,
+     ledger.RESULT_POLICY_V17_SHA, 18_316_525_568),
+])
+def test_policy_pins_two_ordered_one_use_reservations_and_cli(version, opening, sequence,
+                                                              prior, ceiling):
+    baseline = opening
+    count = {16: 178, 17: 180, 18: 181}[version]
+    assert baseline == dict(campaign_id="AUTO-PHASE-01", count=count,
+                            result_reserved_bytes=ceiling - 9 * 1024**2)
+    first, second = sequence
+    assert first[1] == 4 * 1024**2 and second[1] == 5 * 1024**2
+    proposal = dict(
+        schema_version=version, kind=f"EXPLICIT_RETAINED_RESULT_LIMIT_V{version}",
+        attempt_ceiling=500,
+        previous_policy_sha256=prior, baseline=baseline,
+        reservation_sequence=sequence, result_ceiling_bytes=ceiling,
+    )
+    assert ledger.digest(ledger.canonical(proposal)) == ledger.RETAINED_SUCCESSORS[version][1]
+    ledger.check_ordered_slot(version, count, *first)
+    ledger.check_ordered_slot(version, count + 1, *second)
+    for args in [(count - 1, *first), (count, *second), (count + 1, *first), (count + 2, *second),
+                 (count, first[0], second[1]), (count + 1, "0" * 36, second[1])]:
+        with pytest.raises(ValueError, match=f"v{version}_sequence"):
+            ledger.check_ordered_slot(version, *args)
+    for action in (f"plan-result-limit-v{version}", f"apply-result-limit-v{version}"):
+        with pytest.raises(SystemExit) as exc:
+            build_parser().parse_args(["domain", action, "--help"])
+        assert exc.value.code == 0
 
 
 def test_v8_successor_preserves_v7_replay_and_two_new_reservations(retained_v7_domain):

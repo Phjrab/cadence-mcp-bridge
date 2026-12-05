@@ -74,7 +74,8 @@ def test_registration_document_limit_is_independent_of_default(registered, tmp_p
     context, registration, path = registered
     original = path.read_bytes()
     assert len(original) < 32768
-    path.write_bytes(original.ljust(77_824))
+    registration_limit = 224 * 1024
+    path.write_bytes(original.ljust(registration_limit))
     with pytest.raises(ValueError, match="environment document too large"):
         bounded_document(path)
 
@@ -84,7 +85,7 @@ def test_registration_document_limit_is_independent_of_default(registered, tmp_p
         context, registration
     )
 
-    path.write_bytes(original.ljust(77_825))
+    path.write_bytes(original.ljust(registration_limit + 1))
     rejected = tmp_path / "oversize"
     with pytest.raises(ValueError, match="environment document too large"):
         bundle(context, path, rejected)

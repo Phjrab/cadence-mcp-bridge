@@ -20,7 +20,8 @@ def test_export_is_exclusive_and_never_contacts_vm(tmp_path, monkeypatch, capsys
     def denied(*args, **kwargs):
         raise AssertionError("export contacted a process")
 
-    monkeypatch.setattr("subprocess.Popen", denied)
+    # Keep Popen subscriptable for third-party runtime annotations during a cold import.
+    monkeypatch.setattr(subprocess.Popen, "__init__", denied)
     output = tmp_path / "repair.py"
     assert main(["runner", "export-repair-helper", "--output", str(output)]) == 0
     result = json.loads(capsys.readouterr().out)

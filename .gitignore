@@ -57,3 +57,7 @@ jobs/
 build/
 dist/
 *.egg-info/
+
+# Private circuit campaign outputs
+/docs/examples/paper-adc/
+/source-history/

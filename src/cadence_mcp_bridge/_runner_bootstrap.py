@@ -377,6 +377,17 @@ def reviewed_operator_assets(contents, action):
             REVIEWED_RETAINED_RESERVATIONS_SHA256,
             "1d19e766bca5a62ce0e0063fc9bcb87e985dc876f8f0a2b173eca64346eff187",
             "a0f12c64c221607b829cfb15ceb6cacaeb6895cb35eb63271bc1f8973da083de",
+            "07d6c5383beca4cf6d477c92212dada163adf27656eeebb0f3855c871c730bf4",
+            "6e623682ab0c416dc6bc9b5eaf37e152e78781933de038c63d6f6bc19b4c158d",
+            "a1f81b11ab37d87a019b356bf752415c12ee8c8c18868635c404d7709ed8481a",
+            "ff190692428e48ca9cfde4a341dd6756255b535b28724d1ec3b73788c786c25c",
+            "e071f08abae1cebd5dfa2767a729043e63c99b66d43e37f405389f221b3e94d9",
+            "63d0c91371fd57283807a428424b0ce4c80d5a59687890fd1beeddedac7e2215",
+            "92a6efe13a4a3bbbd2b020c1171aae16c779ddc5c0c1387207492d9e000e4ac4",
+            "2233871c00f0764e1608727d998afabeb1c7d4c27779f4a7898a6ba2b1e141f7",
+            "e89ae74b9cbb01b326004ca15ed5799f031ede23fc886092aa9d045696e8615e",
+            "1d216cc6dd73ae540b2ff134e9343b66b0fd06868cda9999dbbefbfb5126f69f",
+            "5c7fffff5090a98baee1d8891379dfea39fc73f960fcea9fbca81e37b1ad7f32",
         ):
             continue
         raise ValueError("operator_" + action + "_" + name.split(".")[0] + "_not_reviewed")
