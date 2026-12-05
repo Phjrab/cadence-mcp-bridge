@@ -2,7 +2,7 @@
 
 The v1.0.0 release was published on 2026-08-31. The notes below describe the earlier release-candidate checkpoint. [Published GitHub release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v1.0.0)
 
-At that checkpoint, the controlled-write acceptance gate passed and package metadata was
+At that checkpoint v1.0.0 was **not yet published**. The controlled-write acceptance gate had passed and package metadata was
 prepared at `1.0.0`. An annotated tag and private GitHub release require review, branch integration,
 and separate explicit authorization.
 
