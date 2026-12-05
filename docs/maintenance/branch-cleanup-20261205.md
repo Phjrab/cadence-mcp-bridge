@@ -1,31 +1,41 @@
 # Branch cleanup · 2026-12-05
 
-The starting inventory contained 55 branches, including `main` at `cc81cd3c`. Of those, 45 branches were deleted after their backup tags were verified at their original tips. Ten original branches remain. The new `chore/evidence-salvage-20261205` branch for [PR #179](https://github.com/Phjrab/cadence-mcp-bridge/pull/179) brought the remote count to **11** before creating the reporting branch for this document.
+Of the 55 branches in the starting inventory at `main@cc81cd3`, **50 were archived and deleted and five were retained**. Each deleted branch has a verified `archive/<branch>` tag at its final tip.
 
-## Decisions still open
+| Original branches | Count | Outcome |
+|---|---:|---|
+| Already merged at the starting main | 27 | Tagged and deleted |
+| Every patch equivalent at the starting main | 7 | Tagged and deleted |
+| Complete tree matched an earlier integrated squash | 10 | Tagged and deleted |
+| WP-13 historical implementation | 1 | Tagged and deleted after checking the independently reconstructed capability in PR #21 |
+| Closed installer documentation proposal | 1 | Tagged and deleted |
+| Integrated through PRs #176 and #178 | 2 | Tagged and deleted after merge |
+| Changes selected from C3 and the portfolio branch | 2 | Tagged and deleted after PR #179 merged |
+| Retained | 5 | Default branch, README, experimental observer, Windows installer and historical WP-14 branch |
 
-- PR #176 at `c156cb2` passed both configured GitHub Actions jobs on Windows and Ubuntu. An additional macOS run of the selected research-generation tests finished with 255 passing and 3 failing. Those three cases exercise CLI or stdio generation paths on a host outside the configured CI matrix. The PR remains a draft. PRs #177 and #178 depend on the integration decision.
-- PR #164 retains the candidate observer and initialization work. PR #166 retains the Windows installer. Each needs a scope or release-target decision before conflict resolution and validation.
-- PR #179 carries the v1.0.0 publication correction and two missing layout tests. The tests check that staged analysis and layout hashes stay distinct and that documented CLI arguments can be parsed without starting a job. Both passed against the initial main and the #176 candidate. The two source branches remain until integration.
-- The historical bias/headroom branch remains in place while the backup location is settled under the existing publication boundary.
+## Integrations and verification
+
+- **Research integration, PR #176.** Head `c156cb2` merged at `a3d843f` after both supported CI jobs passed on Windows and Ubuntu. An additional macOS run of selected research-generation tests had 255 passes and 3 failures on CLI or stdio generation paths. The owner accepted the supported CI matrix as the merge criterion.
+- **Handoff documentation, PR #178.** Head `459cb21` merged at `8784e2c` after the Windows and Ubuntu checks passed.
+- **Selected changes, PR #179.** Two layout tests now check separate hashes for staged analysis and layout, and CLI argument handling without starting a job. The release notes identify the published v1.0.0 release and preserve the original candidate status. An earlier Windows check caught missing wording about that historical status. The corrected head passed 36 local tests and both final CI jobs, then merged from `da5877b` at `47d390e`.
 
 ## Original branches
 
-MERGED means the tip was an ancestor of the starting main. EQUIV means `git cherry` returned one or more patches and marked every patch equivalent. OPEN includes cases where individual patches differed but the complete branch tree matched an earlier squash commit. A dash in the backup column means this cleanup created no backup tag for that branch.
+Classification is relative to the starting main. MERGED marks a reachable tip. EQUIV means `git cherry` returned at least one patch and every patch was equivalent. OPEN includes branches that were integrated or archived later. BASE identifies the default branch. The action and verified tag columns record the final outcome.
 
-| Original branch | Classification | Action | Verified backup tag | Related PR | Basis |
+| Original branch | Initial classification | Final action | Verified backup tag | Related PR | Basis |
 |---|---|---|---|---:|---|
 | `chore/agent-plan-export-boundary-01` | OPEN | Deleted | `archive/chore/agent-plan-export-boundary-01` | #124 | Complete tree matches the integrated squash commit. |
-| `codex/hackathon-portfolio-docs-20260924` | OPEN | Salvage pending | — | #179 | The release-note publication correction is in #179. Keep the source until integration. |
-| `docs/handoff-claude-and-layout` | OPEN | Hold | — | #178 | Reconcile the handoff after the research branch decision. |
+| `codex/hackathon-portfolio-docs-20260924` | OPEN | Salvaged, deleted | `archive/codex/hackathon-portfolio-docs-20260924` | #179 | The v1.0.0 release publication correction was integrated. |
+| `docs/handoff-claude-and-layout` | OPEN | Merged, deleted | `archive/docs/handoff-claude-and-layout` | #178 | Final head `459cb21` merged at `8784e2c`. |
 | `docs/m2-physical-readiness-01` | MERGED | Deleted | `archive/docs/m2-physical-readiness-01` | #161 | Tip reachable from main. |
-| `docs/readme-refresh` | OPEN | Hold | — | #177 | Update the README against the final integrated main. |
-| `docs/windows-install-readme` | OPEN | Hold | — | #165 | Closed #165. Keep the documentation handoff while the installer and README are reconciled. |
+| `docs/readme-refresh` | OPEN | Retained | — | #177 | Open for the README update against the integrated main. |
+| `docs/windows-install-readme` | OPEN | Archived, deleted | `archive/docs/windows-install-readme` | #165 | The closed installer documentation proposal predates the #166 installer decision. |
 | `feat/amp-auto120-integration` | MERGED | Deleted | `archive/feat/amp-auto120-integration` | #172 | Tip reachable from main. |
 | `feat/analog-meas-01` | OPEN | Deleted | `archive/feat/analog-meas-01` | #118 | Complete tree matches the integrated squash commit. |
 | `feat/analog-offset-01` | EQUIV | Deleted | `archive/feat/analog-offset-01` | — | One equivalent patch. |
 | `feat/analog-power-extraction` | OPEN | Deleted | `archive/feat/analog-power-extraction` | #125 | Complete tree matches the integrated squash commit. |
-| `feat/candidate-binding-observer` | OPEN | Hold | — | #164 | Draft observer and initialization implementation. Resolve intended operator scope and merge conflicts in its existing PR. |
+| `feat/candidate-binding-observer` | OPEN | Retained | — | #164 | Experimental observer and initialization draft; qualification remains open. |
 | `feat/client-lifecycle-qual-01` | MERGED | Deleted | `archive/feat/client-lifecycle-qual-01` | #141 | Tip reachable from main. |
 | `feat/client-real-qual-01` | OPEN | Deleted | `archive/feat/client-real-qual-01` | #121 | Complete tree matches the integrated squash commit. |
 | `feat/client-real-qual-codex-reads` | OPEN | Deleted | `archive/feat/client-real-qual-codex-reads` | #122 | Complete tree matches the integrated squash commit. |
@@ -39,7 +49,7 @@ MERGED means the tip was an ancestor of the starting main. EQUIV means `git cher
 | `feat/layout-mvp-c0-integration` | MERGED | Deleted | `archive/feat/layout-mvp-c0-integration` | #167 | Tip reachable from main. |
 | `feat/layout-mvp-c1-native` | EQUIV | Deleted | `archive/feat/layout-mvp-c1-native` | — | All 25 patches equivalent. |
 | `feat/layout-mvp-c2-engine` | EQUIV | Deleted | `archive/feat/layout-mvp-c2-engine` | — | All 12 patches equivalent. |
-| `feat/layout-mvp-c3-adapters` | OPEN | Salvage pending | — | #179 | Two layout regression tests are in #179. Keep the source until integration. |
+| `feat/layout-mvp-c3-adapters` | OPEN | Salvaged, deleted | `archive/feat/layout-mvp-c3-adapters` | #179 | Two missing layout regression tests were integrated. |
 | `feat/layout-mvp-c4-qa` | EQUIV | Deleted | `archive/feat/layout-mvp-c4-qa` | — | All 9 patches equivalent. |
 | `feat/m2-foundation-01` | MERGED | Deleted | `archive/feat/m2-foundation-01` | #159 | Tip reachable from main. |
 | `feat/m2-owned-inverter-01` | MERGED | Deleted | `archive/feat/m2-owned-inverter-01` | #160 | Tip reachable from main. |
@@ -50,7 +60,7 @@ MERGED means the tip was an ancestor of the starting main. EQUIV means `git cher
 | `feat/post-07-generic-analog` | MERGED | Deleted | `archive/feat/post-07-generic-analog` | #158 | Tip reachable from main. |
 | `feat/prelayout-parameter-c0-integration` | MERGED | Deleted | `archive/feat/prelayout-parameter-c0-integration` | #169 | Tip reachable from main. |
 | `feat/release-readiness-02` | OPEN | Deleted | `archive/feat/release-readiness-02` | #120 | Complete tree matches the integrated squash commit. |
-| `feat/research-ready-1124-c0` | OPEN | Hold | — | #176 | Draft research integration. See validation below. |
+| `feat/research-ready-1124-c0` | OPEN | Merged, deleted | `archive/feat/research-ready-1124-c0` | #176 | Research head `c156cb2` merged at `a3d843f`. |
 | `feat/runtime-contract-status` | OPEN | Deleted | `archive/feat/runtime-contract-status` | #123 | Complete tree matches the integrated squash commit. |
 | `feat/spec-contract-01` | OPEN | Deleted | `archive/feat/spec-contract-01` | #119 | Complete tree matches the integrated squash commit. |
 | `feat/storage-management-plan-01` | EQUIV | Deleted | `archive/feat/storage-management-plan-01` | — | One equivalent patch. |
@@ -58,17 +68,19 @@ MERGED means the tip was an ancestor of the starting main. EQUIV means `git cher
 | `feat/user-mcp-fixed-pm0-integration` | MERGED | Deleted | `archive/feat/user-mcp-fixed-pm0-integration` | #175 | Tip reachable from main. |
 | `feat/user-mcp-research-qualification` | MERGED | Deleted | `archive/feat/user-mcp-research-qualification` | #173 | Tip reachable from main. |
 | `feat/v21-release-candidate` | MERGED | Deleted | `archive/feat/v21-release-candidate` | #162 | Tip reachable from main. |
-| `feat/windows-easy-setup` | OPEN | Hold | — | #166 | Keep the installer implementation in its existing PR pending a choice of release target and Windows validation. |
+| `feat/windows-easy-setup` | OPEN | Retained | — | #166 | Owner retained the installer PR for separate Windows validation at its existing package version. |
 | `fix/amp-guest-python26` | MERGED | Deleted | `archive/fix/amp-guest-python26` | #174 | Tip reachable from main. |
 | `fix/grel-02-revocation-durability` | MERGED | Deleted | `archive/fix/grel-02-revocation-durability` | — | Tip reachable from main. |
 | `fix/grel-03-domain-parent-integration` | MERGED | Deleted | `archive/fix/grel-03-domain-parent-integration` | — | Tip reachable from main. |
-| `main` | BASE | Keep | — | — | Default branch. |
+| `main` | BASE | Retained | — | — | Default branch. |
 | `phase/remove-elapsed-ceiling` | MERGED | Deleted | `archive/phase/remove-elapsed-ceiling` | #82 | Tip reachable from main. |
 | `phase/wp14-capability` | MERGED | Deleted | `archive/phase/wp14-capability` | #59 | Tip reachable from main. |
 | `phase/wp14-role-recovery` | MERGED | Deleted | `archive/phase/wp14-role-recovery` | #60 | Tip reachable from main. |
 | `wp/WP-13-ade-readonly-introspection` | OPEN | Deleted | `archive/wp/WP-13-ade-readonly-introspection` | #21 | PR #21 independently reconstructed and tested the read-only capability. |
-| `wp/WP-14-bias-headroom-prep` | OPEN | Hold | — | — | Historical material falls outside the current public report. Backup disposition remains open. |
+| `wp/WP-14-bias-headroom-prep` | OPEN | Retained | — | — | Owner retained the original branch under its existing publication boundary. |
 | `wp/WP-14-native-ac-tran` | EQUIV | Deleted | `archive/wp/WP-14-native-ac-tran` | — | One equivalent patch. |
 | `wp/WP-14-native-candidate` | EQUIV | Deleted | `archive/wp/WP-14-native-candidate` | — | One equivalent patch. |
 
-The first deletion batch covered 27 MERGED and 7 EQUIV branches. The second covered 10 historical branches with exact squash-tree matches and the independently reconstructed WP-13 branch.
+## Branches created during cleanup
+
+The PR #179 branch `chore/evidence-salvage-20261205` was deleted after its final tip `da5877b` was verified at `archive/chore/evidence-salvage-20261205`. It was created after the starting inventory. At this reporting checkpoint the remote had six branch heads, comprising the five retained original branches and the temporary `chore/branch-consolidation-20261205` branch for PR #180.
