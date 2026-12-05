@@ -1,6 +1,6 @@
 # Branch cleanup · 2026-12-05
 
-Of the 55 branches in the starting inventory at `main@cc81cd3`, **50 were archived and deleted and five were retained**. Each deleted branch has a verified `archive/<branch>` tag at its final tip.
+Of the 55 branches in the starting inventory at `main@cc81cd3`, **51 were archived and deleted and four were retained**. Each deleted branch has a verified `archive/<branch>` tag at its final tip.
 
 | Original branches | Count | Outcome |
 |---|---:|---|
@@ -11,13 +11,15 @@ Of the 55 branches in the starting inventory at `main@cc81cd3`, **50 were archiv
 | Closed installer documentation proposal | 1 | Tagged and deleted |
 | Integrated through PRs #176 and #178 | 2 | Tagged and deleted after merge |
 | Changes selected from C3 and the portfolio branch | 2 | Tagged and deleted after PR #179 merged |
-| Retained | 5 | Default branch, README, experimental observer, Windows installer and historical WP-14 branch |
+| README refresh integrated through PR #177 | 1 | Tagged and deleted after merge |
+| Retained | 4 | Default branch, experimental observer, Windows installer and historical WP-14 branch |
 
 ## Integrations and verification
 
 - **Research integration, PR #176.** Head `c156cb2` merged at `a3d843f` after both supported CI jobs passed on Windows and Ubuntu. An additional macOS run of selected research-generation tests had 255 passes and 3 failures on CLI or stdio generation paths. The owner accepted the supported CI matrix as the merge criterion.
 - **Handoff documentation, PR #178.** Head `459cb21` merged at `8784e2c` after the Windows and Ubuntu checks passed.
 - **Selected changes, PR #179.** Two layout tests now check separate hashes for staged analysis and layout, and CLI argument handling without starting a job. The release notes identify the published v1.0.0 release and preserve the original candidate status. An earlier Windows check caught missing wording about that historical status. The corrected head passed 36 local tests and both final CI jobs, then merged from `da5877b` at `47d390e`.
+- **README refresh, PR #177.** The Ubuntu and Windows jobs passed on the final head `6cfcc95`. It merged at `a9cde6d`, and the `archive/docs/readme-refresh` tag points to the final head. [PR #177](https://github.com/Phjrab/cadence-mcp-bridge/pull/177) · [CI results](https://github.com/Phjrab/cadence-mcp-bridge/actions/runs/47534866112)
 
 ## Original branches
 
@@ -29,7 +31,7 @@ Classification is relative to the starting main. MERGED marks a reachable tip. E
 | `codex/hackathon-portfolio-docs-20260924` | OPEN | Salvaged, deleted | `archive/codex/hackathon-portfolio-docs-20260924` | #179 | The v1.0.0 release publication correction was integrated. |
 | `docs/handoff-claude-and-layout` | OPEN | Merged, deleted | `archive/docs/handoff-claude-and-layout` | #178 | Final head `459cb21` merged at `8784e2c`. |
 | `docs/m2-physical-readiness-01` | MERGED | Deleted | `archive/docs/m2-physical-readiness-01` | #161 | Tip reachable from main. |
-| `docs/readme-refresh` | OPEN | Retained | — | #177 | Open for the README update against the integrated main. |
+| `docs/readme-refresh` | OPEN | Merged, deleted | `archive/docs/readme-refresh` | #177 | Final head `6cfcc95` merged at `a9cde6d`. |
 | `docs/windows-install-readme` | OPEN | Archived, deleted | `archive/docs/windows-install-readme` | #165 | The closed installer documentation proposal predates the #166 installer decision. |
 | `feat/amp-auto120-integration` | MERGED | Deleted | `archive/feat/amp-auto120-integration` | #172 | Tip reachable from main. |
 | `feat/analog-meas-01` | OPEN | Deleted | `archive/feat/analog-meas-01` | #118 | Complete tree matches the integrated squash commit. |
@@ -83,4 +85,11 @@ Classification is relative to the starting main. MERGED marks a reachable tip. E
 
 ## Branches created during cleanup
 
-The PR #179 branch `chore/evidence-salvage-20261205` was deleted after its final tip `da5877b` was verified at `archive/chore/evidence-salvage-20261205`. It was created after the starting inventory. At this reporting checkpoint the remote had six branch heads, comprising the five retained original branches and the temporary `chore/branch-consolidation-20261205` branch for PR #180.
+PRs #179 and #180 used temporary branches created after the 55-branch inventory. Both branches were deleted after their archive tags were verified at their final PR heads.
+
+| Temporary branch | Final head | Verified backup tag | Merged PR |
+|---|---|---|---|
+| `chore/evidence-salvage-20261205` | `da5877b` | `archive/chore/evidence-salvage-20261205` | [#179](https://github.com/Phjrab/cadence-mcp-bridge/pull/179) |
+| `chore/branch-consolidation-20261205` | `46dd083` | `archive/chore/branch-consolidation-20261205` | [#180](https://github.com/Phjrab/cadence-mcp-bridge/pull/180) |
+
+After the source branch for PR #177 was deleted, the four remaining remote branches were `main`, `feat/candidate-binding-observer`, `feat/windows-easy-setup` and `wp/WP-14-bias-headroom-prep`.
