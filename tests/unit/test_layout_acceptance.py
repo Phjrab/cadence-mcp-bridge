@@ -311,11 +311,11 @@ def test_cli_retains_receipt_and_reports_no_private_input(
 
 @pytest.mark.parametrize("invalid", ["unit", "lpp", "stale", "off_grid", "nonfinite"])
 async def test_service_scenario_rejects_bad_plan_before_provider_write(invalid: str) -> None:
-    from cadence_mcp_bridge.layout_service import LayoutService
+    from layout_rule_fixtures import fixture_service
 
     _, before, _ = snapshots()
     provider = SimpleNamespace(inspect=AsyncMock(return_value=before), apply=AsyncMock())
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     valid = await service.plan(plan_request(before))
     assert valid.preview.created == 2 and valid.preview.moved == 2
     request = plan_request(before).model_dump(mode="json")
@@ -338,14 +338,15 @@ async def test_service_scenario_rejects_bad_plan_before_provider_write(invalid: 
 
 
 async def test_service_does_not_promote_synthetic_save_reopen_to_native_success() -> None:
+    from layout_rule_fixtures import fixture_service
+
     from cadence_mcp_bridge.layout_models import LayoutResult
-    from cadence_mcp_bridge.layout_service import LayoutService
 
     receipt = packet()
     request = LayoutApplyRequest.model_validate_json(json.dumps(receipt["request"]))
     result = LayoutResult.model_validate_json(json.dumps(receipt["result"]))
     provider = SimpleNamespace(apply=AsyncMock(return_value=result))
-    returned = await LayoutService(provider).apply(request)
+    returned = await fixture_service(provider).apply(request)
     assert returned.status == "NOT_VERIFIED"
     assert returned.snapshot is not None
     assert returned.snapshot.provenance == "synthetic_fixture"
@@ -354,8 +355,9 @@ async def test_service_does_not_promote_synthetic_save_reopen_to_native_success(
 
 
 async def test_partial_unknown_result_is_retained_without_service_retry() -> None:
+    from layout_rule_fixtures import fixture_service
+
     from cadence_mcp_bridge.layout_models import LayoutResult
-    from cadence_mcp_bridge.layout_service import LayoutService
 
     receipt = packet()
     request = LayoutApplyRequest.model_validate_json(json.dumps(receipt["request"]))
@@ -365,19 +367,20 @@ async def test_partial_unknown_result_is_retained_without_service_retry() -> Non
         operation_id=request.plan.request.operation_id,
     )
     provider = SimpleNamespace(apply=AsyncMock(return_value=partial))
-    assert await LayoutService(provider).apply(request) == partial
+    assert await fixture_service(provider).apply(request) == partial
     provider.apply.assert_awaited_once_with(request)
 
 
 async def test_service_selection_returns_preserved_parent_without_writer_call() -> None:
+    from layout_rule_fixtures import fixture_service
+
     from cadence_mcp_bridge.layout_models import LayoutResult, LayoutSelectRequest
-    from cadence_mcp_bridge.layout_service import LayoutService
 
     source, _, _ = snapshots()
     original = source.model_dump_json()
     result = LayoutResult(status="SELECTED", binding=source.binding, snapshot=source)
     provider = SimpleNamespace(select=AsyncMock(return_value=result), apply=AsyncMock())
-    returned = await LayoutService(provider).select(
+    returned = await fixture_service(provider).select(
         LayoutSelectRequest(
             binding=source.binding,
             expected_baseline_sha256=source.semantic_sha256,

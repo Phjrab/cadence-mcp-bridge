@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol
 
 from cadence_mcp_bridge.layout_engine import (
@@ -23,6 +24,7 @@ from cadence_mcp_bridge.layout_models import (
     LayoutSelectRequest,
     LayoutSnapshot,
 )
+from cadence_mcp_bridge.layout_rules import LayoutRulePack
 
 
 class LayoutProvider(Protocol):
@@ -48,11 +50,13 @@ class LayoutService:
         self,
         provider: LayoutProvider,
         *,
+        rule_loader: Callable[[], LayoutRulePack] | None = None,
         orientation_qualification: LayoutOrientationQualification | None = None,
         instance_terminal_qualification: LayoutInstanceTerminalQualification | None = None,
     ) -> None:
         """The registered provider factory supplies any pinned qualification."""
         self.provider = provider
+        self._rule_loader = rule_loader
         self._orientation_qualification = (
             LayoutOrientationQualification.model_validate(
                 orientation_qualification.model_dump(warnings=False)
@@ -67,6 +71,11 @@ class LayoutService:
             if instance_terminal_qualification is not None
             else None
         )
+
+    def require_rules(self) -> LayoutRulePack:
+        if self._rule_loader is None:
+            raise LayoutRejected("layout_rule_pack_registration_required")
+        return self._rule_loader()
 
     async def inspect(self, request: LayoutInspectRequest) -> LayoutSnapshot:
         request = LayoutInspectRequest.model_validate_json(request.model_dump_json())
@@ -83,7 +92,9 @@ class LayoutService:
             edit.kind == "orient" for edit in request.edits
         ):
             raise LayoutRejected("layout_orientation_qualification_required")
+        rules = self.require_rules()
         snapshot = await self.inspect(LayoutInspectRequest(binding=request.binding))
+        rules.observed.check_technology(snapshot.technology)
         return build_plan(
             snapshot,
             request,
@@ -93,6 +104,7 @@ class LayoutService:
 
     async def fork(self, request: LayoutForkRequest) -> LayoutResult:
         request = LayoutForkRequest.model_validate_json(request.model_dump_json())
+        self.require_rules()
         result = self._result(await self.provider.fork(request), request.binding)
         if result.operation_id != request.operation_id:
             raise LayoutRejected("layout_operation_id_mismatch")
@@ -155,6 +167,7 @@ class LayoutService:
                 target not in qualification.orientations for _, target in requested_orientations
             ):
                 raise LayoutRejected("unsupported_orientation")
+        self.require_rules()
         # Native provider checks durable operation identity BEFORE inspecting the
         # current baseline: successful replay must not fail as a stale new apply.
         result = self._result(await self.provider.apply(request), request.plan.request.binding)
@@ -287,6 +300,7 @@ class LayoutService:
 
     async def select(self, request: LayoutSelectRequest) -> LayoutResult:
         request = LayoutSelectRequest.model_validate_json(request.model_dump_json())
+        self.require_rules()
         result = self._result(await self.provider.select(request), request.binding)
         if result.executed or result.status not in ("SELECTED", "REJECTED", "OUTCOME_UNKNOWN"):
             raise LayoutRejected("revision_selection_must_not_mutate")

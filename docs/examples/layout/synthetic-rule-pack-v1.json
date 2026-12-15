@@ -1,0 +1,183 @@
+{
+  "schema": "layout-rule-pack-v1",
+  "provenance": "synthetic_placeholder",
+  "pdk_id": "fictional-placeholder",
+  "technology_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "observed": {
+    "dbu_per_um": 10,
+    "manufacturing_grid_um": "0.5",
+    "layers": [
+      {
+        "layer": "PlaceholderLower",
+        "purpose": "mock"
+      },
+      {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      }
+    ],
+    "vias": [
+      {
+        "via_id": "toy-link",
+        "definition": "PlaceholderLink",
+        "lower": {
+          "layer": "PlaceholderLower",
+          "purpose": "mock"
+        },
+        "upper": {
+          "layer": "PlaceholderUpper",
+          "purpose": "mock"
+        },
+        "bbox_dbu": {
+          "lower_left": {
+            "x": -50,
+            "y": -50
+          },
+          "upper_right": {
+            "x": 50,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "pcells": [
+      {
+        "master_id": "toy-master",
+        "library": "PlaceholderLibrary",
+        "cell": "PlaceholderDevice",
+        "parameters": [
+          {
+            "name": "toySpan",
+            "value_type": "float"
+          },
+          {
+            "name": "toyCount",
+            "value_type": "int"
+          }
+        ]
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "DEMO-1",
+      "kind": "min_width",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-1"
+      },
+      "drc_confirmed": false,
+      "value_um": "123.5"
+    },
+    {
+      "id": "DEMO-2",
+      "kind": "min_space",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-2"
+      },
+      "drc_confirmed": false,
+      "value_um": "234.5"
+    },
+    {
+      "id": "DEMO-3",
+      "kind": "min_enclosure",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-3"
+      },
+      "drc_confirmed": false,
+      "relative_to": [
+        "PlaceholderUpper",
+        "mock"
+      ],
+      "value_um": "345.5"
+    },
+    {
+      "id": "DEMO-4",
+      "kind": "min_extension",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-4"
+      },
+      "drc_confirmed": false,
+      "relative_to": [
+        "PlaceholderUpper",
+        "mock"
+      ],
+      "value_um": "456.5"
+    },
+    {
+      "id": "DEMO-5",
+      "kind": "min_area",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-5"
+      },
+      "drc_confirmed": false,
+      "value_um2": "98765"
+    },
+    {
+      "id": "DEMO-6",
+      "kind": "density",
+      "layers": [
+        "PlaceholderLower",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-6"
+      },
+      "drc_confirmed": false,
+      "fraction": "0.123"
+    },
+    {
+      "id": "DEMO-7",
+      "kind": "min_width",
+      "layers": [
+        "PlaceholderUpper",
+        "mock"
+      ],
+      "source": {
+        "document": "Imaginary example only",
+        "revision": "placeholder",
+        "page": 999,
+        "item": "mock-7"
+      },
+      "drc_confirmed": false,
+      "value_um": "222.5"
+    }
+  ]
+}

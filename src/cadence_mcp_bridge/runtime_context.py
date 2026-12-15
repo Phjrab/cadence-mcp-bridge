@@ -58,6 +58,8 @@ class ContextBinding(EnvironmentModel):
     native_specifications_sha256: Digest | None = None
     layout_provider_binding: Path | None = None
     layout_provider_sha256: Digest | None = None
+    layout_rule_pack_path: Path | None = None
+    layout_rule_pack_sha256: Digest | None = None
     pmos_default_change_binding: Path | None = None
     pmos_default_change_sha256: Digest | None = None
     device_op_catalog_path: Path | None = None
@@ -79,6 +81,10 @@ class ContextBinding(EnvironmentModel):
             raise ValueError("complete specification catalog binding required")
         if (self.layout_provider_binding is None) != (self.layout_provider_sha256 is None):
             raise ValueError("complete layout provider binding required")
+        if (self.layout_rule_pack_path is None) != (self.layout_rule_pack_sha256 is None):
+            raise ValueError("complete layout rule pack pin required")
+        if self.layout_rule_pack_path is not None and self.layout_provider_binding is None:
+            raise ValueError("layout rules require a pinned layout provider")
         if (self.pmos_default_change_binding is None) != (self.pmos_default_change_sha256 is None):
             raise ValueError("complete PMOS default change binding required")
         if (self.device_op_catalog_path is None) != (self.device_op_catalog_sha256 is None):
@@ -251,7 +257,7 @@ def validate_runtime_document(path: Path, data: bytes) -> tuple[ExecutionContext
                 p
                 for p in (binding.native_provider_binding, binding.operator_grant,
                           binding.native_specifications, binding.layout_provider_binding,
-                          binding.device_op_catalog_path)
+                          binding.layout_rule_pack_path, binding.device_op_catalog_path)
                 if p is not None
             )
             if any(not p.is_absolute() for p in native_paths):
@@ -313,6 +319,9 @@ def validate_runtime_document(path: Path, data: bytes) -> tuple[ExecutionContext
                 raise RuntimeRejected("journal_context_conflict")
             journals.update((analysis, sweep))
             serialized = binding.model_dump(mode="json")
+            if binding.layout_rule_pack_path is None:
+                del serialized["layout_rule_pack_path"]
+                del serialized["layout_rule_pack_sha256"]
             if binding.pmos_default_change_binding is None:
                 # Older contexts included the original optional fields with null values.
                 del serialized["pmos_default_change_binding"]

@@ -821,6 +821,24 @@ def load_module(name, path, raw):
     return module
 
 
+def check_rule_scope(registration, technology, route):
+    """Compare a locked observation to the authenticated host pack projection."""
+    scope = registration.get("rule_scope")
+    policy = route.get("layer_policy")
+    if not scope or not policy:
+        raise ValueError("layout_rule_pack_registration_required")
+    if (
+        policy["technology_library"] != scope["technology_library"]
+        or [lib.get("tree_sha256") for lib in registration["libraries"]
+            if lib["name"] == scope["technology_library"]] != [scope["technology_sha256"]]
+        or scope["dbu_per_um"] != technology["dbu_per_um"]
+        or scope["manufacturing_grid_dbu"] != technology["manufacturing_grid_dbu"]
+        or policy["layer_purposes"] != technology["allowed_layer_purposes"]
+        or any(pair not in scope["layers"] for pair in policy["layer_purposes"])
+    ):
+        raise ValueError("layout_rule_pack_technology_mismatch")
+
+
 def probe_libraries(registration):
     """Select technology observations without narrowing dependency protection."""
     registered = [lib["name"] for lib in registration["libraries"]]
@@ -982,6 +1000,7 @@ class FixedLayoutRuntime(object):
         optional = set(
             (
                 "probe_libraries",
+                "rule_scope",
                 "orientation_qualification",
                 "instance_terminal_qualification",
                 "instance_terminal_observation_scope",
@@ -1328,6 +1347,7 @@ class FixedLayoutRuntime(object):
             and before["semantic_sha256"] != target["binding"]["parent_revision_sha256"]
         ):
             raise ValueError("layout_fork_parent_hash_mismatch")
+        check_rule_scope(self.registration, before["technology"], target)
         return before, selectors, target
 
     def write(self, session, action, request, before, selectors, route, job):
@@ -1578,20 +1598,13 @@ def main():
     if not isinstance(raw, bytes):
         raw = raw.encode("ascii")
     request = json.loads(raw.decode("ascii"))
-    if (
-        len(raw) > LIMIT
-        or canonical(request) != raw
-        or set(request)
-        != set(
-            (
-                "schema_version",
-                "action",
-                "layout_manifest_sha256",
-                "identity_manifest_sha256",
-                "payload",
-            )
-        )
-    ):
+    keys = set((
+        "schema_version", "action", "layout_manifest_sha256", "identity_manifest_sha256", "payload",
+    ))
+    writing = request.get("action") in ("fork", "apply")
+    if writing:
+        keys.add("rule_pack_sha256")
+    if len(raw) > LIMIT or canonical(request) != raw or set(request) != keys:
         raise ValueError("layout_closed_request")
     if type(request["schema_version"]) is not int or request["schema_version"] != 1:
         raise ValueError("layout_request_version")
@@ -1601,6 +1614,12 @@ def main():
     runtime = load_runtime(request["layout_manifest_sha256"])
     if request["identity_manifest_sha256"] != runtime.manifest["identity_manifest_sha256"]:
         raise ValueError("layout_request_anchor")
+    if writing and (
+        not valid_digest(request["rule_pack_sha256"])
+        or request["rule_pack_sha256"]
+        != runtime.registration.get("rule_scope", {}).get("rule_pack_sha256")
+    ):
+        raise ValueError("layout_rule_pack_hash_mismatch")
     worker = LayoutWorker(runtime, runtime.accounting, runtime.operations)
     if action == "lookup":
         payload = request["payload"]
@@ -1645,6 +1664,12 @@ def main():
 
 def safe_reason(error):
     message = str(error)
+    if message in (
+        "layout_rule_pack_registration_required",
+        "layout_rule_pack_technology_mismatch",
+        "layout_rule_pack_hash_mismatch",
+    ):
+        return message
     if message in ("reservation_lock_drift", "reservation_session_closed"):
         return "layout_resource_lock_busy"
     if isinstance(error, OSError) and error.errno in (11, 13, 35):

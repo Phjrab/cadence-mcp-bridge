@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from layout_rule_fixtures import fixture_service
 from test_layout_models import fixture_instance_terminals, fixture_request, fixture_snapshot, reseal
 
 from cadence_mcp_bridge.layout_engine import (
@@ -28,7 +29,6 @@ from cadence_mcp_bridge.layout_models import (
     LayoutSnapshot,
     OrientEdit,
 )
-from cadence_mcp_bridge.layout_service import LayoutService
 from cadence_mcp_bridge.variable_contracts import canonical_digest
 
 
@@ -128,11 +128,11 @@ async def test_instance_terminal_service_gate_and_qualified_replay() -> None:
     provider = InspectSpy()
     provider.before = provider.current = before
     provider.instance_terminal_qualification = qualification
-    unqualified = LayoutService(provider)
+    unqualified = fixture_service(provider)
     with pytest.raises(LayoutRejected, match="layout_instance_terminal_qualification_required"):
         await unqualified.plan(request)
     assert provider.inspections == 0
-    service = LayoutService(provider, instance_terminal_qualification=qualification)
+    service = fixture_service(provider, instance_terminal_qualification=qualification)
     plan = await service.plan(request)
     apply = LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256)
     with pytest.raises(LayoutRejected, match="layout_instance_terminal_native_not_implemented"):
@@ -141,7 +141,7 @@ async def test_instance_terminal_service_gate_and_qualified_replay() -> None:
     result = await service.apply(apply)
     assert result.saved and result.reopened and result.status == "EDIT_VERIFIED"
     assert result.diff is not None and result.diff.instance_terminal_changes
-    replay = await LayoutService(provider, instance_terminal_qualification=qualification).apply(
+    replay = await fixture_service(provider, instance_terminal_qualification=qualification).apply(
         apply
     )
     assert replay == result.model_copy(update={"executed": False, "replayed": True})
@@ -162,7 +162,7 @@ async def test_instance_terminal_service_rejects_geometry_only_receipt() -> None
     provider = GeometryOnlyReceipt()
     provider.before = provider.current = before
     provider.instance_terminal_qualification = qualification
-    service = LayoutService(provider, instance_terminal_qualification=qualification)
+    service = fixture_service(provider, instance_terminal_qualification=qualification)
     plan = await service.plan(request)
     with pytest.raises(LayoutRejected, match="layout_readback_diff_mismatch"):
         await service.apply(LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256))
@@ -178,7 +178,7 @@ async def test_instance_terminal_qualified_route_rejects_geometry_only_request()
             raise AssertionError("qualification must reject before apply dispatch")
 
     before, _, qualification = fixture_instance_terminals()
-    service = LayoutService(UnexpectedProvider(), instance_terminal_qualification=qualification)
+    service = fixture_service(UnexpectedProvider(), instance_terminal_qualification=qualification)
     geometry = fixture_request(before)
     with pytest.raises(
         LayoutRejected, match="layout_instance_terminal_qualification_mapping_mismatch"
@@ -219,7 +219,7 @@ async def test_instance_terminal_fork_requires_the_verified_scope_transition() -
             )
 
     provider = ForkProvider()
-    service = LayoutService(provider, instance_terminal_qualification=qualification)
+    service = fixture_service(provider, instance_terminal_qualification=qualification)
     request = LayoutForkRequest(
         binding=before.binding,
         operation_id=fixture_request().operation_id,
@@ -234,7 +234,7 @@ async def test_instance_terminal_fork_requires_the_verified_scope_transition() -
 @pytest.mark.asyncio
 async def test_service_plan_apply_replay_conflict_and_stale_never_duplicate() -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     request = fixture_request(provider.before)
     plan = await service.plan(request)
     apply = LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256)
@@ -243,7 +243,7 @@ async def test_service_plan_apply_replay_conflict_and_stale_never_duplicate() ->
     assert result.physical_verification.drc == "NOT_RUN"
     assert provider.before == fixture_snapshot()
     assert provider.dispatches == 1
-    replay = await LayoutService(provider).apply(apply)
+    replay = await fixture_service(provider).apply(apply)
     assert replay.replayed and not replay.executed and provider.dispatches == 1
     # Same operation ID with a different plan must reject even on a stale baseline.
     conflict_request = request.model_copy(update={"edits": (request.edits[0],)})
@@ -270,12 +270,12 @@ async def test_service_plan_apply_replay_conflict_and_stale_never_duplicate() ->
 async def test_unknown_intent_is_retained_and_never_redispatched() -> None:
     provider = SyntheticProvider()
     provider.unknown = True
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     plan = await service.plan(fixture_request(provider.before))
     request = LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256)
     first = await service.apply(request)
     provider.unknown = False
-    repeated = await LayoutService(provider).apply(request)
+    repeated = await fixture_service(provider).apply(request)
     assert first.status == repeated.status == "OUTCOME_UNKNOWN"
     assert repeated.replayed and provider.dispatches == 0
 
@@ -284,7 +284,7 @@ async def test_unknown_intent_is_retained_and_never_redispatched() -> None:
 async def test_missing_actual_terminal_net_association_cannot_verify_edit() -> None:
     provider = SyntheticProvider()
     provider.pin_association = "requested"
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     plan = await service.plan(fixture_request(provider.before))
     with pytest.raises(LayoutRejected, match="native_pin_association_not_verified"):
         await service.apply(LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256))
@@ -296,7 +296,7 @@ async def test_missing_actual_terminal_net_association_cannot_verify_edit() -> N
 @pytest.mark.asyncio
 async def test_select_previous_revision_and_diff_are_read_only() -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     snapshot = provider.before
     selected = await service.select(
         LayoutSelectRequest(
@@ -322,7 +322,7 @@ async def test_select_previous_revision_and_diff_are_read_only() -> None:
 @pytest.mark.asyncio
 async def test_wrong_hash_rejects_before_provider_dispatch() -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     plan = await service.plan(fixture_request(provider.before))
     with pytest.raises(LayoutRejected, match="expected_plan_digest"):
         await service.apply(LayoutApplyRequest(plan=plan, expected_plan_sha256="c" * 64))
@@ -339,7 +339,7 @@ async def test_pin_label_rejects_before_any_provider_call() -> None:
             return await super().inspect(request)
 
     provider = InspectSpy()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     request = fixture_request(provider.before)
     # An unsafe in-process model_copy must also be rejected at service entry.
     pin = request.edits[-1].model_copy(update={"label": "OUT"})
@@ -361,7 +361,7 @@ async def test_pin_label_rejects_before_any_provider_call() -> None:
 @pytest.mark.parametrize("conflict", ["existing", "same_batch"])
 async def test_pin_terminal_conflict_rejects_plan_before_write(conflict: str) -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     request = fixture_request(provider.before)
     pin = request.edits[-1]
     edits: tuple[LayoutEdit, ...]
@@ -378,7 +378,7 @@ async def test_pin_terminal_conflict_rejects_plan_before_write(conflict: str) ->
 @pytest.mark.asyncio
 async def test_new_pin_terminal_can_reuse_existing_net() -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     request = fixture_request(provider.before)
     pin = request.edits[-1].model_copy(update={"net_id": "net-old"})
     plan = await service.plan(request.model_copy(update={"edits": (pin,)}))
@@ -407,7 +407,7 @@ async def test_untrustworthy_provider_result_is_rejected(
     reason: str,
 ) -> None:
     provider = SyntheticProvider()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     plan = await service.plan(fixture_request(provider.before))
     request = LayoutApplyRequest(plan=plan, expected_plan_sha256=plan.plan_sha256)
     honest = await provider.apply(request)
@@ -439,7 +439,7 @@ async def _qualified_orientation() -> tuple[
         binding=before.binding, orientations=("R0", "R90")
     )
     provider.orientation_qualification = qualification
-    service = LayoutService(provider, orientation_qualification=qualification)
+    service = fixture_service(provider, orientation_qualification=qualification)
     plan = await service.plan(request)
     return (
         provider,
@@ -450,7 +450,7 @@ async def _qualified_orientation() -> tuple[
 
 async def test_orientation_apply_default_gate_rejects_before_provider() -> None:
     provider, _, apply = await _qualified_orientation()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     with pytest.raises(LayoutRejected, match="layout_orientation_qualification_required"):
         await service.plan(apply.plan.request)
     with pytest.raises(LayoutRejected, match="layout_orientation_native_not_implemented"):
@@ -460,13 +460,13 @@ async def test_orientation_apply_default_gate_rejects_before_provider() -> None:
 
 async def test_orientation_apply_with_pinned_context_and_same_id_replay() -> None:
     provider, qualification, apply = await _qualified_orientation()
-    service = LayoutService(provider, orientation_qualification=qualification)
+    service = fixture_service(provider, orientation_qualification=qualification)
     result = await service.apply(apply)
     assert result.status == "EDIT_VERIFIED" and result.executed and not result.replayed
     assert result.snapshot is not None and result.snapshot.instances[0].orientation == "R90"
     assert result.saved and result.reopened and result.source_unchanged
     assert provider.current.semantic_sha256 != apply.plan.baseline_sha256
-    replay = await LayoutService(provider, orientation_qualification=qualification).apply(apply)
+    replay = await fixture_service(provider, orientation_qualification=qualification).apply(apply)
     assert replay.replayed and not replay.executed and provider.dispatches == 1
     other = qualification.model_copy(
         update={
@@ -474,9 +474,9 @@ async def test_orientation_apply_with_pinned_context_and_same_id_replay() -> Non
         }
     )
     with pytest.raises(LayoutRejected, match="layout_orientation_qualification_binding_mismatch"):
-        await LayoutService(provider, orientation_qualification=other).apply(apply)
+        await fixture_service(provider, orientation_qualification=other).apply(apply)
     with pytest.raises(LayoutRejected, match="layout_orientation_native_not_implemented"):
-        await LayoutService(provider).apply(apply)
+        await fixture_service(provider).apply(apply)
     # Capability labels are excluded from the semantic digest. Check the retained
     # receipt's qualification explicitly even if the geometry still matches.
     snapshot = reseal(result.snapshot, capabilities=fixture_snapshot().capabilities)
@@ -502,7 +502,7 @@ async def test_orientation_apply_with_pinned_context_and_same_id_replay() -> Non
 )
 async def test_orientation_apply_rejects_invalid_plan_before_write(case: str, reason: str) -> None:
     provider, qualification, apply = await _qualified_orientation()
-    service = LayoutService(provider, orientation_qualification=qualification)
+    service = fixture_service(provider, orientation_qualification=qualification)
     plan = apply.plan
     request = plan.request
     (command,) = plan.normalized_edits

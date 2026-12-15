@@ -23,7 +23,12 @@ from pydantic import (
 from cadence_mcp_bridge._layout_rendering import connection_scope, observation_edits
 from cadence_mcp_bridge.config import BridgeConfig
 from cadence_mcp_bridge.errors import ConfigurationError, InvalidInputError, RemoteFailureError
-from cadence_mcp_bridge.layout_engine import compute_diff, predict_snapshot, validate_plan
+from cadence_mcp_bridge.layout_engine import (
+    LayoutRejected,
+    compute_diff,
+    predict_snapshot,
+    validate_plan,
+)
 from cadence_mcp_bridge.layout_models import (
     LayerPurpose,
     LayoutApplyRequest,
@@ -38,6 +43,7 @@ from cadence_mcp_bridge.layout_models import (
     LayoutSnapshot,
     LayoutTechnology,
 )
+from cadence_mcp_bridge.layout_rules import LayoutRulePack, LayoutRuleScope, read_rule_pack
 from cadence_mcp_bridge.layout_service import LayoutService
 from cadence_mcp_bridge.operator_confirmation import _ssh
 from cadence_mcp_bridge.operator_operations import bounded_document
@@ -48,6 +54,9 @@ from cadence_mcp_bridge.ssh_backend import OpenSshBackend
 from cadence_mcp_bridge.variable_contracts import BindingName, Digest, LogicalId, VariableModel
 
 SAFE_REASONS = {
+    "layout_rule_pack_registration_required",
+    "layout_rule_pack_technology_mismatch",
+    "layout_rule_pack_hash_mismatch",
     "layout_setup_required",
     "layout_transport_unavailable",
     "layout_resource_lock_busy",
@@ -85,6 +94,7 @@ class LayoutInstanceTerminalObservationScope(VariableModel):
 
 
 class _LayoutQualificationBinding(VariableModel):
+    rule_scope: LayoutRuleScope | None = None
     orientation_qualification: LayoutOrientationQualification | None = None
     instance_terminal_qualification: LayoutInstanceTerminalQualification | None = None
     instance_terminal_observation_scope: LayoutInstanceTerminalObservationScope | None = None
@@ -111,6 +121,8 @@ class _LayoutQualificationBinding(VariableModel):
     @model_serializer(mode="wrap")
     def omit_absent_qualification(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         document: dict[str, Any] = handler(self)
+        if self.rule_scope is None:
+            document.pop("rule_scope", None)
         if self.orientation_qualification is None:
             document.pop("orientation_qualification", None)
         if self.instance_terminal_qualification is None:
@@ -251,7 +263,19 @@ class LayoutRegistration(_LayoutQualificationBinding):
                 for lib in self.libraries
             ):
                 raise ValueError("layout_owned_protected_library_overlap")
+        rules = self.rule_scope
+        if rules is not None and (
+            rules.technology_library not in dependency_names
+            or libraries[rules.technology_library].tree_sha256 != rules.technology_sha256
+        ):
+            raise ValueError("layout_rule_pack_protected_technology_required")
         for route in self.routes:
+            if rules is not None and (
+                route.layer_policy is None
+                or route.layer_policy.technology_library != rules.technology_library
+                or not set(route.layer_policy.layer_purposes) <= set(rules.layers)
+            ):
+                raise ValueError("layout_rule_pack_layer_policy_required")
             lib = libraries.get(route.cellview.library)
             if lib is None or route.path != lib.path + "/" + route.cellview.cell + "/layout":
                 raise ValueError("layout_registered_path_binding")
@@ -389,6 +413,7 @@ def build_layout_bundle(
         worker_sha256=manifest["files"]["worker.py"]["sha256"],
         orientation_qualification=registration.orientation_qualification,
         instance_terminal_qualification=registration.instance_terminal_qualification,
+        rule_scope=registration.rule_scope,
         instance_terminal_observation_scope=registration.instance_terminal_observation_scope,
     )
     return LayoutBundle(assets, manifest_sha, provider)
@@ -417,6 +442,27 @@ class NativeLayoutProvider:
             + "/worker.py"
         )
 
+    def require_rules(self) -> LayoutRulePack:
+        # The MCP process may live longer than either file. Never cache pack bytes.
+        scope = self.registration.rule_scope
+        binding = self.context.binding
+        path = binding.layout_rule_pack_path
+        pin = binding.layout_rule_pack_sha256
+        if scope is None or path is None or pin is None:
+            raise LayoutRejected("layout_rule_pack_registration_required")
+        if pin != scope.rule_pack_sha256:
+            raise LayoutRejected("layout_rule_pack_hash_mismatch")
+        pack, digest = read_rule_pack(path, pin)
+        if pack.provenance != "operator_transcribed":
+            raise LayoutRejected("layout_rule_pack_synthetic_forbidden")
+        if pack.scope(scope.technology_library, digest) != scope:
+            raise LayoutRejected("layout_rule_pack_technology_mismatch")
+        contracts = self.context.contracts
+        adapter = contracts.pdks.find(pack.pdk_id)
+        if adapter is None or contracts.environment.environment_id not in adapter.environment_ids:
+            raise LayoutRejected("layout_rule_pack_pdk_registration_required")
+        return pack
+
     async def _invoke(self, action: str, payload: dict[str, Any]) -> Any:
         if action not in ("inspect", "lookup", "fork", "apply"):
             raise InvalidInputError("Unsupported fixed layout action")
@@ -427,6 +473,17 @@ class NativeLayoutProvider:
             "identity_manifest_sha256": self.registration.identity_manifest_sha256,
             "payload": payload,
         }
+        if action in ("fork", "apply"):
+            pack = self.require_rules()
+            scope = self.registration.rule_scope
+            assert scope is not None
+            binding = payload if action == "fork" else payload["plan"]["request"]
+            if any(
+                d.design_id == binding["binding"]["design_id"] and d.pdk_adapter_id != pack.pdk_id
+                for d in self.context.contracts.designs.designs
+            ):
+                raise LayoutRejected("layout_rule_pack_pdk_mismatch")
+            request["rule_pack_sha256"] = scope.rule_pack_sha256
         raw = json.dumps(
             request, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
         ).encode("ascii")
@@ -762,8 +819,10 @@ def create_layout_service(settings: BridgeConfig) -> LayoutService:
             "LAYOUT_SETUP_REQUIRED: invalid pinned layout provider registration",
             details={"reason": "layout_setup_required"},
         ) from None
+    provider = NativeLayoutProvider(context, registration)
     return LayoutService(
-        NativeLayoutProvider(context, registration),
+        provider,
+        rule_loader=provider.require_rules,
         orientation_qualification=registration.orientation_qualification,
         instance_terminal_qualification=registration.instance_terminal_qualification,
     )
