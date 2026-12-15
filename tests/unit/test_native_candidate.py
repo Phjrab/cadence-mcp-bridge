@@ -11,7 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
-from reference_fixture import assert_historical_policy
+from reference_fixture import assert_historical_policy, fixture_bytes
 from test_native_ac_tran import helper as load_native_fixture
 from test_native_ac_tran import native_input
 
@@ -25,7 +25,7 @@ def candidate() -> Any:
     module: Any = ModuleType("candidate_test")
     load: Any = load_native_fixture
     module.NATIVE = load.__wrapped__()
-    source = (operator.LOCAL / "helper.py").read_text()
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "")
     source = source.replace(
         'NATIVE = imp.load_source("candidate_native_guard", ROOT + '
