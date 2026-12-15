@@ -55,6 +55,27 @@ DiffInput = Annotated[LayoutDiffRequest, BeforeValidator(_json_request(LayoutDif
 SelectInput = Annotated[LayoutSelectRequest, BeforeValidator(_json_request(LayoutSelectRequest))]
 
 
+_MISSING_PREREQUISITES = {
+    "layout_rule_pack_registration_required": (
+        "Register layout_rule_pack_path and layout_rule_pack_sha256 with a matching "
+        "provider rule_scope before planning or writing."
+    ),
+    "layout_rule_pack_hash_mismatch": (
+        "The registered rule pack digest differs. Verify the reviewed file and provider pins."
+    ),
+    "layout_rule_pack_invalid_or_unreadable": "Check the private rule pack and its schema.",
+    "layout_rule_pack_synthetic_forbidden": "Register an operator-transcribed rule pack.",
+    "layout_rule_pack_pdk_registration_required": "Register this process for the environment.",
+    "layout_rule_pack_pdk_mismatch": "Check the design and registered rule pack identity.",
+    "layout_rule_pack_technology_mismatch": "Check the protected technology, DBU, grid and layers.",
+    "layout_rule_pack_min_width_required": "A minimum width for the layer and purpose is missing.",
+    "layout_path_width_not_registered": "Register the reviewed path width for this layer.",
+    "layout_via_definition_required": "Register a via observed in the selected technology.",
+    "layout_registered_schematic_master_required": "Register this schematic instance and master.",
+    "layout_schematic_cdf_mismatch": "Reconcile the typed parameters with the registered CDF.",
+}
+
+
 async def _checked[ResultT: BaseModel](operation: Awaitable[ResultT]) -> ResultT:
     try:
         return await operation
@@ -62,7 +83,10 @@ async def _checked[ResultT: BaseModel](operation: Awaitable[ResultT]) -> ResultT
         reason = (
             exc.reason if re.fullmatch(r"[a-z][a-z0-9_]{0,95}", exc.reason) else "layout_rejected"
         )
-        raise InvalidInputError("Layout request rejected", details={"reason": reason}) from None
+        raise InvalidInputError(
+            _MISSING_PREREQUISITES.get(reason, "Layout request rejected"),
+            details={"reason": reason},
+        ) from None
 
 
 async def _layout_result(operation: Awaitable[BaseModel]) -> CallToolResult:
