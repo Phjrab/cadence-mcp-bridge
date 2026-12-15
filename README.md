@@ -12,7 +12,7 @@ the status of a submitted job after a lost response.
 | Build | Status | Start here |
 | --- | --- | --- |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
-| **2.2.0.dev0** | Development on `main`. Experimental features, each with its own evidence. | [Research guide](docs/examples/research/README.md) · [Candidate workflow](docs/EXPLICIT_CANDIDATES_01.md) |
+| **2.2.0** | Release candidate, awaiting publication approval. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
 
 ## What it does
@@ -36,10 +36,13 @@ the status of a submitted job after a lost response.
 There is no unlimited search, automatic optimization, generic shell, SSH command tool,
 unrestricted OA/PSF access or license bypass.
 
-## What is new on `main` (2.2.0.dev0)
+## What is new in the 2.2.0 candidate
 
-The development CLI and MCP server include these workflows:
+The candidate CLI and MCP server include these workflows:
 
+- **Versioned storage reports.** Existing clients keep the 2.1.0 declaration for
+  `cadence_storage_summary`. Use `cadence_storage_summary_v2` for extended policy limits.
+  Both are read-only.
 - **Registered device edits and analysis.** Apply an approved MOS change to an owned schematic
   revision, then check the independently reopened design and netlist. An analysis of that saved
   revision needs its own registered case. The research guide covers the setup, reads of retained
@@ -187,6 +190,7 @@ args = ["-m", "cadence_mcp_bridge", "serve"]
 Host package updates and native runtime activation are separate, integrity-checked steps.
 Keep old wheels, client settings, native bundles, grants and external journals when you
 upgrade; uninstalling keeps every journal and remote result, ledger and history. See the
+[2.2.0 candidate guide](docs/releases/2.2.0/INSTALL.md), the
 [2.1.0 upgrade and rollback guide](docs/releases/2.1.0/INSTALL.md) and the
 [2.0.0 recovery notes](docs/generic_release/INSTALL_DRAFT_2_0_0.md).
 
