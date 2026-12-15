@@ -2,6 +2,8 @@
 """Python 2.6-compatible fixed simulation profile preparation."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import decimal
 import hashlib

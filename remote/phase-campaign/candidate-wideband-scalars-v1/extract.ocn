@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-wideband-ac-v1/psf"
 outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-wideband-scalars-v1/scalars.txt"
 

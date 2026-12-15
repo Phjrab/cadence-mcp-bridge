@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import subprocess
 from pathlib import Path
@@ -19,6 +20,34 @@ from cadence_mcp_bridge.reference_locations import (
     reference_inventory,
     render_reference,
 )
+
+
+def test_unbound_helpers_stop_before_importing_adapters_or_opening_files():
+    message = "Use operator-setup render-reference"
+    guarded = set()
+    for name in inventory():
+        path = ROOT / name
+        if path.suffix == ".json":
+            continue
+        source = path.read_text(encoding="utf-8")
+        assert message in source, name
+        if not name.startswith("remote/"):
+            continue
+        if path.suffix == ".py":
+            # Inspect just the portable prefix. Legacy helper bodies can require Python 2.
+            prefix, separator, _ = source.partition('if "@VM_WORK_ROOT@".startswith("@"):')
+            assert separator and all(
+                (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
+                or (isinstance(node, ast.ImportFrom) and node.module == "__future__")
+                for node in ast.parse(prefix).body
+            ), name
+            assert source[len(prefix) :].splitlines()[1].strip().startswith("raise RuntimeError(")
+        elif path.suffix in {".ocn", ".il"}:
+            assert source.startswith('error("Operator locations missing.'), name
+        else:
+            assert "exit 78" in source.splitlines()[1], name
+        guarded.add(path.suffix)
+    assert guarded == {"", ".sh", ".py", ".il", ".ocn"}
 
 
 def test_operator_setup_local_projection(tmp_path, capsys, monkeypatch):

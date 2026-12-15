@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; Read the existing positive differential DC PSF. No netlist or OA write.
 resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-differential-dc-v1/positive/psf"
 outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-differential-dc-scalars-v1/positive/scalars.txt"

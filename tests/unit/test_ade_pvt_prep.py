@@ -10,7 +10,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from reference_fixture import historical_digest
+from reference_fixture import exec_synthetic_helper, historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -20,7 +20,7 @@ def scanner() -> ModuleType:
     spec = importlib.util.spec_from_file_location("pvt_inventory_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    exec_synthetic_helper(module)
     return module
 
 

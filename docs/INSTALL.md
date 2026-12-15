@@ -104,6 +104,11 @@ the source checkout root and a fresh output directory outside all checkouts.
 python -m cadence_mcp_bridge operator-setup render-reference --settings .\runtime-bound.json --context lab --source-root .\checkout --locations .\locations.json --output .\private-export
 ```
 
+Keep the checked-in templates inert. The command wrappers and their Python,
+OCEAN and SKILL helpers stop with setup guidance when used directly.
+Only the renderer removes their guards from the private copies after pin
+validation. Never edit a placeholder or remove a guard by hand.
+
 The renderer checks the pinned inventory and template bytes before writing.
 It treats remote locations as strings. It reads no remote files, never deploys
 and neither copies nor rewrites approvals. Its output is a set of private

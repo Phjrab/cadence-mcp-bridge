@@ -2,6 +2,8 @@
 """Python 2.6 guard for read-only candidate wideband AC extraction."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json

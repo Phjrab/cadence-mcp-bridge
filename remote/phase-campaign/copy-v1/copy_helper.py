@@ -2,6 +2,8 @@
 """Fixed one-shot copy gate and protected-tree verification for WP-14."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import os

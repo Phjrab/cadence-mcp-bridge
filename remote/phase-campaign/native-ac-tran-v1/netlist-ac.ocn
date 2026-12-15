@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; Fixed native ADE L state load on the verified read-only source copy.
 ; Paths are job-owned. No state or cellview save is called.
 procedure(mcpAdeInstanceSignature(cv)

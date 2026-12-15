@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 fixed preserved-result power extraction; never simulates."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import imp
 import json
 import math

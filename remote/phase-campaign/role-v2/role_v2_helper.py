@@ -2,6 +2,8 @@
 """Bind the reviewed names-only parser to a fresh, private v2 runtime."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import sys

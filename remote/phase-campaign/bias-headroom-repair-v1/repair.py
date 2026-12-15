@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """One-shot exact reconstruction of the accidentally extended extraction script."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import hashlib
 import json
 import os
