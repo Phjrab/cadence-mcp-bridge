@@ -163,12 +163,13 @@ async def verify(workspace: Path, examples: Path) -> dict[str, object]:
         listing = await client.call_tool("cadence_list_designs")
         assert listing.structured_content is not None and not listing.structured_content["designs"]
     assert not list(workspace.glob("*.sqlite3"))
+    assert schemas is not None
     return {
         "status": "PASS",
         "evidence": "INSTALLED_PACKAGE_SDK_PROTOCOL_SYNTHETIC",
         "operator_contexts": 2,
         "startup_sequence": [1, 2, 1],
-        "mcp_schemas": 93,
+        "mcp_schemas": len(schemas),
         "default_setup_required": True,
         "new_simulations": 0,
         "journals_created": False,

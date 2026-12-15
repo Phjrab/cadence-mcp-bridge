@@ -45,8 +45,10 @@ their documented operator bindings, evidence and authority.
   default launch remain available. Existing settings work without a rewrite.
   New bindings are optional. Keep rollback-compatible files separate from
   settings expanded for 2.2.0. A new host package grants no remote access.
-- The development lock updates `filelock` to 4.3.3. That change leaves
-  the candidate's exported runtime dependencies unchanged.
+- The Windows runtime lock advances `opentelemetry-api` from 1.44.0 to
+  1.45.2 (#170). Use each version's own lock during upgrades and rollback.
+  The separate development-only `filelock` refresh to 4.3.3 leaves the
+  candidate's exported runtime dependencies unchanged.
 
 ## Supported scope and limits
 

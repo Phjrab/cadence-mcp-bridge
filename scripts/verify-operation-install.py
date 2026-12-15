@@ -711,7 +711,7 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
     native_settings = workspace / "native-service.json"
     native_settings.write_text(json.dumps(configured), encoding="ascii")
 
-    async def native_stdio() -> None:
+    async def native_stdio() -> int:
         from mcp import Client
         from mcp.client.stdio import StdioServerParameters
 
@@ -726,6 +726,7 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
             env=configured_env,
             cwd=str(workspace),
         )
+        declarations = None
         for _ in range(2):
             async with Client(params) as client:
                 catalog = json.loads(
@@ -735,9 +736,15 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
                 assert catalog["jobs"][0]["phase"] == "ADMITTED"
                 assert catalog["remote_contact"] is False
                 tools = (await client.list_tools()).tools
-                names = {tool.name for tool in tools}
-                assert len(names) == 113
+                current = {t.name: t.model_dump(mode="json", by_alias=True) for t in tools}
+                names = set(current)
+                assert len(names) == len(tools) == 113
+                if declarations is None:
+                    declarations = current
+                assert current == declarations
                 assert {
+                    "cadence_storage_summary",
+                    "cadence_storage_summary_v2",
                     "cadence_submit_operation",
                     "cadence_verify_change_readback",
                     "cadence_validate_research_circuit",
@@ -757,10 +764,12 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
                 assert planned.structured_content["plan_sha256"] == input_plan.plan_sha256
                 assert not planned.structured_content["remote_contact"]
             assert store.path.read_bytes() == before
+        assert declarations is not None
+        return len(declarations)
 
     import asyncio
 
-    asyncio.run(native_stdio())
+    native_count = asyncio.run(native_stdio())
 
     # Reports imported from synthetic fixtures are local records, not live attestation.
     from cadence_mcp_bridge.operator_operations import DurableOperation, OperationProgress
@@ -813,7 +822,10 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
         "status": "PASS",
         "evidence": "INSTALLED_OPERATION_FORMS_SYNTHETIC",
         "durable_admission": "NOT_RUN",
-        "installed_conditional_native_stdio": "PASS96_SCHEMA_LOCAL_PLAN_RESTART_NO_TRANSPORT",
+        "installed_conditional_native_stdio": (
+            f"PASS{native_count}_SCHEMA_LOCAL_PLAN_RESTART_NO_TRANSPORT"
+        ),
+        "conditional_tool_count": native_count,
         "installed_native_operation_forms": "PASS_PARSE_AND_PRECONTACT_DENIAL_ONLY",
         "installed_confirmation_helper_export": "PASS_LOCAL_NO_AUTHORITY_OR_SSH",
         "installed_owned_copy": "SYNTHETIC_FILES_ONLY_NOT_NATIVE_OA",
