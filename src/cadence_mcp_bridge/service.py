@@ -185,6 +185,7 @@ from cadence_mcp_bridge.storage import (
     StoragePageRequest,
     StorageSelection,
     StorageSummary,
+    StorageSummaryV2,
     StorageSupervisor,
 )
 from cadence_mcp_bridge.sweep_service import SweepBackend, SweepSupervisor
@@ -403,6 +404,9 @@ class CadenceService:
 
     async def storage_summary(self) -> StorageSummary:
         return await self._storage.summary()
+
+    async def storage_summary_v2(self) -> StorageSummaryV2:
+        return await self._storage.summary_v2()
 
     async def list_storage_artifacts(self, request: StoragePageRequest) -> StoragePage:
         return await self._storage.page(request)

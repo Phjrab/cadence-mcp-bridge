@@ -1,5 +1,31 @@
 # Packaging and Release
 
+## Current 2.2.0 candidate preparation, 2026-12-15
+
+The latest published release remains v2.1.0. The 2.2.0 candidate starts at
+`63ab5b682becfb9d56a453070c2729e2ac10e5fc`. Use the
+[release notes](releases/2.2.0/RELEASE_NOTES.md),
+[qualification record](releases/2.2.0/QUALIFICATION.md) and
+[installation and rollback guide](releases/2.2.0/INSTALL.md) for this candidate.
+The dated sections below describe their original checkpoints.
+
+1. Match project, runtime and lock versions. Run the readiness audit, full
+   synthetic suite, dependency and distribution checks and isolated package
+   verification. The default catalog now has 93 declarations and preserves
+   all 85 from v2.1.0. Extended storage limits use a separate read-only tool.
+2. Verify the published wheel and runtime lock before running
+   `scripts/verify-version-transition.py`. Check 2.1.0 → 2.2.0 → 2.1.0 → 2.2.0
+   with disposable state. The package reinstall check alone covers one version.
+3. After public verification and PR merge, bind the exact merge commit,
+   checks, installed evidence, dependency inventory and eight payload hashes
+   to the candidate receipt and `SHA256SUMS-2.2.0`. Record the manifest hash
+   separately. Keep the files local for approval.
+
+The candidate covers curated Apache-2.0 source. Imported materials, whole
+history and external adaptations remain `LEGAL_REVIEW_REQUIRED`. No VM,
+application, native activation, tag, Release, upload or registry publication
+is authorized by these checks. Keep all earlier tags and assets intact.
+
 ## Current 2.1.0 candidate preparation, 2026-10-17
 
 The published2.0.0 tag/files remain immutable. Current source/runtime/lock metadata

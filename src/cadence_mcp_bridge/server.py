@@ -153,6 +153,7 @@ from cadence_mcp_bridge.storage import (
     StoragePageRequest,
     StorageSelection,
     StorageSummary,
+    StorageSummaryV2,
 )
 from cadence_mcp_bridge.sweeps import (
     SweepPlan,
@@ -343,6 +344,7 @@ class DesignContractServer(MCPServer):
                 "cadence_describe_analog_measurement",
                 "cadence_analog_measurement_result",
                 "cadence_storage_summary",
+                "cadence_storage_summary_v2",
                 "cadence_list_storage_artifacts",
                 "cadence_describe_storage_artifact",
                 "cadence_plan_storage_cleanup",
@@ -414,6 +416,7 @@ class DesignContractServer(MCPServer):
                 "cadence_list_designs",
                 "cadence_list_pdk_adapters",
                 "cadence_storage_summary",
+                "cadence_storage_summary_v2",
             }
             and arguments
         ):
@@ -551,6 +554,17 @@ def create_server(
     )
     async def cadence_storage_summary() -> Annotated[CallToolResult, StorageSummary]:
         return await _stable_result(service.storage_summary())
+
+    @server.tool(
+        name="cadence_storage_summary_v2",
+        annotations=_READ_ONLY,
+        structured_output=True,
+        description="Inspect registered result storage with full support for extended policy "
+        "limits. Returns the same totals and coverage as cadence_storage_summary without "
+        "truncating larger ceilings. No raw contents, paths or changes.",
+    )
+    async def cadence_storage_summary_v2() -> Annotated[CallToolResult, StorageSummaryV2]:
+        return await _stable_result(service.storage_summary_v2())
 
     @server.tool(
         name="cadence_list_storage_artifacts",

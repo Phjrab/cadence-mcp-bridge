@@ -64,7 +64,7 @@ def update(path: Path, key: str, value: Any) -> None:
 async def test_current_contract_audit_does_not_claim_app_legal_or_publication() -> None:
     result = audit.inspect(ROOT, await audit.inventory())
     assert result["technical_contract_audit"] == "PASS"
-    assert result["mcp_tools"] == 92 and result["legacy_declarations_preserved"] == 22
+    assert result["mcp_tools"] == 93 and result["legacy_declarations_preserved"] == 22
     assert result["registry_schemas_preserved"] == 7
     assert not result["publication_authorized"] and not result["remote_contact"]
     assert result["runtime_service_calls"] == result["new_simulations"] == 0
@@ -269,20 +269,45 @@ async def test_current_fresh_output_drift_and_historical_substitution_rejected(
 )
 async def test_current_storage_ceiling_rejects_stale_and_unreviewed_maximum(maximum: int) -> None:
     schemas = await audit.inventory()
-    storage_summary = schemas["cadence_storage_summary"]
+    storage_summary = schemas["cadence_storage_summary_v2"]
     storage_summary["outputSchema"]["properties"]["result_ceiling_bytes"]["maximum"] = maximum
-    with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
+    with pytest.raises(ValueError, match="versioned storage summary"):
         audit.inspect(ROOT, schemas)
 
 
 @pytest.mark.asyncio
 async def test_current_storage_ceiling_does_not_allow_other_output_drift() -> None:
     schemas = await audit.inventory()
-    properties = schemas["cadence_storage_summary"]["outputSchema"]["properties"]
+    properties = schemas["cadence_storage_summary_v2"]["outputSchema"]["properties"]
     ceiling = properties["result_ceiling_bytes"]
     assert ceiling["maximum"] == 18_341_691_392
     ceiling["minimum"] = 0
+    with pytest.raises(ValueError, match="versioned storage summary"):
+        audit.inspect(ROOT, schemas)
+
+
+@pytest.mark.asyncio
+async def test_published_summary_cannot_be_widened_in_place() -> None:
+    schemas = await audit.inventory()
+    original = schemas["cadence_storage_summary"]["outputSchema"]["properties"]
+    extended = schemas["cadence_storage_summary_v2"]["outputSchema"]["properties"]
+    original["result_ceiling_bytes"] = extended["result_ceiling_bytes"]
     with pytest.raises(ValueError, match="standard-VM fresh policy consumer"):
+        audit.inspect(ROOT, schemas)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["missing", "metadata", "argument"])
+async def test_extended_summary_pins_the_whole_declaration(change: str) -> None:
+    schemas = await audit.inventory()
+    name = "cadence_storage_summary_v2"
+    if change == "missing":
+        del schemas[name]
+    elif change == "metadata":
+        schemas[name]["annotations"]["readOnlyHint"] = False
+    else:
+        schemas[name]["inputSchema"]["additionalProperties"] = True
+    with pytest.raises(ValueError, match="versioned storage summary"):
         audit.inspect(ROOT, schemas)
 
 

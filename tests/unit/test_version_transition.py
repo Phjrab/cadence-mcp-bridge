@@ -105,3 +105,24 @@ def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path, native):
             connection.execute(f"UPDATE {table} SET document='{{}}'")
         with pytest.raises(InvalidInputError):
             TRANSITION.state_replay(state)
+
+
+@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0"])
+def test_transition_compares_every_declaration_and_both_replays(candidate):
+    old = {str(n): {"schema": n} for n in range(85)}
+    approved = TRANSITION.ADDITIONS_2_2 if candidate == "2.2.0" else set()
+    new = {**old, **{name: {"schema": 1} for name in approved}}
+    compare = TRANSITION.compare_catalogs
+    assert compare([old, new, old, new], candidate) == sorted(approved)
+    changed = {**new, "1": {"schema": 0}}
+    with pytest.raises(ValueError, match="published declarations"):
+        compare([old, changed, old, changed], candidate)
+    with pytest.raises(ValueError, match="rollback or restored"):
+        compare([old, new, old, changed], candidate)
+    with pytest.raises(ValueError, match="rollback or restored"):
+        compare([old, new, {**old, "1": {}}, new], candidate)
+    unexpected = {**new, "unknown": {}}
+    if approved:
+        del unexpected[sorted(approved)[0]]
+    with pytest.raises(ValueError, match="unreviewed public"):
+        compare([old, unexpected, old, unexpected], candidate)

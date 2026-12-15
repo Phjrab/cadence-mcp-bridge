@@ -25,9 +25,22 @@ from email.parser import BytesParser
 from pathlib import Path
 from typing import Any
 
-PUBLISHED_VERSION = "2.0.0"
-PUBLISHED_WHEEL_SHA256 = "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c"
-PUBLISHED_LOCK_SHA256 = "272f9ba4528ee335b13bd838f582f141691b6a6c4afc8f4175ced14e5cc0831f"
+# Each transition starts at the exact published wheel and runtime lock.
+PUBLISHED_PINS = {
+    ("2.0.0", "2.1.0"): (
+        "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c",
+        "272f9ba4528ee335b13bd838f582f141691b6a6c4afc8f4175ced14e5cc0831f",
+    ),
+    ("2.1.0", "2.2.0"): (
+        "765086c9d173872d6512c96076431ab49b0b7d572dd40dd14b43a1f3eb28dfd3",
+        "1a2078817a079d9935cfc349cb6ed2bf91ee2b67761ae47a4e3d6ae99299df5f",
+    ),
+}
+ADDITIONS_2_2 = frozenset({
+    "cadence_cmos_delay_result", "cadence_layout_apply", "cadence_layout_diff",
+    "cadence_layout_fork", "cadence_layout_inspect", "cadence_layout_plan",
+    "cadence_layout_select", "cadence_storage_summary_v2",
+})
 OPERATION_ID = "8c3bb876-4c6a-4cc2-bf4a-0ec2977f7919"
 LEGACY_SWEEP_KEY = "7f354fe5-655b-42bc-b25a-7fb66d519fbe"
 NATIVE_SWEEP_ID = "b5ae8b42-1d27-47ae-86c4-ff59276d1d6e"
@@ -291,7 +304,7 @@ def state_replay(root: Path) -> None:
 
 
 def account_claim(workspace: Path, state: Path, first: bool) -> None:
-    """Run the installed2.1 durable API against a substituted disposable home.
+    """Run the installed durable API against a substituted disposable home.
 
     Only the OS-home lookup is substituted. Real owner/mode/namespace/fsync and
     exclusive-claim guards remain active. No real account-home path is accessed.
@@ -335,10 +348,12 @@ async def protocol(workspace: Path) -> dict[str, Any]:
         declarations = {
             tool.name: tool.model_dump(mode="json", by_alias=True) for tool in tools.tools
         }
-        if len(declarations) != 85 or len(declarations) != len(tools.tools):
+        version = wheel_version(workspace / "selected.whl")
+        expected = 85 + (len(ADDITIONS_2_2) if version == "2.2.0" else 0)
+        if len(declarations) != expected or len(declarations) != len(tools.tools):
             raise ValueError("v2 public tool inventory changed")
         identity = client.server_info
-        if identity is None or identity.version != wheel_version(workspace / "selected.whl"):
+        if identity is None or identity.version != version:
             raise ValueError("handshake server version changed")
         designs = await client.call_tool("cadence_list_designs")
         if designs.is_error or designs.structured_content is None or (
@@ -381,7 +396,7 @@ def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
     if snapshot(state) != expected:
         raise ValueError("transition modified operator files before probe")
     state_replay(state)
-    if version == "2.1.0":
+    if version in ("2.1.0", "2.2.0"):
         account_claim(workspace, state, first=not extended.exists())
         expected = json.loads(extended.read_bytes())
     # Wheel selection is a disposable probe input outside protected state.
@@ -406,7 +421,7 @@ def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
         "scope": "ISOLATED_INSTALLED_SYNTHETIC_HOST_TRANSITION_NOT_VM_OR_APP",
         "account_claim_scope": (
             "INSTALLED_DURABLE_API_SYNTHETIC_HOME_DUPLICATE_DENIED"
-            if version == "2.1.0" else "PRESERVED_MARKERS_NO_METADATA_API_IN_2_0"
+            if version in ("2.1.0", "2.2.0") else "PRESERVED_MARKERS_NO_METADATA_API_IN_2_0"
         ),
     })
 
@@ -447,15 +462,30 @@ def run(
     return result
 
 
+def compare_catalogs(catalogs: list[dict[str, Any]], candidate_version: str) -> list[str]:
+    """Compare complete old declarations and both legs of the installed replay."""
+    published, upgraded, rollback, restored = catalogs
+    if published != rollback or upgraded != restored:
+        raise ValueError("rollback or restored declarations differ")
+    if len(published) != 85 or any(upgraded.get(k) != v for k, v in published.items()):
+        raise ValueError("published declarations changed or missing")
+    additions = upgraded.keys() - published.keys()
+    expected = ADDITIONS_2_2 if candidate_version == "2.2.0" else frozenset()
+    if additions != expected:
+        raise ValueError("unreviewed public tool additions")
+    return sorted(additions)
+
+
 def verify(args: argparse.Namespace) -> None:
     published = args.published_wheel.resolve(strict=True)
     candidate = args.candidate_wheel.resolve(strict=True)
     old_lock = args.published_lock.resolve(strict=True)
     new_lock = args.candidate_lock.resolve(strict=True)
-    if sha(published) != PUBLISHED_WHEEL_SHA256 or sha(old_lock) != PUBLISHED_LOCK_SHA256:
-        raise ValueError("published v2.0.0 wheel/lock identity differs")
-    if wheel_version(published) != PUBLISHED_VERSION or wheel_version(candidate) != "2.1.0":
-        raise ValueError("this verifier requires exact published2.0.0 and candidate2.1.0")
+    pair = (wheel_version(published), wheel_version(candidate))
+    if pair not in PUBLISHED_PINS:
+        raise ValueError("unsupported published/candidate version pair")
+    if (sha(published), sha(old_lock)) != PUBLISHED_PINS[pair]:
+        raise ValueError("published wheel/lock identity differs")
     inputs = {path: sha(path) for path in (published, candidate, old_lock, new_lock)}
     workspace = args.workspace.absolute()
     workspace.mkdir(mode=0o700, parents=False, exist_ok=False)
@@ -481,13 +511,13 @@ def verify(args: argparse.Namespace) -> None:
             raise ValueError("a frozen transition input changed")
     catalogs = [json.loads((workspace / (label + "-tools.json")).read_bytes())
                 for label, _, _ in transitions]
-    if any(catalog != catalogs[0] for catalog in catalogs[1:]):
-        raise ValueError("published/candidate full v2 declarations differ")
+    additions = compare_catalogs(catalogs, pair[1])
     write_json(workspace / "transition-receipt.json", {
-        "status": "PASS", "versions": ["2.0.0", "2.1.0", "2.0.0", "2.1.0"],
+        "status": "PASS", "versions": list(pair) * 2,
         "published_wheel_sha256": sha(published), "candidate_wheel_sha256": sha(candidate),
         "published_lock_sha256": sha(old_lock), "candidate_lock_sha256": sha(new_lock),
-        "full_public_declarations_equal": 85,
+        "full_public_declarations_equal": len(catalogs[0]),
+        "new_public_tools": additions,
         "protocol_mode": "UNCONFIGURED_OPERATOR_EMPTY_CATALOG_SETUP_REQUIRED",
         "populated_sweep_replay": "LEGACY_FAILED_NOT_RUN_NATIVE_SUCCEEDED_UNKNOWN_SAME_IDS",
         "retained_state_files": len(snapshot(workspace / "state")),

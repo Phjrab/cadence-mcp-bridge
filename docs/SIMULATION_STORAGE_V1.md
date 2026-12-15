@@ -45,6 +45,11 @@ snapshot-bound. Unknown analyses remain unknown; no scientific result is inferre
 
 1. `cadence_storage_summary()` obtains the snapshot ID, totals, classes, coverage,
    disk-floor status and cumulative reservation telemetry.
+   In 2.2.0, prefer `cadence_storage_summary_v2()` when advertised. Both tools
+   read one snapshot and return identical fields within the 2.1.0 range. For
+   larger registered limits the original call returns a non-retryable
+   `invalid_configuration` error naming the new tool. Request a fresh summary
+   with that tool and use its snapshot ID. Neither call changes a limit.
 2. `cadence_list_storage_artifacts(request)` uses that snapshot ID, offset and
    page limit. `cadence_describe_storage_artifact(request)` also takes one opaque ID.
 3. `cadence_plan_storage_cleanup(request)` selects 1-16 exact IDs from the snapshot.
