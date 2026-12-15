@@ -20,6 +20,7 @@ HOME = b"/" + b"home/" + b"fixture-user/"
     "raw",
     [
         HOME + b"project",
+        HOME.rstrip(b"/"),
         HOME.replace(b"/", b"\\/"),
         b"library = " + NAME,
         b"prefix_" + NAME.swapcase() + b"Suffix",
@@ -50,4 +51,5 @@ def test_append_only_history_has_no_wildcard_or_reuse():
     assert inspect(path, HOME + b"\n" + HOME, {}, frozen, DENIED)
     assert inspect(path, NAME, {}, frozen, DENIED)
     assert inspect(path, b"replacement", {}, frozen, DENIED)
+    assert not inspect("guard.py", b'root = "/' b'home/"', {}, {}, DENIED)
     assert not inspect("guide.md", b"<VM_WORK_ROOT>/<DESIGN_LIBRARY> /vm/work/LIB", {}, {}, DENIED)

@@ -68,28 +68,16 @@ def test_chmod_intermediate_keeps_defaults_and_named_entry():
 @pytest.mark.parametrize("case", ["hash", "authority", "content", "owner", "mode", "acl"])
 def test_whole_plan_drift_denied_before_any_mutation(monkeypatch, case):
     row = {
-        "path": "/operator/cadence/code",
-        "dev": 1,
-        "ino": 2,
-        "uid": 500,
-        "gid": 500,
-        "kind": "file",
-        "sha256": "a" * 64,
-        "size": 3,
-        "mtime": 1.0,
-        "reason": "remove_shared_code_write_preserve_content_owner_rx",
-        "mode": 0o777,
-        "acl": "user::rwx\ngroup::rwx\nother::rwx\n",
-        "after_mode": 0o755,
+        "path": "/operator/cadence/code", "dev": 1, "ino": 2, "uid": 500, "gid": 500,
+        "kind": "file", "sha256": "a" * 64, "size": 3, "mtime": 1.0,
+        "reason": "remove_shared_code_write_preserve_content_owner_rx", "mode": 0o777,
+        "acl": "user::rwx\ngroup::rwx\nother::rwx\n", "after_mode": 0o755,
         "after_acl": "user::rwx\ngroup::r-x\nother::r-x\n",
     }
     old = {"scope": {}, "records": [row]}
     now = copy.deepcopy(old)
-    request = {
-        "plan": old,
-        "expected_plan_sha256": repair.digest(old),
-        "operator_authority": "fixture human authorization",
-    }
+    request = {"plan": old, "expected_plan_sha256": repair.digest(old),
+               "operator_authority": "fixture human authorization"}
     if case == "hash":
         request["expected_plan_sha256"] = "b" * 64
     elif case == "authority":
@@ -133,45 +121,28 @@ def test_real_acl_partial_recovery_repeat_and_rollback(tmp_path, monkeypatch):
     lock = tmp_path / "resource.lock"
     lock.write_bytes(b"")
     lock.chmod(0o600)
-    subprocess.run(
-        ["setfacl", "-m", "d:u::rwx,d:g::rwx,d:o::rwx,u:501:rwx", str(directory)], check=True
-    )
-    result = repair.plan(
-        {
-            "installation_roots": [str(tmp_path)],
-            "paths": sorted([str(directory), str(code)]),
-            "links": [],
-            "profile_sha256": "a" * 64,
-            "resource_lock": str(lock),
-        }
-    )
-    result["plan"].update(
-        schema_version=2,
-        recipe_id="standard-vm-trust-v1",
-        profile={},
-        readonly_compatibility_links=[],
-    )
+    subprocess.run(["setfacl", "-m", "d:u::rwx,d:g::rwx,d:o::rwx,u:501:rwx",
+                    str(directory)], check=True)
+    result = repair.plan({
+        "installation_roots": [str(tmp_path)],
+        "paths": sorted([str(directory), str(code)]), "links": [],
+        "profile_sha256": "a" * 64, "resource_lock": str(lock),
+    })
+    result["plan"].update(schema_version=2, recipe_id="standard-vm-trust-v1", profile={},
+                          readonly_compatibility_links=[])
     result["plan_sha256"] = repair.digest(result["plan"])
-
     # Only the pure recipe discovery is synthetic; all inode/ACL/lock operations
     # below are real Linux operations on disposable fixtures.
     def fixed_inventory(_):
         fresh = repair.plan(result["plan"]["scope"])
-        fresh["plan"].update(
-            schema_version=2,
-            recipe_id="standard-vm-trust-v1",
-            profile={},
-            readonly_compatibility_links=[],
-        )
+        fresh["plan"].update(schema_version=2, recipe_id="standard-vm-trust-v1", profile={},
+                              readonly_compatibility_links=[])
         fresh["plan_sha256"] = repair.digest(fresh["plan"])
         return fresh
 
     monkeypatch.setattr(repair, "inventory", fixed_inventory)
-    request = {
-        "plan": result["plan"],
-        "expected_plan_sha256": result["plan_sha256"],
-        "operator_authority": "synthetic test only",
-    }
+    request = {"plan": result["plan"], "expected_plan_sha256": result["plan_sha256"],
+               "operator_authority": "synthetic test only"}
     real_process = subprocess.Popen
 
     def fail_acl_once(argv, *args, **kwargs):
@@ -211,15 +182,9 @@ def test_hardlinked_code_never_changes_alias(tmp_path):
     os.link(code, tmp_path / "unlisted-alias")
     before = code.stat().st_mode
     with pytest.raises(ValueError, match="hardlinked_code"):
-        repair.plan(
-            {
-                "installation_roots": [str(tmp_path)],
-                "paths": [str(code)],
-                "links": [],
-                "profile_sha256": "a" * 64,
-                "resource_lock": str(tmp_path / "lock"),
-            }
-        )
+        repair.plan({"installation_roots": [str(tmp_path)], "paths": [str(code)],
+                     "links": [], "profile_sha256": "a" * 64,
+                     "resource_lock": str(tmp_path / "lock")})
     assert code.stat().st_mode == before
 
 
@@ -236,19 +201,14 @@ def test_private_plan_binds_selected_operator_profile(
     profile = Path(__file__).resolve().parents[2] / "docs/examples/onboarding/environment.json"
     _, raw = load_environment(profile)
     selected_hash = repair.digest(json.loads(raw))
-    plan = {
-        "scope": {"profile_sha256": "f" * 64 if wrong_profile else selected_hash},
-        "records": [],
-    }
+    plan = {"scope": {"profile_sha256": "f" * 64 if wrong_profile else selected_hash},
+            "records": []}
     if large_inventory:
         plan["records"] = [{"acl": "user::rwx\n" * 256} for _ in range(128)]
-    result = {
-        "plan": plan,
-        "plan_sha256": repair.digest(plan),
-        "readonly_compatibility_links": [],
-        "dependency_scope": "wrappers_32bit_binaries_shared_library_trees",
-        "native_runtime_attestation": "NOT_ATTESTED",
-    }
+    result = {"plan": plan, "plan_sha256": repair.digest(plan),
+              "readonly_compatibility_links": [],
+              "dependency_scope": "wrappers_32bit_binaries_shared_library_trees",
+              "native_runtime_attestation": "NOT_ATTESTED"}
 
     response = json.dumps(result).encode()
     if large_inventory:
@@ -265,17 +225,11 @@ def test_private_plan_binds_selected_operator_profile(
         # Substitute only the owned child executable. The actual transport's
         # request/timeout/output bound validation and pipe handling still run.
         return real_process(
-            [
-                sys.executable,
-                "-c",
-                "import pathlib,sys; "
-                "assert sys.stdin.buffer.read()==pathlib.Path(sys.argv[2]).read_bytes(); "
-                "sys.stdout.buffer.write(pathlib.Path(sys.argv[1]).read_bytes())",
-                str(response_file),
-                str(request_file),
-            ],
-            *args,
-            **kwargs,
+            [sys.executable, "-c",
+             "import pathlib,sys; "
+             "assert sys.stdin.buffer.read()==pathlib.Path(sys.argv[2]).read_bytes(); "
+             "sys.stdout.buffer.write(pathlib.Path(sys.argv[1]).read_bytes())",
+             str(response_file), str(request_file)], *args, **kwargs
         )
 
     monkeypatch.setattr(operator_transport.subprocess, "Popen", synthetic_inventory)
@@ -299,13 +253,8 @@ def test_public_apply_rejects_arbitrary_paths_before_open(monkeypatch):
     monkeypatch.setattr(repair, "open_fixed", denied)
     plan = {"schema_version": 1, "scope": {"paths": ["/etc/ssh/sshd_config"]}}
     with pytest.raises(ValueError, match="fixed_profile_recipe_required"):
-        repair.mutate(
-            {
-                "plan": plan,
-                "expected_plan_sha256": repair.digest(plan),
-                "operator_authority": "a plan is not human authority",
-            }
-        )
+        repair.mutate({"plan": plan, "expected_plan_sha256": repair.digest(plan),
+                       "operator_authority": "a plan is not human authority"})
 
 
 @pytest.mark.skipif(os.name != "posix", reason="requires Linux path/descriptor operations")
@@ -315,36 +264,15 @@ def test_reference_recipe_cannot_follow_code_link_into_pdk(tmp_path):
 
     root = tmp_path / "cadence"
     ic, ms = root / "IC615", root / "MMSIM121"
-    paths = [
-        ic / "share/bin" / name
-        for name in (
-            "cdnWrapperWithOA2010",
-            ".cdnWrapper_core",
-            ".cdnWrapper_argv_parsing",
-            ".cdnWrapper_dev",
-            ".cdnWrapper_help",
-            ".cdnWrapper_cwlg",
-            ".cdsWrapperLib",
-        )
-    ]
-    paths += [
-        ic / "tools.lnx86" / name
-        for name in (
-            ".oawrap",
-            ".cdnWrapper_pscompat",
-            "dfII/bin/ocean",
-            "dfII/bin/virtuoso",
-            "dfII/bin/32bit/virtuoso",
-            "bin/cds_plat",
-            "bin/cds_plat.dat",
-        )
-    ]
-    paths += [
-        ic / "share/dfII/bin/.dfII_init",
-        ms / "tools.lnx86/bin/spectre",
-        ms / "tools.lnx86/spectre/bin/32bit/spectre",
-        ms / "tools.lnx86/bin/.preHostEnvCheck",
-    ]
+    paths = [ic / "share/bin" / name for name in (
+        "cdnWrapperWithOA2010", ".cdnWrapper_core", ".cdnWrapper_argv_parsing",
+        ".cdnWrapper_dev", ".cdnWrapper_help", ".cdnWrapper_cwlg", ".cdsWrapperLib")]
+    paths += [ic / "tools.lnx86" / name for name in (
+        ".oawrap", ".cdnWrapper_pscompat", "dfII/bin/ocean", "dfII/bin/virtuoso",
+        "dfII/bin/32bit/virtuoso", "bin/cds_plat", "bin/cds_plat.dat")]
+    paths += [ic / "share/dfII/bin/.dfII_init", ms / "tools.lnx86/bin/spectre",
+              ms / "tools.lnx86/spectre/bin/32bit/spectre",
+              ms / "tools.lnx86/bin/.preHostEnvCheck"]
     for path in paths:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"synthetic code, never executed")
@@ -362,26 +290,15 @@ def test_reference_recipe_cannot_follow_code_link_into_pdk(tmp_path):
     workspace.mkdir()
     profile = {
         "schema_version": 1,
-        "host": {
-            "hostname": platform.node(),
-            "os": platform.system(),
-            "architecture": platform.machine(),
-            "python_version": platform.python_version(),
-            "user": pwd.getpwuid(os.getuid()).pw_name,
-        },
-        "tools": {
-            name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-            for name, path in [
-                ("virtuoso", ic / "tools/dfII/bin/virtuoso"),
-                ("ocean", ic / "tools/dfII/bin/ocean"),
-                ("spectre", ms / "tools/bin/spectre"),
-            ]
-        },
-        "paths": {
-            "protected_roots": [str(root)],
-            "workspace_root": str(workspace),
-            "managed_root": str(workspace / ".cadence_mcp"),
-        },
+        "host": {"hostname": platform.node(), "os": platform.system(),
+                 "architecture": platform.machine(), "python_version": platform.python_version(),
+                 "user": pwd.getpwuid(os.getuid()).pw_name},
+        "tools": {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                  for name, path in [("virtuoso", ic / "tools/dfII/bin/virtuoso"),
+                                     ("ocean", ic / "tools/dfII/bin/ocean"),
+                                     ("spectre", ms / "tools/bin/spectre")]},
+        "paths": {"protected_roots": [str(root)], "workspace_root": str(workspace),
+                  "managed_root": str(workspace / ".cadence_mcp")},
     }
     before = protected.stat().st_mode
     with pytest.raises(ValueError, match="dependency_code_role_escape"):
@@ -390,7 +307,9 @@ def test_reference_recipe_cannot_follow_code_link_into_pdk(tmp_path):
     assert protected.read_bytes() == b"synthetic protected PDK"
 
 
-@pytest.mark.parametrize("change", ["none", "escape", "unknown-section", "bad-syntax"])
+@pytest.mark.parametrize(
+    "change", ["none", "escape", "unknown-section", "bad-syntax"]
+)
 def test_selected_model_include_graph_is_bounded_and_readonly(tmp_path, monkeypatch, change):
     from pathlib import Path
 
@@ -402,7 +321,7 @@ def test_selected_model_include_graph_is_bounded_and_readonly(tmp_path, monkeypa
     )
     leaf.write_text(
         '/* include "outside.scs" */\nsection CORE\n'
-        "model qa_model resistor r=100\nendsection CORE\n"
+        'model qa_model resistor r=100\nendsection CORE\n'
     )
     if change == "escape":
         top.write_text('section NN\ninclude "../outside.scs"\nendsection NN\n')
@@ -486,15 +405,10 @@ def test_held_descriptor_rejects_drift_after_path_snapshot(tmp_path, monkeypatch
     else:
         target.write_bytes(b"synthetic immutable code")
     target.chmod(0o777)
-    prepared = repair.plan(
-        {
-            "installation_roots": [str(tmp_path)],
-            "paths": [str(target)],
-            "links": [],
-            "profile_sha256": "a" * 64,
-            "resource_lock": str(tmp_path / "lock"),
-        }
-    )
+    prepared = repair.plan({
+        "installation_roots": [str(tmp_path)], "paths": [str(target)], "links": [],
+        "profile_sha256": "a" * 64, "resource_lock": str(tmp_path / "lock"),
+    })
     real_open = repair.open_fixed
     opens = 0
 
@@ -516,13 +430,9 @@ def test_held_descriptor_rejects_drift_after_path_snapshot(tmp_path, monkeypatch
     monkeypatch.setattr(repair, "open_fixed", race)
     monkeypatch.setattr(repair.os, "fchmod", denied)
     with pytest.raises(ValueError, match="prechange_descriptor_drift"):
-        repair._mutate_locked(
-            {
-                "plan": prepared["plan"],
-                "expected_plan_sha256": prepared["plan_sha256"],
-                "operator_authority": "SYNTHETIC-ONLY",
-            }
-        )
+        repair._mutate_locked({"plan": prepared["plan"],
+            "expected_plan_sha256": prepared["plan_sha256"],
+            "operator_authority": "SYNTHETIC-ONLY"})
     assert stat.S_IMODE(target.stat().st_mode) == 0o777
 
 
@@ -533,15 +443,10 @@ def test_descriptor_snapshot_rejects_content_change_during_acl_collection(tmp_pa
     target = tmp_path / "code"
     target.write_bytes(b"synthetic immutable code")
     target.chmod(0o777)
-    prepared = repair.plan(
-        {
-            "installation_roots": [str(tmp_path)],
-            "paths": [str(target)],
-            "links": [],
-            "profile_sha256": "a" * 64,
-            "resource_lock": str(tmp_path / "lock"),
-        }
-    )
+    prepared = repair.plan({
+        "installation_roots": [str(tmp_path)], "paths": [str(target)], "links": [],
+        "profile_sha256": "a" * 64, "resource_lock": str(tmp_path / "lock"),
+    })
     real_acl = repair.acl
     reads = 0
 
@@ -561,13 +466,9 @@ def test_descriptor_snapshot_rejects_content_change_during_acl_collection(tmp_pa
     monkeypatch.setattr(repair, "acl", race)
     monkeypatch.setattr(repair.os, "fchmod", denied)
     with pytest.raises(ValueError, match="snapshot_race"):
-        repair._mutate_locked(
-            {
-                "plan": prepared["plan"],
-                "expected_plan_sha256": prepared["plan_sha256"],
-                "operator_authority": "SYNTHETIC-ONLY",
-            }
-        )
+        repair._mutate_locked({"plan": prepared["plan"],
+            "expected_plan_sha256": prepared["plan_sha256"],
+            "operator_authority": "SYNTHETIC-ONLY"})
     assert stat.S_IMODE(target.stat().st_mode) == 0o777
 
 
@@ -578,29 +479,16 @@ def test_valid_large_acl_plan_has_whole_protocol_bound(monkeypatch, count):
     assert 32000 < len(acl.encode()) <= 32768
 
     def record(path):
-        return {
-            "path": path,
-            "dev": 1,
-            "ino": 2,
-            "uid": 500,
-            "gid": 500,
-            "kind": "directory",
-            "sha256": None,
-            "size": None,
-            "mtime": None,
-            "mode": 0o777,
-            "acl": acl,
-        }
+        return {"path": path, "dev": 1, "ino": 2, "uid": 500, "gid": 500,
+                "kind": "directory", "sha256": None, "size": None, "mtime": None,
+                "mode": 0o777, "acl": acl}
 
     monkeypatch.setattr(repair, "snapshot", record)
     monkeypatch.setattr(repair.os.path, "realpath", lambda path: path)
-    request = {
-        "installation_roots": ["/synthetic/cadence"],
-        "paths": [f"/synthetic/cadence/dir-{i:04d}" for i in range(count)],
-        "links": [],
-        "profile_sha256": "a" * 64,
-        "resource_lock": "/synthetic/work/.cadence_mcp/run.lock",
-    }
+    request = {"installation_roots": ["/synthetic/cadence"],
+               "paths": [f"/synthetic/cadence/dir-{i:04d}" for i in range(count)],
+               "links": [], "profile_sha256": "a" * 64,
+               "resource_lock": "/synthetic/work/.cadence_mcp/run.lock"}
     if count == 257:
         with pytest.raises(ValueError, match="inventory_serialized_limit"):
             repair.plan(request)
@@ -608,20 +496,15 @@ def test_valid_large_acl_plan_has_whole_protocol_bound(monkeypatch, count):
         result = repair.plan(request)
         assert len(result["plan"]["records"]) == count
         assert 15_000_000 < len(repair.canonical(result)) + 1 <= repair.LIMIT
-        maximum_request = {
-            "plan": result["plan"],
-            "expected_plan_sha256": result["plan_sha256"],
-            "operator_authority": "💥" * 512,
-        }
+        maximum_request = {"plan": result["plan"],
+                           "expected_plan_sha256": result["plan_sha256"],
+                           "operator_authority": "💥" * 512}
         assert len(repair.canonical(maximum_request)) + 1 <= repair.LIMIT
 
 
 def test_inventory_envelope_growth_rejects_even_when_records_fit():
-    result = {
-        "plan": {"records": [], "profile": {}},
-        "plan_sha256": "a" * 64,
-        "readonly_compatibility_links": ["x" * repair.LIMIT],
-    }
+    result = {"plan": {"records": [], "profile": {}}, "plan_sha256": "a" * 64,
+              "readonly_compatibility_links": ["x" * repair.LIMIT]}
     with pytest.raises(ValueError, match="inventory_serialized_limit"):
         repair.bounded_inventory(result)
 
@@ -633,16 +516,13 @@ def test_oversized_mutation_request_rejects_before_inventory_or_lock(monkeypatch
 
     monkeypatch.setattr(repair, "inventory", denied)
     monkeypatch.setattr(repair, "open_fixed", denied)
-    request = {
-        "plan": {"padding": "x" * repair.LIMIT},
-        "expected_plan_sha256": "a" * 64,
-        "operator_authority": "fixture",
-    }
+    request = {"plan": {"padding": "x" * repair.LIMIT},
+               "expected_plan_sha256": "a" * 64, "operator_authority": "fixture"}
     with pytest.raises(ValueError, match="request_limit"):
         repair.mutate(request, rollback)
 
 
-@pytest.mark.parametrize("unsafe", [None, "/srv/shared", "/home/student", "/"])
+@pytest.mark.parametrize("unsafe", [None, "/srv/shared", "/vm/student", "/"])
 def test_unlisted_ancestors_checked_to_root_without_mutation(monkeypatch, unsafe):
     from types import SimpleNamespace
 
@@ -673,7 +553,7 @@ def test_unlisted_ancestors_checked_to_root_without_mutation(monkeypatch, unsafe
     roots = ["/srv/shared/cadence", "/vm/student/workspace"]
     if unsafe is None:
         repair.verify_unlisted_ancestors(roots)
-        assert set(observed) == {"/", "/srv", "/srv/shared", "/home", "/home/student"}
+        assert set(observed) == {"/", "/srv", "/srv/shared", "/vm", "/vm/student"}
         assert not set(roots).intersection(observed)
     else:
         with pytest.raises(ValueError, match="unlisted_ancestor_trust"):
@@ -697,36 +577,15 @@ def actual_recipe_layout():
         shared = Path(owned) / "shared"
         root, workspace = shared / "cadence", shared / "workspace"
         ic, ms = root / "IC615", root / "MMSIM121"
-        code_paths = [
-            ic / "share/bin" / name
-            for name in (
-                "cdnWrapperWithOA2010",
-                ".cdnWrapper_core",
-                ".cdnWrapper_argv_parsing",
-                ".cdnWrapper_dev",
-                ".cdnWrapper_help",
-                ".cdnWrapper_cwlg",
-                ".cdsWrapperLib",
-            )
-        ]
-        code_paths += [
-            ic / "tools.lnx86" / name
-            for name in (
-                ".oawrap",
-                ".cdnWrapper_pscompat",
-                "dfII/bin/ocean",
-                "dfII/bin/virtuoso",
-                "dfII/bin/32bit/virtuoso",
-                "bin/cds_plat",
-                "bin/cds_plat.dat",
-            )
-        ]
-        code_paths += [
-            ic / "share/dfII/bin/.dfII_init",
-            ms / "tools.lnx86/bin/spectre",
-            ms / "tools.lnx86/spectre/bin/32bit/spectre",
-            ms / "tools.lnx86/bin/.preHostEnvCheck",
-        ]
+        code_paths = [ic / "share/bin" / name for name in (
+            "cdnWrapperWithOA2010", ".cdnWrapper_core", ".cdnWrapper_argv_parsing",
+            ".cdnWrapper_dev", ".cdnWrapper_help", ".cdnWrapper_cwlg", ".cdsWrapperLib")]
+        code_paths += [ic / "tools.lnx86" / name for name in (
+            ".oawrap", ".cdnWrapper_pscompat", "dfII/bin/ocean", "dfII/bin/virtuoso",
+            "dfII/bin/32bit/virtuoso", "bin/cds_plat", "bin/cds_plat.dat")]
+        code_paths += [ic / "share/dfII/bin/.dfII_init", ms / "tools.lnx86/bin/spectre",
+                       ms / "tools.lnx86/spectre/bin/32bit/spectre",
+                       ms / "tools.lnx86/bin/.preHostEnvCheck"]
         for path in code_paths:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"synthetic code, never executed")
@@ -738,26 +597,17 @@ def actual_recipe_layout():
         workspace.mkdir()
         profile = {
             "schema_version": 1,
-            "host": {
-                "hostname": platform.node(),
-                "os": platform.system(),
-                "architecture": platform.machine(),
-                "python_version": platform.python_version(),
-                "user": pwd.getpwuid(os.getuid()).pw_name,
-            },
-            "tools": {
-                name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-                for name, path in [
-                    ("virtuoso", ic / "tools/dfII/bin/virtuoso"),
-                    ("ocean", ic / "tools/dfII/bin/ocean"),
-                    ("spectre", ms / "tools/bin/spectre"),
-                ]
-            },
-            "paths": {
-                "protected_roots": [str(root)],
-                "workspace_root": str(workspace),
-                "managed_root": str(workspace / ".cadence_mcp"),
-            },
+            "host": {"hostname": platform.node(), "os": platform.system(),
+                     "architecture": platform.machine(),
+                     "python_version": platform.python_version(),
+                     "user": pwd.getpwuid(os.getuid()).pw_name},
+            "tools": {name: {"path": str(path),
+                             "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                      for name, path in [("virtuoso", ic / "tools/dfII/bin/virtuoso"),
+                                         ("ocean", ic / "tools/dfII/bin/ocean"),
+                                         ("spectre", ms / "tools/bin/spectre")]},
+            "paths": {"protected_roots": [str(root)], "workspace_root": str(workspace),
+                      "managed_root": str(workspace / ".cadence_mcp")},
         }
         managed = workspace / ".cadence_mcp"
         managed.mkdir(mode=0o700)
@@ -773,7 +623,9 @@ def test_actual_recipe_rejects_unlisted_writable_parent_and_preserves_it(actual_
     with pytest.raises(ValueError, match="unlisted_ancestor_trust"):
         repair.inventory(profile)
     assert stat.S_IMODE(shared.stat().st_mode) == 0o775
-    assert before == {str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths}
+    assert before == {
+        str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths
+    }
     # Correct only this owned synthetic fixture; the recipe itself stays
     # read-only and never selects ancestors beyond its exact two roots.
     shared.chmod(0o755)
@@ -781,7 +633,9 @@ def test_actual_recipe_rejects_unlisted_writable_parent_and_preserves_it(actual_
     assert str(shared) not in result["plan"]["scope"]["paths"]
     assert str(root) in result["plan"]["scope"]["paths"]
     assert str(workspace) in result["plan"]["scope"]["paths"]
-    assert before == {str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths}
+    assert before == {
+        str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths
+    }
 
 
 @pytest.mark.parametrize("race", ["recipe-to-lock", "held-target", "changed", "no-op"])
@@ -790,11 +644,8 @@ def test_actual_recipe_rejects_ancestor_drift_during_apply(actual_recipe_layout,
     target = code_paths[0]
     target.chmod(0o755 if race == "no-op" else 0o777)
     prepared = repair.inventory(profile)
-    request = {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+               "operator_authority": "SYNTHETIC-ONLY"}
     before = {str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths}
     events, validated, target_reads = [], False, 0
     real_inventory, real_snapshot = repair.inventory, repair.snapshot_descriptor
@@ -829,9 +680,8 @@ def test_actual_recipe_rejects_ancestor_drift_during_apply(actual_recipe_layout,
     monkeypatch.setattr(repair, "emit", emit)
     # The new receipt chain guard catches the recipe-to-lock race before target
     # validation; later races still reach the exact prechange/completion guard.
-    reason = (
-        "repair_receipt_ancestor_trust" if race == "recipe-to-lock" else "unlisted_ancestor_trust"
-    )
+    reason = ("repair_receipt_ancestor_trust" if race == "recipe-to-lock"
+              else "unlisted_ancestor_trust")
     with pytest.raises(ValueError, match=reason):
         repair.mutate(request)
     assert stat.S_IMODE(shared.stat().st_mode) == 0o775
@@ -854,19 +704,10 @@ def test_apply_rechecks_omitted_ancestors_at_mutation_and_completion(monkeypatch
     from types import SimpleNamespace
 
     row = {
-        "path": "/operator/cadence/code",
-        "dev": 1,
-        "ino": 2,
-        "uid": 500,
-        "gid": 500,
-        "kind": "file",
-        "sha256": "a" * 64,
-        "size": 3,
-        "mtime": "1",
-        "reason": "remove_shared_code_write_preserve_content_owner_rx",
-        "mode": 0o777,
-        "acl": "user::rwx\ngroup::rwx\nother::rwx\n",
-        "after_mode": 0o755,
+        "path": "/operator/cadence/code", "dev": 1, "ino": 2, "uid": 500, "gid": 500,
+        "kind": "file", "sha256": "a" * 64, "size": 3, "mtime": "1",
+        "reason": "remove_shared_code_write_preserve_content_owner_rx", "mode": 0o777,
+        "acl": "user::rwx\ngroup::rwx\nother::rwx\n", "after_mode": 0o755,
         "after_acl": "user::rwx\ngroup::r-x\nother::r-x\n",
     }
     roots = ["/operator/cadence", "/operator/work"]
@@ -889,11 +730,9 @@ def test_apply_rechecks_omitted_ancestors_at_mutation_and_completion(monkeypatch
         assert path == row["path"]
         if race == "held-target":
             unsafe = True
-        return {
-            key: value
-            for key, value in now.items()
-            if key not in ("reason", "after_mode", "after_acl")
-        }
+        return {key: value for key, value in now.items() if key not in (
+            "reason", "after_mode", "after_acl"
+        )}
 
     def ancestors(selected):
         assert selected == roots
@@ -910,22 +749,15 @@ def test_apply_rechecks_omitted_ancestors_at_mutation_and_completion(monkeypatch
     monkeypatch.setattr(repair, "snapshot_descriptor", held)
     monkeypatch.setattr(repair, "verify_unlisted_ancestors", ancestors)
     monkeypatch.setattr(repair, "open_fixed", lambda path: 100)
-    monkeypatch.setattr(
-        repair.os,
-        "fstat",
-        lambda fd: SimpleNamespace(
-            st_dev=1, st_ino=2, st_mode=stat.S_IFREG | now["mode"], st_nlink=1
-        ),
-    )
+    monkeypatch.setattr(repair.os, "fstat", lambda fd: SimpleNamespace(
+        st_dev=1, st_ino=2, st_mode=stat.S_IFREG | now["mode"], st_nlink=1
+    ))
     monkeypatch.setattr(repair.os, "close", lambda fd: None)
     monkeypatch.setattr(repair.os, "fchmod", chmod, raising=False)
     monkeypatch.setattr(repair, "acl", lambda fd: now["acl"])
     monkeypatch.setattr(repair, "emit", emit)
-    request = {
-        "plan": original,
-        "expected_plan_sha256": repair.digest(original),
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": original, "expected_plan_sha256": repair.digest(original),
+               "operator_authority": "SYNTHETIC-ONLY"}
     if race == "none":
         repair._mutate_locked(request, rollback)
         assert events[-1] == "complete"
@@ -941,19 +773,10 @@ def test_apply_rechecks_omitted_ancestors_at_mutation_and_completion(monkeypatch
 @pytest.mark.parametrize("drift", [None, "mode", "acl", "content", "owner", "count"])
 def test_completion_requires_whole_exact_requested_target_state(monkeypatch, rollback, drift):
     old = {
-        "path": "/operator/cadence/code",
-        "dev": 1,
-        "ino": 2,
-        "uid": 500,
-        "gid": 500,
-        "kind": "file",
-        "sha256": "a" * 64,
-        "size": 3,
-        "mtime": "1",
-        "reason": "remove_shared_code_write_preserve_content_owner_rx",
-        "mode": 0o777,
-        "acl": "user::rwx\ngroup::rwx\nother::rwx\n",
-        "after_mode": 0o755,
+        "path": "/operator/cadence/code", "dev": 1, "ino": 2, "uid": 500, "gid": 500,
+        "kind": "file", "sha256": "a" * 64, "size": 3, "mtime": "1",
+        "reason": "remove_shared_code_write_preserve_content_owner_rx", "mode": 0o777,
+        "acl": "user::rwx\ngroup::rwx\nother::rwx\n", "after_mode": 0o755,
         "after_acl": "user::rwx\ngroup::r-x\nother::r-x\n",
     }
     original = {"scope": {"paths": [old["path"]]}, "records": [old]}
@@ -979,10 +802,8 @@ def test_completion_requires_whole_exact_requested_target_state(monkeypatch, rol
     if drift is None:
         repair.verify_completed_targets(original, rollback)
     else:
-        reason = (
-            "completion_metadata"
-            if drift in ("mode", "acl")
-            else ("completion_record_count" if drift == "count" else "completion_protected_drift")
+        reason = "completion_metadata" if drift in ("mode", "acl") else (
+            "completion_record_count" if drift == "count" else "completion_protected_drift"
         )
         with pytest.raises(ValueError, match=reason):
             repair.verify_completed_targets(original, rollback)
@@ -1002,11 +823,8 @@ def test_actual_completion_rechecks_skipped_and_processed_recipe(
     target = code_paths[0]
     target.chmod(0o777)
     prepared = repair.inventory(profile)
-    request = {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+               "operator_authority": "SYNTHETIC-ONLY"}
     if stage == "no-op":
         repair.mutate(request)
     events = []
@@ -1029,12 +847,8 @@ def test_actual_completion_rechecks_skipped_and_processed_recipe(
             link.symlink_to("tools.lnx86", target_is_directory=True)
 
     monkeypatch.setattr(repair, "emit", emit)
-    reason = {
-        "mode": "completion_metadata",
-        "acl": "completion_metadata",
-        "contents": "completion_protected_drift",
-        "link": "link_drift",
-    }[drift]
+    reason = {"mode": "completion_metadata", "acl": "completion_metadata",
+              "contents": "completion_protected_drift", "link": "link_drift"}[drift]
     with pytest.raises(ValueError, match=reason):
         repair.mutate(request)
     assert all(event["event"] != "complete" for event in events)
@@ -1047,25 +861,17 @@ def test_actual_completion_rechecks_skipped_and_processed_recipe(
 
 
 def _receipt_request(prepared):
-    return {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    return {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+            "operator_authority": "SYNTHETIC-ONLY"}
 
 
 @pytest.mark.parametrize("rollback", [False, True])
 @pytest.mark.parametrize("drift", ["mode", "acl", "hash", "extra-record"])
 def test_absent_receipt_never_authenticates_fabricated_original(monkeypatch, rollback, drift):
     monkeypatch.setattr(repair.os, "getuid", lambda: 500, raising=False)
-    now = {
-        "path": "/owned/code",
-        "mode": 0o755,
-        "acl": "user::rwx\ngroup::r-x\nother::r-x\n",
-        "sha256": "a" * 64,
-        "after_mode": 0o755,
-        "after_acl": "user::rwx\ngroup::r-x\nother::r-x\n",
-    }
+    now = {"path": "/owned/code", "mode": 0o755,
+           "acl": "user::rwx\ngroup::r-x\nother::r-x\n", "sha256": "a" * 64,
+           "after_mode": 0o755, "after_acl": "user::rwx\ngroup::r-x\nother::r-x\n"}
     original = {"scope": {}, "records": [copy.deepcopy(now)]}
     if drift == "mode":
         original["records"][0]["mode"] = 0o777
@@ -1172,11 +978,8 @@ def test_actual_caller_changed_plan_and_digest_cannot_expand_permissions(actual_
     forged = copy.deepcopy(prepared["plan"])
     row = next(row for row in forged["records"] if row["path"] == str(paths[0]))
     row.update(mode=0o777, acl="user::rwx\ngroup::rwx\nother::rwx\n")
-    malicious = {
-        "plan": forged,
-        "expected_plan_sha256": repair.digest(forged),
-        "operator_authority": "self-computed digest is not provenance",
-    }
+    malicious = {"plan": forged, "expected_plan_sha256": repair.digest(forged),
+                 "operator_authority": "self-computed digest is not provenance"}
     with pytest.raises(ValueError, match="repair_applied_receipt_required"):
         repair.mutate(malicious, rollback=True)
     assert stat.S_IMODE(paths[0].stat().st_mode) == 0o755
@@ -1385,14 +1188,9 @@ def test_actual_receipt_namespace_rechecked_after_read_and_durability(
 
     def lstat(path):
         nonlocal renamed
-        if (
-            active
-            and hashed
-            and not renamed
-            and race == "final-file-check"
-            and str(path).startswith("/proc/self/fd/")
-            and str(path).endswith("/" + receipt.name)
-        ):
+        if (active and hashed and not renamed and race == "final-file-check" and
+                str(path).startswith("/proc/self/fd/") and
+                str(path).endswith("/" + receipt.name)):
             receipt.parent.rename(detached)
             renamed = True
         return real_lstat(path)
@@ -1615,17 +1413,8 @@ def test_resource_lock_binds_held_inode_parent_and_final_fixed_entry(monkeypatch
     from types import SimpleNamespace
 
     lock = "/operator/work/.cadence_mcp/run.lock"
-    row = dict(
-        st_dev=1,
-        st_ino=2,
-        st_mode=stat.S_IFREG | 0o600,
-        st_uid=500,
-        st_gid=500,
-        st_nlink=1,
-        st_size=0,
-        st_mtime=1,
-        st_ctime=1,
-    )
+    row = dict(st_dev=1, st_ino=2, st_mode=stat.S_IFREG | 0o600, st_uid=500,
+               st_gid=500, st_nlink=1, st_size=0, st_mtime=1, st_ctime=1)
     parent_row = dict(row, st_ino=3, st_mode=stat.S_IFDIR | 0o700, st_nlink=2)
     expected, parent_expected = SimpleNamespace(**row), SimpleNamespace(**parent_row)
     observed = {10: dict(row), 11: dict(parent_row), 20: dict(row), 21: dict(parent_row)}
@@ -1666,11 +1455,8 @@ def test_actual_recipe_rejects_hardlink_before_target_mutation(
     target, alias = code_paths[0], shared / "outside-reviewed-alias"
     target.chmod(0o777)
     prepared = repair.inventory(profile)
-    request = {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+               "operator_authority": "SYNTHETIC-ONLY"}
     if rollback:
         repair.mutate(request)
     before = {str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths}
@@ -1691,9 +1477,8 @@ def test_actual_recipe_rejects_hardlink_before_target_mutation(
         if selected and reads == 2 and race == "before-snapshot":
             add_link()
         result = real_snapshot(path, fd)
-        if selected and (
-            (reads == 2 and race == "after-snapshot") or (reads == 3 and race == "last-snapshot")
-        ):
+        if selected and ((reads == 2 and race == "after-snapshot") or
+                         (reads == 3 and race == "last-snapshot")):
             add_link()
         return result
 
@@ -1734,11 +1519,8 @@ def test_actual_recipe_rejects_detached_resource_lock(
     target = code_paths[0]
     target.chmod(0o777)
     prepared = repair.inventory(profile)
-    request = {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+               "operator_authority": "SYNTHETIC-ONLY"}
     if rollback or race == "no-op":
         repair.mutate(request)
     if rollback and race == "no-op":
@@ -1784,7 +1566,8 @@ def test_actual_recipe_rejects_detached_resource_lock(
         result = real_snapshot(path, fd)
         if validated and path == str(target):
             reads += 1
-            if (race == "held-target" and reads == 2) or (race == "last-target" and reads == 3):
+            if ((race == "held-target" and reads == 2) or
+                    (race == "last-target" and reads == 3)):
                 replace()
         return result
 
@@ -1835,19 +1618,15 @@ def test_actual_recipe_rechecks_target_and_lock_before_acl_mutation(
     target.chmod(0o777)
     subprocess.run(["setfacl", "-m", "u:501:rwx,g::rwx,m::rwx", str(target)], check=True)
     prepared = repair.inventory(profile)
-    request = {
-        "plan": prepared["plan"],
-        "expected_plan_sha256": prepared["plan_sha256"],
-        "operator_authority": "SYNTHETIC-ONLY",
-    }
+    request = {"plan": prepared["plan"], "expected_plan_sha256": prepared["plan_sha256"],
+               "operator_authority": "SYNTHETIC-ONLY"}
     if rollback:
         repair.mutate(request)
     before = repair.snapshot(str(target))
     expected_mode = 0o777 if rollback else 0o755
     expected_acl = repair.chmod_acl(before["acl"], expected_mode)
-    others = {
-        str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths if path != target
-    }
+    others = {str(path): (path.read_bytes(), path.stat().st_mode)
+              for path in code_paths if path != target}
     lock = Path(prepared["plan"]["scope"]["resource_lock"])
     events, validated, interrupted = [], False, False
     real_acl, real_process = repair.acl, repair.subprocess.Popen
@@ -1855,12 +1634,8 @@ def test_actual_recipe_rechecks_target_and_lock_before_acl_mutation(
     def acl(fd):
         nonlocal interrupted
         result = real_acl(fd)
-        if (
-            validated
-            and not interrupted
-            and os.fstat(fd).st_ino == target.stat().st_ino
-            and stat.S_IMODE(os.fstat(fd).st_mode) == expected_mode
-        ):
+        if (validated and not interrupted and os.fstat(fd).st_ino == target.stat().st_ino and
+                stat.S_IMODE(os.fstat(fd).st_mode) == expected_mode):
             if drift == "hardlink":
                 os.link(target, shared / "preserved-outside-alias")
             else:
@@ -1896,9 +1671,8 @@ def test_actual_recipe_rechecks_target_and_lock_before_acl_mutation(
         assert repair.normalize_acl(real_acl(fd)) == repair.normalize_acl(expected_acl)
     finally:
         os.close(fd)
-    assert others == {
-        str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths if path != target
-    }
+    assert others == {str(path): (path.read_bytes(), path.stat().st_mode)
+                      for path in code_paths if path != target}
     assert not any(event["event"] in ("changed", "complete") for event in events)
 
 
@@ -1939,11 +1713,8 @@ def test_actual_completion_reenumerates_fixed_library_membership(
         repair.mutate(request, True)
     ic = Path(profile["tools"]["virtuoso"]["path"].split("/tools", 1)[0])
     ms = Path(profile["tools"]["spectre"]["path"].split("/tools", 1)[0])
-    directory = {
-        "ic": ic / "tools.lnx86/lib",
-        "spectre": ms / "tools.lnx86/lib",
-        "oa": ic / "oa/lib",
-    }[library]
+    directory = {"ic": ic / "tools.lnx86/lib", "spectre": ms / "tools.lnx86/lib",
+                 "oa": ic / "oa/lib"}[library]
     new_library = directory / "unreviewed-runtime.so"
     pending = shared / "preserved-pending-library"
     if drift == "rename":
@@ -1955,7 +1726,9 @@ def test_actual_completion_reenumerates_fixed_library_membership(
     def emit(value):
         nonlocal injected
         events.append(value)
-        if not injected and value["event"] == ("validated" if stage == "no-op" else "changed"):
+        if not injected and value["event"] == (
+            "validated" if stage == "no-op" else "changed"
+        ):
             if drift == "create":
                 new_library.write_bytes(b"unreviewed synthetic shared object, never executed")
                 new_library.chmod(0o777)
@@ -1984,36 +1757,19 @@ def test_actual_completion_reenumerates_fixed_library_membership(
 
 @pytest.mark.parametrize("missing", [False, True])
 def test_fixed_apply_requires_authenticated_external_link_membership(monkeypatch, missing):
-    original = {
-        "schema_version": 2,
-        "recipe_id": "standard-vm-trust-v1",
-        "scope": {},
-        "profile": {},
-        "records": [],
-    }
+    original = {"schema_version": 2, "recipe_id": "standard-vm-trust-v1",
+                "scope": {}, "profile": {}, "records": []}
     if not missing:
         original["readonly_compatibility_links"] = []
-    fresh = dict(
-        original,
-        readonly_compatibility_links=[
-            {
-                "path": "/fixed/new.so",
-                "resolved": "/outside/library",
-                "exists": True,
-                "target": "/outside/library",
-            }
-        ],
-    )
+    fresh = dict(original, readonly_compatibility_links=[{
+        "path": "/fixed/new.so", "resolved": "/outside/library", "exists": True,
+        "target": "/outside/library",
+    }])
     monkeypatch.setattr(repair, "inventory", lambda selected: {"plan": fresh})
     monkeypatch.setattr(repair, "open_fixed", lambda path: pytest.fail("binding reached lock"))
     with pytest.raises(ValueError, match="fixed_external_link_binding_required"):
-        repair.mutate(
-            {
-                "plan": original,
-                "expected_plan_sha256": repair.digest(original),
-                "operator_authority": "SYNTHETIC-ONLY",
-            }
-        )
+        repair.mutate({"plan": original, "expected_plan_sha256": repair.digest(original),
+                       "operator_authority": "SYNTHETIC-ONLY"})
 
 
 @pytest.mark.parametrize("rollback", [False, True])
@@ -2030,11 +1786,8 @@ def test_actual_completion_binds_external_library_link_membership(
     target.chmod(0o777)
     ic = Path(profile["tools"]["virtuoso"]["path"].split("/tools", 1)[0])
     ms = Path(profile["tools"]["spectre"]["path"].split("/tools", 1)[0])
-    directory = {
-        "ic": ic / "tools.lnx86/lib",
-        "spectre": ms / "tools.lnx86/lib",
-        "oa": ic / "oa/lib",
-    }[library]
+    directory = {"ic": ic / "tools.lnx86/lib", "spectre": ms / "tools.lnx86/lib",
+                 "oa": ic / "oa/lib"}[library]
     external = shared / "preserved-external-library"
     external.write_bytes(b"synthetic external code, never executed or mutated")
     external.chmod(0o777)
@@ -2045,9 +1798,8 @@ def test_actual_completion_binds_external_library_link_membership(
     if drift == "rename":
         pending.symlink_to(external)
     prepared = repair.inventory(profile)
-    assert (
-        prepared["plan"]["readonly_compatibility_links"]
-        == (prepared["readonly_compatibility_links"])
+    assert prepared["plan"]["readonly_compatibility_links"] == (
+        prepared["readonly_compatibility_links"]
     )
     assert str(external) not in prepared["plan"]["scope"]["paths"]
     request = _receipt_request(prepared)
@@ -2062,7 +1814,9 @@ def test_actual_completion_binds_external_library_link_membership(
     def emit(value):
         nonlocal injected
         events.append(value)
-        if not injected and value["event"] == ("validated" if stage == "no-op" else "changed"):
+        if not injected and value["event"] == (
+            "validated" if stage == "no-op" else "changed"
+        ):
             if drift == "create":
                 new_link.symlink_to(external)
             elif drift == "rename":
@@ -2117,11 +1871,8 @@ def test_actual_external_link_observation_rechecks_held_entry_and_parent(
     baseline = {str(path): (path.read_bytes(), path.stat().st_mode) for path in code_paths}
     external_before = (external.read_bytes(), external.stat().st_mode)
     events, active, injected, resolution_reads = [], False, False, 0
-    original = {
-        "readlink": repair.os.readlink,
-        "exists": repair.os.path.exists,
-        "trailing-realpath": repair.os.path.realpath,
-    }
+    original = {"readlink": repair.os.readlink, "exists": repair.os.path.exists,
+                "trailing-realpath": repair.os.path.realpath}
 
     def observe(path, *args, **kwargs):
         nonlocal injected, resolution_reads
@@ -2146,11 +1897,8 @@ def test_actual_external_link_observation_rechecks_held_entry_and_parent(
         if value["event"] == ("validated" if stage == "no-op" else "changed"):
             active = True
 
-    module, name = (
-        (repair.os, "readlink")
-        if observation == "readlink"
-        else (repair.os.path, "exists" if observation == "exists" else "realpath")
-    )
+    module, name = ((repair.os, "readlink") if observation == "readlink" else
+                    (repair.os.path, "exists" if observation == "exists" else "realpath"))
     monkeypatch.setattr(module, name, observe)
     monkeypatch.setattr(repair, "emit", emit)
     with pytest.raises(ValueError, match="external_link_race"):
@@ -2248,18 +1996,13 @@ def test_direct_repair_ignores_unlisted_stdlib_shadow(tmp_path, name):
     bootstrap.export_repair_helper(exported)
     marker = tmp_path / "unreviewed-repair-code"
     (output / (name + ".py")).write_text(
-        "from pathlib import Path\nPath("
-        + ascii(str(marker))
-        + ").write_text('executed')\nraise RuntimeError('must-not-import')\n",
+        "from pathlib import Path\nPath(" + ascii(str(marker)) +
+        ").write_text('executed')\nraise RuntimeError('must-not-import')\n",
         encoding="utf-8",
     )
     result = subprocess.run(
         [sys.executable, "-E", "-s", "-B", str(exported), "inventory"],
-        cwd=output,
-        input=b"{}",
-        capture_output=True,
-        timeout=15,
-        check=False,
+        cwd=output, input=b"{}", capture_output=True, timeout=15, check=False,
     )
     assert result.returncode == 1 and not result.stderr
     assert json.loads(result.stdout)["event"] == "rejected"
@@ -2298,12 +2041,8 @@ def test_external_parent_chain_reopened_after_fixed_leaf_read(
         nonlocal injected
         value = real_lstat(path, *args, **kwargs)
         caller = inspect.currentframe().f_back
-        if (
-            active
-            and not injected
-            and str(path) == str(link)
-            and caller.f_code.co_name == "external_link_record"
-        ):
+        if (active and not injected and str(path) == str(link) and
+                caller.f_code.co_name == "external_link_record"):
             ancestor.rename(detached)
             injected = True
         return value
@@ -2368,11 +2107,7 @@ def test_repair_rejects_unisolated_python_before_absolute_search_hook(tmp_path, 
     environment[variable] = str(hook)
     result = subprocess.run(
         [sys.executable, "-B", str(exported), "inventory"],
-        env=environment,
-        input=b"{}",
-        capture_output=True,
-        timeout=15,
-        check=False,
+        env=environment, input=b"{}", capture_output=True, timeout=15, check=False,
     )
     assert result.returncode == 1 and not result.stdout
     assert result.stderr.splitlines() == [b"INSTALLATION_REPAIR_ISOLATED_PYTHON_REQUIRED"]
@@ -2392,10 +2127,7 @@ def test_large_fixed_inventory_helper_uses_short_command_and_bound_stdin(tampere
     supplied = source[:-1] + b"x" if tampered else source
     result = subprocess.run(
         [sys.executable, "-E", "-s", "-B", "-c", code, "inventory"],
-        input=supplied + b'{"private":true}',
-        capture_output=True,
-        timeout=15,
-        check=False,
+        input=supplied + b'{"private":true}', capture_output=True, timeout=15, check=False,
     )
     if tampered:
         assert result.returncode == 1 and not result.stdout
@@ -2433,12 +2165,8 @@ def test_external_lexical_ancestor_rechecked_after_final_leaf(
         nonlocal injected
         value = real_lstat(path, *args, **kwargs)
         caller = inspect.currentframe().f_back
-        if (
-            retarget
-            and not injected
-            and str(path) == str(fixed)
-            and caller.f_code.co_name == "external_link_record"
-        ):
+        if (retarget and not injected and str(path) == str(fixed) and
+                caller.f_code.co_name == "external_link_record"):
             alias.unlink()
             alias.symlink_to(alternate, target_is_directory=True)
             injected = True
@@ -2474,11 +2202,8 @@ def test_final_walk_membership_changes_during_later_target_hash_reject(
         repair.mutate(request, True)
     ic = Path(profile["tools"]["virtuoso"]["path"].split("/tools", 1)[0])
     ms = Path(profile["tools"]["spectre"]["path"].split("/tools", 1)[0])
-    directory = {
-        "ic": ic / "tools.lnx86/lib",
-        "spectre": ms / "tools.lnx86/lib",
-        "oa": ic / "oa/lib",
-    }[library]
+    directory = {"ic": ic / "tools.lnx86/lib", "spectre": ms / "tools.lnx86/lib",
+                 "oa": ic / "oa/lib"}[library]
     added, pending = directory / "late-unreviewed.so", shared / "preserved-pending-code"
     raw = b"synthetic shared object; never executed"
     if drift == "rename":
@@ -2634,12 +2359,8 @@ def test_internal_link_retarget_after_fixed_resolution_rejects_completion(
     def realpath(path, *args, **kwargs):
         nonlocal injected
         result = original(path, *args, **kwargs)
-        if (
-            active
-            and not injected
-            and str(path) == str(link)
-            and inspect.currentframe().f_back.f_code.co_name == "external_link_record"
-        ):
+        if (active and not injected and str(path) == str(link) and
+                inspect.currentframe().f_back.f_code.co_name == "external_link_record"):
             link.rename(retained)
             link.symlink_to("./tools.lnx86")
             injected = True
@@ -2692,15 +2413,8 @@ def test_internal_only_library_parents_are_exact_repair_targets(actual_recipe_la
     # Read-only link resolution may update atime on Linux. Retain every protected
     # identity/permission/size field and exact mtime/ctime, plus the link payload.
     protected_fields = (
-        "st_mode",
-        "st_ino",
-        "st_dev",
-        "st_nlink",
-        "st_uid",
-        "st_gid",
-        "st_size",
-        "st_mtime_ns",
-        "st_ctime_ns",
+        "st_mode", "st_ino", "st_dev", "st_nlink", "st_uid", "st_gid", "st_size",
+        "st_mtime_ns", "st_ctime_ns",
     )
     assert all(getattr(link_before, key) == getattr(link_after, key) for key in protected_fields)
     assert link.readlink() == link_target
@@ -2744,17 +2458,8 @@ def test_library_membership_signature_hashes_canonical_bytes_once(monkeypatch):
     import hashlib
     from types import SimpleNamespace
 
-    directory = SimpleNamespace(
-        st_dev=1,
-        st_ino=2,
-        st_mode=stat.S_IFDIR | 0o755,
-        st_uid=500,
-        st_gid=500,
-        st_nlink=2,
-        st_size=4096,
-        st_mtime=1.25,
-        st_ctime=2.5,
-    )
+    directory = SimpleNamespace(st_dev=1, st_ino=2, st_mode=stat.S_IFDIR | 0o755,
+        st_uid=500, st_gid=500, st_nlink=2, st_size=4096, st_mtime=1.25, st_ctime=2.5)
     monkeypatch.setattr(repair, "lexical_parent_snapshot", lambda path: [])
     monkeypatch.setattr(repair.os.path, "realpath", lambda path: path)
     monkeypatch.setattr(repair, "open_fixed", lambda path: 7)
@@ -2764,19 +2469,14 @@ def test_library_membership_signature_hashes_canonical_bytes_once(monkeypatch):
     monkeypatch.setattr(repair, "bounded_directory_names", lambda fd: ["a.so", "b.so"])
     monkeypatch.setattr(repair, "descriptor_path", lambda fd: "/owned")
     signature, names = repair.library_directory_snapshot("/owned")
-    expected = (
-        "/owned",
-        [1, 2, directory.st_mode, 500, 500, 2, 4096, "1.25", "2.5"],
-        ["a.so", "b.so"],
-        [],
-    )
+    expected = ("/owned", [1, 2, directory.st_mode, 500, 500, 2, 4096, "1.25", "2.5"],
+                ["a.so", "b.so"], [])
     assert signature == hashlib.sha256(repair.canonical(expected)).hexdigest()
     assert names == ["a.so", "b.so"]
 
 
-def test_library_stream_rejects_before_materializing_oversized_directory(
-    actual_recipe_layout, monkeypatch
-):
+def test_library_stream_rejects_before_materializing_oversized_directory(actual_recipe_layout,
+                                                                       monkeypatch):
     shared, _, _, _, _ = actual_recipe_layout
     directory = shared / "owned-bounded-stream"
     directory.mkdir()
@@ -2897,14 +2597,13 @@ def test_fixed_vendor_roots_use_final_tools_segment(actual_recipe_layout):
     # The owned fixture uses absolute installation aliases. Preserve their
     # internal relationship after relocation rather than leave dangling links
     # to the old test installation.
-    for relative in ("IC615/tools", "MMSIM121/tools", "IC615/oa"):
+    for relative in ('IC615/tools', 'MMSIM121/tools', 'IC615/oa'):
         alias = destination / relative
         target = alias.readlink()
-        assert str(target).startswith(str(source) + "/")
+        assert str(target).startswith(str(source) + '/')
         alias.unlink()
-        alias.symlink_to(
-            str(target).replace(str(source), str(destination), 1), target_is_directory=True
-        )
+        alias.symlink_to(str(target).replace(str(source), str(destination), 1),
+                         target_is_directory=True)
 
     def relocate(value):
         if isinstance(value, str):
@@ -2960,14 +2659,12 @@ def test_compatibility_records_are_bounded_before_retaining(monkeypatch, kind, b
     size = 2 * len(repair.canonical(record))
     monkeypatch.setattr(repair, "MAX_ITEMS", 1 if bound == "count" else 20)
     monkeypatch.setattr(repair, "LIMIT", size if bound == "bytes" else size * 20)
-    repair.retain_compatibility_record(
-        records, record, usage, None if kind == "external" else record["path"]
-    )
+    repair.retain_compatibility_record(records, record, usage,
+                                       None if kind == "external" else record["path"])
     before, before_usage = records.copy(), usage[:]
     with pytest.raises(ValueError, match="inventory_compatibility_limit"):
-        repair.retain_compatibility_record(
-            records, record, usage, None if kind == "external" else "/owned/second"
-        )
+        repair.retain_compatibility_record(records, record, usage,
+                                           None if kind == "external" else "/owned/second")
     assert records == before and usage == before_usage
     if kind == "internal":
         repair.retain_compatibility_record(records, record, usage, record["path"])

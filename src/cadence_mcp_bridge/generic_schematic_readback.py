@@ -103,6 +103,34 @@ def expected_rows(
     return rows
 
 
+def retained_library(definition: ResearchCircuit, raw: bytes) -> str | None:
+    """Recover the original child library from a previously verified, hash-bound frame.
+
+    This is for local journal replay only. It cannot bind a new acquisition.
+    The full readback verifier below still checks every row and child master.
+    """
+    children = {
+        (cell.name, instance.name)
+        for cell in definition.circuits
+        for instance in cell.instances
+        if isinstance(instance, Child)
+    }
+    if not children:
+        return None
+    observed: set[str] = set()
+    for line in raw.decode("ascii").splitlines():
+        fields = line.split("|", 4)
+        if (
+            len(fields) == 5
+            and fields[0] == "INSTANCE"
+            and (fields[1], fields[2]) in children
+        ):
+            observed.add(design_library_name(fields[3]))
+    if len(observed) != 1:
+        raise ValueError("missing or ambiguous retained child library")
+    return observed.pop()
+
+
 def verify_readback(
     definition: ResearchCircuit, operation_id: str, raw: bytes, *, design_library: str | None
 ) -> None:
