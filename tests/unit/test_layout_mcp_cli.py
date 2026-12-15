@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from layout_rule_fixtures import fixture_service
 from mcp import Client
 from mcp.types import TextContent
 from pydantic import BaseModel
@@ -241,7 +242,7 @@ async def test_real_engine_plan_and_rejections_through_mcp(
     data = route_data()
     provider = AsyncMock()
     provider.inspect.return_value = data["inspect"][1]
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     monkeypatch.setattr(LazyLayoutService, "get", lambda self: service)
     plan_request = data["plan"][0].model_dump(mode="json")
     async with Client(server()) as client:
@@ -284,7 +285,7 @@ async def test_unqualified_orientation_is_blocked_through_mcp_and_cli(
     from cadence_mcp_bridge.errors import InvalidInputError
 
     provider = AsyncMock()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     monkeypatch.setattr(LazyLayoutService, "get", lambda self: service)
     request = LayoutPlanRequest(
         binding=binding(), operation_id=str(uuid4()), expected_baseline_sha256="b" * 64,
@@ -313,7 +314,7 @@ async def test_unqualified_connect_terminal_is_blocked_through_mcp_and_cli(
     from cadence_mcp_bridge.errors import InvalidInputError
 
     provider = AsyncMock()
-    service = LayoutService(provider)
+    service = fixture_service(provider)
     monkeypatch.setattr(LazyLayoutService, "get", lambda self: service)
     request = LayoutPlanRequest(
         binding=binding(), operation_id=str(uuid4()), expected_baseline_sha256="b" * 64,
@@ -411,7 +412,7 @@ async def test_qualified_connection_plan_round_trips_through_mcp_and_cli(
     observed, qualification = connection_data
     provider = AsyncMock()
     provider.inspect.return_value = observed
-    service = LayoutService(provider, instance_terminal_qualification=qualification)
+    service = fixture_service(provider, instance_terminal_qualification=qualification)
     monkeypatch.setattr(LazyLayoutService, "get", lambda self: service)
     request = LayoutPlanRequest(
         binding=observed.binding, operation_id=str(uuid4()),
@@ -457,7 +458,7 @@ def test_lazy_fixed_native_factory_receives_explicit_settings_once(
         runtime_mode="operator", runtime_settings_path=tmp_path / "settings.json",
         runtime_context_id="development",
     )
-    service = LayoutService(AsyncMock())
+    service = fixture_service(AsyncMock())
     calls: list[BridgeConfig] = []
 
     def factory(config: BridgeConfig) -> LayoutService:

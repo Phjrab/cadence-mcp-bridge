@@ -1,0 +1,534 @@
+{
+  "$defs": {
+    "AreaRule": {
+      "additionalProperties": false,
+      "properties": {
+        "drc_confirmed": {
+          "title": "Drc Confirmed",
+          "type": "boolean"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "min_area",
+          "title": "Kind",
+          "type": "string"
+        },
+        "layers": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            }
+          ],
+          "title": "Layers",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource"
+        },
+        "value_um2": {
+          "maxLength": 31,
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,18})?$",
+          "title": "Value Um2",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "layers",
+        "source",
+        "drc_confirmed",
+        "kind",
+        "value_um2"
+      ],
+      "title": "AreaRule",
+      "type": "object"
+    },
+    "DensityRule": {
+      "additionalProperties": false,
+      "properties": {
+        "drc_confirmed": {
+          "title": "Drc Confirmed",
+          "type": "boolean"
+        },
+        "fraction": {
+          "maxLength": 31,
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,18})?$",
+          "title": "Fraction",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "density",
+          "title": "Kind",
+          "type": "string"
+        },
+        "layers": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            }
+          ],
+          "title": "Layers",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource"
+        }
+      },
+      "required": [
+        "id",
+        "layers",
+        "source",
+        "drc_confirmed",
+        "kind",
+        "fraction"
+      ],
+      "title": "DensityRule",
+      "type": "object"
+    },
+    "LayerPurpose": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layer",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Purpose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer",
+        "purpose"
+      ],
+      "title": "LayerPurpose",
+      "type": "object"
+    },
+    "LayoutBBox": {
+      "additionalProperties": false,
+      "properties": {
+        "lower_left": {
+          "$ref": "#/$defs/LayoutPoint"
+        },
+        "upper_right": {
+          "$ref": "#/$defs/LayoutPoint"
+        }
+      },
+      "required": [
+        "lower_left",
+        "upper_right"
+      ],
+      "title": "LayoutBBox",
+      "type": "object"
+    },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "LayoutPoint",
+      "type": "object"
+    },
+    "LengthRule": {
+      "additionalProperties": false,
+      "properties": {
+        "drc_confirmed": {
+          "title": "Drc Confirmed",
+          "type": "boolean"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "min_width",
+            "min_space",
+            "min_enclosure",
+            "min_extension"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "layers": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+              "type": "string"
+            }
+          ],
+          "title": "Layers",
+          "type": "array"
+        },
+        "relative_to": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relative To"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource"
+        },
+        "value_um": {
+          "maxLength": 31,
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,18})?$",
+          "title": "Value Um",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "layers",
+        "source",
+        "drc_confirmed",
+        "kind",
+        "value_um"
+      ],
+      "title": "LengthRule",
+      "type": "object"
+    },
+    "ObservedPCell": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Cell",
+          "type": "string"
+        },
+        "library": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Library",
+          "type": "string"
+        },
+        "master_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Master Id",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/PCellParameter"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "master_id",
+        "library",
+        "cell",
+        "parameters"
+      ],
+      "title": "ObservedPCell",
+      "type": "object"
+    },
+    "ObservedVia": {
+      "additionalProperties": false,
+      "description": "A single unmodified default via, in its observed R0 frame.",
+      "properties": {
+        "bbox_dbu": {
+          "$ref": "#/$defs/LayoutBBox"
+        },
+        "definition": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Definition",
+          "type": "string"
+        },
+        "lower": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "upper": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "via_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Via Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "via_id",
+        "definition",
+        "lower",
+        "upper",
+        "bbox_dbu"
+      ],
+      "title": "ObservedVia",
+      "type": "object"
+    },
+    "PCellParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "value_type": {
+          "enum": [
+            "int",
+            "float"
+          ],
+          "title": "Value Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value_type"
+      ],
+      "title": "PCellParameter",
+      "type": "object"
+    },
+    "RuleObservations": {
+      "additionalProperties": false,
+      "properties": {
+        "dbu_per_um": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000,
+          "title": "Dbu Per Um",
+          "type": "integer"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/LayerPurpose"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Layers",
+          "type": "array"
+        },
+        "manufacturing_grid_um": {
+          "maxLength": 31,
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,18})?$",
+          "title": "Manufacturing Grid Um",
+          "type": "string"
+        },
+        "pcells": {
+          "items": {
+            "$ref": "#/$defs/ObservedPCell"
+          },
+          "maxItems": 128,
+          "title": "Pcells",
+          "type": "array"
+        },
+        "vias": {
+          "items": {
+            "$ref": "#/$defs/ObservedVia"
+          },
+          "maxItems": 128,
+          "title": "Vias",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dbu_per_um",
+        "manufacturing_grid_um",
+        "layers",
+        "vias",
+        "pcells"
+      ],
+      "title": "RuleObservations",
+      "type": "object"
+    },
+    "RuleSource": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Document",
+          "type": "string"
+        },
+        "item": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Item",
+          "type": "string"
+        },
+        "page": {
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "revision": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$",
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "revision",
+        "page",
+        "item"
+      ],
+      "title": "RuleSource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "observed": {
+      "$ref": "#/$defs/RuleObservations"
+    },
+    "pdk_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "title": "Pdk Id",
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "synthetic_placeholder",
+        "operator_transcribed"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "rules": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "density": "#/$defs/DensityRule",
+            "min_area": "#/$defs/AreaRule",
+            "min_enclosure": "#/$defs/LengthRule",
+            "min_extension": "#/$defs/LengthRule",
+            "min_space": "#/$defs/LengthRule",
+            "min_width": "#/$defs/LengthRule"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/LengthRule"
+          },
+          {
+            "$ref": "#/$defs/AreaRule"
+          },
+          {
+            "$ref": "#/$defs/DensityRule"
+          }
+        ]
+      },
+      "maxItems": 4096,
+      "minItems": 1,
+      "title": "Rules",
+      "type": "array"
+    },
+    "schema": {
+      "const": "layout-rule-pack-v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "technology_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Technology Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "provenance",
+    "pdk_id",
+    "technology_sha256",
+    "observed",
+    "rules"
+  ],
+  "title": "LayoutRulePack",
+  "type": "object"
+}

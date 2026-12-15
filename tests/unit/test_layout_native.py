@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from layout_rule_fixtures import fixture_rules
 from test_layout_engine import _orient_snapshot
 from test_layout_models import fixture_snapshot, reseal
 from test_layout_worker import (
@@ -165,6 +166,8 @@ async def test_qualified_factory_dispatch_and_complete_connection_receipt(monkey
     registered.context.binding.layout_provider_sha256 = hashlib.sha256(raw).hexdigest()
     monkeypatch.setattr(native, "select_context", lambda settings: registered.context)
     monkeypatch.setattr(native, "bounded_document", lambda path: raw)
+    # The replay double intentionally has no private documents.
+    monkeypatch.setattr(native.NativeLayoutProvider, "require_rules", lambda self: fixture_rules())
     service = native.create_layout_service(BridgeConfig())
     calls = []
 

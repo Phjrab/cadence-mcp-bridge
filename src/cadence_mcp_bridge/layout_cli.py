@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from cadence_mcp_bridge.config import BridgeConfig
 from cadence_mcp_bridge.errors import BridgeError, InvalidInputError
+from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import (
     LayoutApplyRequest,
     LayoutDiffRequest,
@@ -20,6 +21,7 @@ from cadence_mcp_bridge.layout_models import (
     LayoutPlanRequest,
     LayoutSelectRequest,
 )
+from cadence_mcp_bridge.layout_rules import LayoutRulePack, read_rule_pack
 from cadence_mcp_bridge.layout_server import LAYOUT_ACTIONS, LazyLayoutService
 from cadence_mcp_bridge.models import ErrorResponse
 
@@ -37,7 +39,10 @@ def add_layout_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     parser = subparsers.add_parser("layout", help="Registered development layout revisions.")
     actions = parser.add_subparsers(dest="layout_action", required=True)
     schema = actions.add_parser("schema", help="Local typed request schemas; no VM contact.")
-    schema.add_argument("--action", choices=LAYOUT_ACTIONS)
+    schema.add_argument("--action", choices=(*LAYOUT_ACTIONS, "rule-pack"))
+    rules = actions.add_parser("validate-rules", help="Check one offline rule pack, no VM access.")
+    rules.add_argument("--file", type=Path, required=True)
+    rules.add_argument("--expected-sha256")
     for name in LAYOUT_ACTIONS:
         command = actions.add_parser(name)
         command.add_argument("--request", type=Path, required=True)
@@ -75,7 +80,26 @@ async def dispatch_layout(layout: LazyLayoutService, action: str, payload: bytes
 
 def layout_cli(arguments: argparse.Namespace) -> int:
     try:
+        if arguments.layout_action == "validate-rules":
+            try:
+                pack, digest = read_rule_pack(arguments.file, arguments.expected_sha256)
+            except LayoutRejected as exc:
+                raise InvalidInputError(
+                    "Invalid layout rule pack", details={"reason": exc.reason}
+                ) from None
+            print(json.dumps({
+                "status": "VALID_LOCAL_DOCUMENT",
+                "schema": pack.schema_version,
+                "provenance": pack.provenance,
+                "sha256": digest,
+                "execution_authorized": False,
+                "drc": "NOT_RUN",
+            }))
+            return 0
         if arguments.layout_action == "schema":
+            if arguments.action == "rule-pack":
+                print(json.dumps(LayoutRulePack.model_json_schema()))
+                return 0
             schemas = {name: model.model_json_schema() for name, model in REQUEST_MODELS.items()}
             print(json.dumps(schemas[arguments.action] if arguments.action else schemas))
             return 0
