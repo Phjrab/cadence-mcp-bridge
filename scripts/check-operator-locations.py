@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "scripts" / "operator-location-exceptions.json"
-HOME = re.compile(rb"/" rb"home/[^/\s]+/", re.IGNORECASE)
+# Catch a user directory both with a descendant and as a terminal component.
+HOME = re.compile(rb"/" rb"home/(?:[a-z0-9_.~\x80-\xff-]+|[^/\s]+/)", re.IGNORECASE)
 # Length and SHA-256 of the casefolded site-specific identifier. Avoid publishing
 # it in the scanner or its fixtures. Include affixed variants in the check.
 DENIED = {13: frozenset({"a9b39458c56ed786e89685cb8032fa53ca3dec66546448cbc98e611f304fd75a"})}

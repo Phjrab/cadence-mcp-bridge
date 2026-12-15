@@ -52,6 +52,11 @@ site resolves its first pinned operator release. A custom receiver can declare
 `design_library` in its own private site document for readback. A different
 library in the stock receiver envelope is rejected.
 
+An already verified acquisition can be replayed with its original journal,
+site identity and retained evidence even if the original runtime has since
+changed. The replay verifies the frame hash and all child bindings locally.
+Never use a retained frame to authorize a new acquisition.
+
 Review the exported fragment before pointing your client at the new settings.
 Use `serve-operator` with `CADENCE_MCP_RUNTIME_SETTINGS_PATH` and
 `CADENCE_MCP_RUNTIME_CONTEXT_ID`. Prior generated operator fragments can

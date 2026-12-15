@@ -166,6 +166,46 @@ def test_original_artifacts_reverified_on_cached_read(experiment):
         workflow.execute(case, site, store, lookup_only=True)
 
 
+def test_verified_cache_does_not_load_retired_operator_files(experiment, monkeypatch):
+    case, site, store = experiment
+    first = workflow.execute(case, site, store)
+    assert first["complete"]
+
+    def unavailable(*args):
+        raise AssertionError("replay tried to open retired operator bindings")
+
+    monkeypatch.setattr(FixtureSite, "design_library", property(unavailable))
+    monkeypatch.setattr(site, "exchange", unavailable)
+    for lookup_only in (True, False):
+        replay = workflow.execute(case, site, store, lookup_only=lookup_only)
+        assert replay["complete"] and replay["cost"]["site_calls"] == 0
+        assert first["measurement_sha256"] == replay["measurement_sha256"]
+
+    # A changed child library is still a changed artifact, even on replay.
+    readback = site.evidence_root / "detached.json"
+    raw = readback.read_bytes()
+    assert b"|LIB|" in raw
+    readback.write_bytes(raw.replace(b"|LIB|", b"|OTHER|"))
+    with pytest.raises(ValueError):
+        workflow.execute(case, site, store, lookup_only=True)
+
+
+def test_first_acquisition_never_uses_the_observed_library_as_authority(experiment, monkeypatch):
+    case, site, store = experiment
+    original = site.exchange
+
+    def wrong_library(action, request):
+        result = original(action, request)
+        if action == "run" and request["stage"] == "reopen":
+            site.design_library = "Other"
+        return result
+
+    monkeypatch.setattr(site, "exchange", wrong_library)
+    with pytest.raises(ValueError, match="native OA"):
+        workflow.execute(case, site, store)
+    assert site.runs == ["save", "reopen"]
+
+
 def test_wrong_native_terminal_stops_before_netlist(experiment):
     case, site, store = experiment
     site.mode = "wrong_net"

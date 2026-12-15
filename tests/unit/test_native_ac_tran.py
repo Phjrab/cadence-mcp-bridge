@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -166,9 +167,8 @@ def test_tran_rejects_invalid_waveforms(helper: Any, fault: str) -> None:
 def test_policy_and_native_readonly_boundary() -> None:
     policy = json.loads(operator.POLICY.read_text())
     parent = json.loads(operator.campaign.POLICY.read_text())
-    assert policy == operator.expected_policy(
-        operator.dc.digest(operator.campaign._canonical(parent))
-    )
+    current = operator.expected_policy(operator.dc.digest(operator.campaign._canonical(parent)))
+    assert_historical_policy(policy, current, operator.LOCAL)
     for name in operator.FILES:
         assert b"\r" not in (operator.LOCAL / name).read_bytes()
     for analysis in ("ac", "tran"):
