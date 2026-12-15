@@ -1,0 +1,8 @@
+PVS DRC Summary
+LAYOUT TOP = PlaceholderTop
+CHECK MOCK.A RESULTS = 2
+PlaceholderLower @ (-80.0, 90.0) um
+PlaceholderUpper @ (480.0, 550.0) um
+CHECK MOCK.B RESULTS = 0
+TOTAL RESULTS = 2
+END PVS DRC

@@ -1,0 +1,17 @@
+PlaceholderTop 10
+MOCK.A
+2 2 1
+Layer: PlaceholderLower
+p 1 4
+-800 900
+600 900
+600 1200
+-800 1200
+e 2 2
+4800 5500 6200 5500
+4800 7700 6200 7700
+MOCK.B
+0 0 1
+Layer: PlaceholderUpper
+TOTAL RESULTS GENERATED = 2
+END CALIBRE DRC

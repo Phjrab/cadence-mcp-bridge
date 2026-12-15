@@ -1,0 +1,505 @@
+{
+  "$defs": {
+    "DrcMarker": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates_dbu": {
+          "items": {
+            "$ref": "#/$defs/LayoutPoint"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Coordinates Dbu",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "point",
+            "box",
+            "polygon",
+            "edges"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "layer": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer",
+        "kind",
+        "coordinates_dbu"
+      ],
+      "title": "DrcMarker",
+      "type": "object"
+    },
+    "DrcResult": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/LayoutReportContext"
+        },
+        "kind": {
+          "const": "drc",
+          "default": "drc",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/DrcRuleResult"
+          },
+          "maxItems": 512,
+          "minItems": 1,
+          "title": "Rules",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "total_violations": {
+          "maximum": 4096,
+          "minimum": 0,
+          "title": "Total Violations",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "context",
+        "total_violations",
+        "rules"
+      ],
+      "title": "DrcResult",
+      "type": "object"
+    },
+    "DrcRuleResult": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$",
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "violation_count": {
+          "maximum": 4096,
+          "minimum": 0,
+          "title": "Violation Count",
+          "type": "integer"
+        },
+        "violations": {
+          "items": {
+            "$ref": "#/$defs/DrcMarker"
+          },
+          "maxItems": 4096,
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rule_id",
+        "violation_count",
+        "violations"
+      ],
+      "title": "DrcRuleResult",
+      "type": "object"
+    },
+    "FixedCheckProfile": {
+      "additionalProperties": false,
+      "description": "Operator-controlled, path-free identity. No command, file locator or option strings.",
+      "properties": {
+        "dbu_per_um": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000,
+          "title": "Dbu Per Um",
+          "type": "integer"
+        },
+        "deck_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Deck Id",
+          "type": "string"
+        },
+        "deck_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Deck Sha256",
+          "type": "string"
+        },
+        "deck_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Deck Version",
+          "type": "string"
+        },
+        "engine": {
+          "enum": [
+            "assura",
+            "pvs",
+            "calibre"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "drc",
+            "lvs"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "layout_top": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layout Top",
+          "type": "string"
+        },
+        "options_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Options Id",
+          "type": "string"
+        },
+        "options_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Options Sha256",
+          "type": "string"
+        },
+        "rule_pack_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Rule Pack Sha256",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "schematic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SchematicReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tool_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Tool Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "engine",
+        "tool_version",
+        "deck_id",
+        "deck_version",
+        "deck_sha256",
+        "options_id",
+        "options_sha256",
+        "rule_pack_sha256",
+        "layout_top",
+        "dbu_per_um"
+      ],
+      "title": "FixedCheckProfile",
+      "type": "object"
+    },
+    "LayoutCheckRequest": {
+      "additionalProperties": false,
+      "description": "Only identity and expected hashes. The operator fixes the profile for the revision.",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/RevisionBinding"
+        },
+        "expected_layout_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Expected Layout Sha256",
+          "type": "string"
+        },
+        "expected_profile_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Expected Profile Sha256",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "drc",
+            "lvs"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "operation_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operation_id",
+        "kind",
+        "binding",
+        "expected_layout_sha256",
+        "expected_profile_sha256"
+      ],
+      "title": "LayoutCheckRequest",
+      "type": "object"
+    },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "LayoutPoint",
+      "type": "object"
+    },
+    "LayoutReportContext": {
+      "additionalProperties": false,
+      "description": "Private sidecar for one completed file. Keep its origin independent of report text.",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/FixedCheckProfile"
+        },
+        "report_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Report Sha256",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/LayoutCheckRequest"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "request",
+        "profile",
+        "report_sha256"
+      ],
+      "title": "LayoutReportContext",
+      "type": "object"
+    },
+    "LvsResult": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/LayoutReportContext"
+        },
+        "kind": {
+          "const": "lvs",
+          "default": "lvs",
+          "title": "Kind",
+          "type": "string"
+        },
+        "matches": {
+          "title": "Matches",
+          "type": "boolean"
+        },
+        "mismatched_devices": {
+          "items": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$!#.\\[\\]<>-]{0,95}$",
+            "type": "string"
+          },
+          "maxItems": 4096,
+          "title": "Mismatched Devices",
+          "type": "array"
+        },
+        "mismatched_nets": {
+          "items": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_$!#.\\[\\]<>-]{0,95}$",
+            "type": "string"
+          },
+          "maxItems": 4096,
+          "title": "Mismatched Nets",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "context",
+        "matches",
+        "mismatched_nets",
+        "mismatched_devices"
+      ],
+      "title": "LvsResult",
+      "type": "object"
+    },
+    "RevisionBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "design_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Design Id",
+          "type": "string"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Revision Id"
+        },
+        "parent_revision_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Revision Sha256"
+        },
+        "revision_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_baseline_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Baseline Sha256",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "design_id",
+        "revision_id",
+        "source_baseline_sha256"
+      ],
+      "title": "RevisionBinding",
+      "type": "object"
+    },
+    "SchematicReference": {
+      "additionalProperties": false,
+      "properties": {
+        "revision_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "semantic_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Semantic Sha256",
+          "type": "string"
+        },
+        "top": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Top",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "top",
+        "semantic_sha256"
+      ],
+      "title": "SchematicReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An offline parse is never native execution or approval evidence.",
+  "properties": {
+    "evidence": {
+      "const": "OFFLINE_PARSE",
+      "default": "OFFLINE_PARSE",
+      "title": "Evidence",
+      "type": "string"
+    },
+    "execution_verified": {
+      "const": false,
+      "default": false,
+      "title": "Execution Verified",
+      "type": "boolean"
+    },
+    "result": {
+      "discriminator": {
+        "mapping": {
+          "drc": "#/$defs/DrcResult",
+          "lvs": "#/$defs/LvsResult"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/DrcResult"
+        },
+        {
+          "$ref": "#/$defs/LvsResult"
+        }
+      ],
+      "title": "Result"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "ParsedLayoutReport",
+  "type": "object"
+}
