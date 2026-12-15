@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from layout_v2_fixtures import approved
 from mcp import Client
+from test_layout_mcp_cli import server as v1_server
 from test_layout_v2_worker import Synthetic
 from test_shared_reservations import root as root_fixture
 
@@ -48,7 +49,8 @@ async def test_v2_snapshot_is_strictly_additive_and_default_stays_v1():
     current = create_default_server(operator_mode=True, layout_v2=True)
     actual = {t.name: t.model_dump(mode="json", by_alias=True) for t in await current.list_tools()}
     assert actual == {**json.loads(original)["tools"], **new["tools"]}
-    default = create_default_server()
+    # Inject the ordinary synthetic service. Schema checks need no platform transport.
+    default = v1_server()
     names = {t.name for t in await default.list_tools()}
     assert names >= LAYOUT_TOOLS and names.isdisjoint(LAYOUT_V2_TOOLS)
     for item in new["tools"].values():
