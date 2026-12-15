@@ -736,7 +736,7 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
                 assert catalog["remote_contact"] is False
                 tools = (await client.list_tools()).tools
                 names = {tool.name for tool in tools}
-                assert len(names) == 112
+                assert len(names) == 113
                 assert {
                     "cadence_submit_operation",
                     "cadence_verify_change_readback",

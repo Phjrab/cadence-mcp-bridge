@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_serializer, model_validator
 
-from cadence_mcp_bridge.errors import InvalidInputError
+from cadence_mcp_bridge.errors import ConfigurationError, InvalidInputError
 from cadence_mcp_bridge.models import ContractModel
 from cadence_mcp_bridge.resource_policy import (
     FreshResourceCounter,
@@ -354,7 +354,7 @@ class StoragePage(ContractModel):
     coverage_complete: bool
 
 
-class StorageSummary(ContractModel):
+class StorageSummaryV2(ContractModel):
     snapshot_id: Digest
     total_managed_bytes: Bytes
     allocated_managed_bytes: Bytes
@@ -382,6 +382,17 @@ class StorageSummary(ContractModel):
     scan_nodes: int
     excluded_scope: str
     platform_delete_primitives: bool
+
+
+# The original tool is a producer of the published 2.1 output schema.
+# Keep this bound independent of later, separately registered policies.
+_SUMMARY_V1_MAX_BYTES = 16 * 1024**3
+
+
+class StorageSummary(StorageSummaryV2):
+    result_ceiling_bytes: Annotated[int, Field(strict=True, ge=1, le=_SUMMARY_V1_MAX_BYTES)] = (
+        10 * 1024**3
+    )
 
 
 def storage_digest(value: object) -> str:
@@ -461,6 +472,14 @@ class StorageSupervisor:
         return value
 
     async def summary(self) -> StorageSummary:
+        summary = await self.summary_v2()
+        if summary.result_ceiling_bytes > _SUMMARY_V1_MAX_BYTES:
+            raise ConfigurationError(
+                "This policy exceeds the original output range. Use cadence_storage_summary_v2."
+            )
+        return StorageSummary.model_validate(summary.model_dump())
+
+    async def summary_v2(self) -> StorageSummaryV2:
         s = await self.snapshot()
         retention: dict[str, int] = {}
         analyses: dict[str, int] = {}
@@ -468,7 +487,7 @@ class StorageSupervisor:
             retention[a.retention_class] = retention.get(a.retention_class, 0) + a.size_bytes
             analyses[a.analysis_type] = analyses.get(a.analysis_type, 0) + a.size_bytes
         floor = max(2_147_483_648, (s.filesystem_total_bytes + 9) // 10)
-        return StorageSummary(
+        return StorageSummaryV2(
             snapshot_id=s.snapshot_id,
             total_managed_bytes=sum(a.size_bytes for a in s.artifacts),
             allocated_managed_bytes=sum(a.allocated_bytes for a in s.artifacts),

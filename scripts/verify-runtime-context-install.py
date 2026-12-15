@@ -124,7 +124,11 @@ async def verify(workspace: Path, examples: Path) -> dict[str, object]:
             current = [
                 t.model_dump(mode="json", by_alias=True) for t in (await client.list_tools()).tools
             ]
-            assert len(current) == 92
+            assert len(current) == 93
+            for name in ("cadence_storage_summary", "cadence_storage_summary_v2"):
+                summary = next(t for t in current if t["name"] == name)
+                assert summary["annotations"]["readOnlyHint"] is True
+                assert summary["inputSchema"]["additionalProperties"] is False
             if schemas is None:
                 schemas = current
             assert current == schemas
@@ -164,7 +168,7 @@ async def verify(workspace: Path, examples: Path) -> dict[str, object]:
         "evidence": "INSTALLED_PACKAGE_SDK_PROTOCOL_SYNTHETIC",
         "operator_contexts": 2,
         "startup_sequence": [1, 2, 1],
-        "mcp_schemas": 92,
+        "mcp_schemas": 93,
         "default_setup_required": True,
         "new_simulations": 0,
         "journals_created": False,

@@ -9,6 +9,7 @@ from mcp import Client
 from pydantic import ValidationError
 
 from cadence_mcp_bridge import _storage_worker as worker
+from cadence_mcp_bridge import resource_policy
 from cadence_mcp_bridge.errors import InvalidInputError
 from cadence_mcp_bridge.server import create_server
 from cadence_mcp_bridge.service import CadenceService
@@ -67,8 +68,10 @@ class Backend:
     def __init__(self, value: StorageSnapshot) -> None:
         self.value = value
         self.executions = 0
+        self.reads = 0
 
     async def storage_snapshot(self) -> StorageSnapshot:
+        self.reads += 1
         return self.value
 
     async def storage_cleanup(self, request: CleanupRequest) -> Any:
@@ -258,7 +261,12 @@ async def test_actual_typed_mcp_storage_calls_and_malformed_boundary() -> None:
     server = create_server(CadenceService(backend))  # type: ignore[arg-type]
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-        assert len(tools) == 92
+        assert len(tools) == 93
+        for name in ("cadence_storage_summary", "cadence_storage_summary_v2"):
+            assert tools[name].annotations.read_only_hint
+            invalid = await client.call_tool(name, {"extra": True})
+            assert invalid.is_error
+        assert backend.reads == 0
         summary = await client.call_tool("cadence_storage_summary", {})
         assert not summary.is_error and summary.structured_content["snapshot_id"] == s.snapshot_id
         page = await client.call_tool(
@@ -292,3 +300,49 @@ async def test_actual_typed_mcp_storage_calls_and_malformed_boundary() -> None:
             "cadence_execute_storage_cleanup",
         ):
             assert tools[name].input_schema["additionalProperties"] is False
+
+
+@pytest.mark.asyncio
+async def test_versioned_storage_summary_respects_published_range() -> None:
+    backend = Backend(snapshot(artifact(1)))
+    server = create_server(CadenceService(backend))  # type: ignore[arg-type]
+    async with Client(server) as client:
+        original = "cadence_storage_summary"
+        extended = "cadence_storage_summary_v2"
+        legacy = await client.call_tool(original)
+        current = await client.call_tool(extended)
+        assert not legacy.is_error and not current.is_error
+        assert legacy.structured_content == current.structured_content
+
+        for version in range(6, 21):
+            # Use the policy schemas to construct synthetic, fully validated snapshots.
+            prefix = "Retained" + (f"V{version}" if version > 6 else "") + "Resource"
+            policy_type = getattr(resource_policy, prefix + "Policy")
+            policy = policy_type.model_json_schema()["properties"]
+            counter = getattr(resource_policy, prefix + "Counter").model_json_schema()["properties"]
+            literals = {k: field["const"] for k, field in policy.items()}
+            ceiling = literals["result_ceiling_bytes"]
+            item = snapshot(
+                contract_version=version - 3,
+                ledger_policy=policy_type.model_validate(literals),
+                result_ceiling_bytes=ceiling,
+                reserved_result_bytes=counter["result_reserved_bytes"]["minimum"] + 17,
+                spectre_attempts=counter["count"]["minimum"] + 1,
+            )
+            backend.value = StorageSnapshot.model_validate(item.model_dump())
+            reads = backend.reads
+            legacy = await client.call_tool(original)
+            current = await client.call_tool(extended)
+            assert backend.reads == reads + 2 and backend.executions == 0
+            assert not current.is_error
+            assert current.structured_content["result_ceiling_bytes"] == ceiling
+            assert current.structured_content["snapshot_id"] == item.snapshot_id
+            if version == 6:
+                assert not legacy.is_error
+                assert legacy.structured_content == current.structured_content
+            else:
+                assert legacy.is_error and legacy.structured_content["ok"] is False
+                error = legacy.structured_content["error"]
+                assert error["code"] == "invalid_configuration"
+                assert not error["retryable"] and extended in error["message"]
+                assert "result_ceiling_bytes" not in legacy.structured_content

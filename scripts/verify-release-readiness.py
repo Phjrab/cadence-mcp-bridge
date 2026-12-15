@@ -77,6 +77,7 @@ RETAINED_V19_STORAGE_SUMMARY_SHA256 = (
 RETAINED_V20_STORAGE_SUMMARY_SHA256 = (
     "1ba8c494058243fcbfed8b6b5d121811e29b68455dbfed38a63f548ddce71559"
 )
+STORAGE_SUMMARY_V2_SHA256 = "dd6cb883d283b1d7d89c9c1e0c2d8171141e4171a34b60b165ea0269c02fa456"
 FRESH_CONSUMER_TOOLS = {
     "cadence_amplifier_sweep_result",
     "cadence_bandwidth_study_result",
@@ -249,12 +250,23 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
     if schema_digest(storage_summary) != RETAINED_V19_STORAGE_SUMMARY_SHA256:
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
     ceiling["maximum"] = 18341691392
-    current_tools["cadence_storage_summary"] = storage_summary
     if (
         schema_digest(storage_summary) != RETAINED_V20_STORAGE_SUMMARY_SHA256
         or any(schemas.get(name) != current_tools[name] for name in FRESH_CONSUMER_TOOLS)
     ):
         raise ValueError("unreviewed standard-VM fresh policy consumer schema drift")
+
+    # Retain the exact published output on the original tool. Only the explicitly
+    # versioned tool exposes the wider reviewed range. Pin the complete declaration
+    # independently of the range so neither signature nor description can drift.
+    extended = schemas.get("cadence_storage_summary_v2", {})
+    expected_output = storage_summary["outputSchema"]
+    expected_output["title"] = "StorageSummaryV2"
+    if (
+        schema_digest(extended) != STORAGE_SUMMARY_V2_SHA256
+        or extended.get("outputSchema") != expected_output
+    ):
+        raise ValueError("unreviewed versioned storage summary schema drift")
 
     def reviewed_schema(name: str, tool: dict[str, Any]) -> bool:
         if name in current_tools:
@@ -404,6 +416,7 @@ def inspect(project: Path, schemas: dict[str, dict[str, Any]]) -> dict[str, Any]
             | set(spec_addition["tools"])
             | set(layout_addition["tools"])
             | set(delay_addition["tools"])
+            | {"cadence_storage_summary_v2"}
         )
         or any(not reviewed_schema(name, tool) for name, tool in addition["tools"].items())
     ):

@@ -480,6 +480,9 @@ class OperatorService:
     async def storage_summary(self) -> Any:
         return await self._storage().summary()
 
+    async def storage_summary_v2(self) -> Any:
+        return await self._storage().summary_v2()
+
     async def list_storage_artifacts(self, request: Any) -> Any:
         return await self._storage().page(request)
 
