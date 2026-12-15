@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-import json
-import stat
 from decimal import Decimal, localcontext
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from cadence_mcp_bridge.layout_documents import bounded_bytes, strict_document
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import LayerPurpose, LayoutBBox, LayoutTechnology, PositiveDBU
 from cadence_mcp_bridge.variable_contracts import BindingName, Digest, LogicalId, VariableModel
@@ -218,31 +217,14 @@ class LayoutRulePack(VariableModel):
         )
 
 
-def _unique_pairs(rows: list[tuple[str, Any]]) -> dict[str, Any]:
-    result = dict(rows)
-    if len(rows) != len(result):
-        raise ValueError("duplicate_json_field")
-    return result
-
-
 def read_rule_pack(path: Path, expected_sha256: str | None = None) -> tuple[LayoutRulePack, str]:
     """Validate and hash the same bounded bytes. Never echo local paths or rule data."""
     try:
-        path = path.absolute()
-        if any(p.is_symlink() or p.is_junction() for p in (path, *path.parents)):
-            raise ValueError("indirection")
-        info = path.stat()
-        if not stat.S_ISREG(info.st_mode) or info.st_size > PACK_LIMIT:
-            raise ValueError("bounded_regular_document_required")
-        with path.open("rb") as stream:
-            raw = stream.read(PACK_LIMIT + 1)
-        if len(raw) > PACK_LIMIT:
-            raise ValueError("oversized")
+        raw = bounded_bytes(path, PACK_LIMIT)
         digest = hashlib.sha256(raw).hexdigest()
         if expected_sha256 is not None and digest != expected_sha256:
             raise LayoutRejected("layout_rule_pack_hash_mismatch")
-        json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
-        return LayoutRulePack.model_validate_json(raw), digest
+        return strict_document(LayoutRulePack, raw), digest
     except LayoutRejected:
         raise
     except (OSError, ValueError, RecursionError, OverflowError):

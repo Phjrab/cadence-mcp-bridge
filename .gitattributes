@@ -101,3 +101,4 @@ src/cadence_mcp_bridge/_amp_pm0_default_verify.ocn text eol=lf
 docs/examples/generic-schematic/** text eol=lf
 docs/examples/generic-schematic/**/*.png binary
 docs/examples/paper-adc/reference/ota-feedback-polarity.md text eol=lf
+docs/examples/layout/** text eol=lf

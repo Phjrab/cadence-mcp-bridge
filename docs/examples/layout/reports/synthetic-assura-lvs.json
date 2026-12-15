@@ -1,0 +1,38 @@
+{
+  "profile": {
+    "dbu_per_um": 10,
+    "deck_id": "fictional-deck",
+    "deck_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "deck_version": "mock-0",
+    "engine": "assura",
+    "kind": "lvs",
+    "layout_top": "PlaceholderTop",
+    "options_id": "fictional-options",
+    "options_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "rule_pack_sha256": "c27f4d5505f9f7a8d37494785c597b94ebab85cfb38845a16673d04212bd64eb",
+    "schema_version": 1,
+    "schematic": {
+      "revision_id": "fictional-reference",
+      "semantic_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "top": "PlaceholderReference"
+    },
+    "tool_version": "mock-0"
+  },
+  "report_sha256": "b2b2a36bfebca8fd2b5e545cecde55e8f918e5ee1ec829fb0d40a1627f483f3b",
+  "request": {
+    "binding": {
+      "design_id": "placeholder",
+      "parent_revision_id": "toy-parent",
+      "parent_revision_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision_id": "toy-child",
+      "source_baseline_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "workspace_id": "synthetic"
+    },
+    "expected_layout_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_profile_sha256": "519aa6c9d9a828f51197bf276a8ba491ff970b5a0c5f0d3e5ece98ebb7a61940",
+    "kind": "lvs",
+    "operation_id": "00000000-0000-4000-8000-000000000004",
+    "schema_version": 1
+  },
+  "schema_version": 1
+}

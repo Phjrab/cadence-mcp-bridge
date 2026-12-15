@@ -1,0 +1,9 @@
+PVS LVS Summary
+LAYOUT TOP = PlaceholderTop
+SOURCE TOP = PlaceholderReference
+NET MISMATCHES = 1
+NET | PlaceholderNet
+DEVICE MISMATCHES = 1
+DEVICE | PlaceholderPart
+LVS RESULT = FAIL
+END PVS LVS

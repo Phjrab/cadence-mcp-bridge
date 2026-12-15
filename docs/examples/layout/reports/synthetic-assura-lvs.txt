@@ -1,0 +1,9 @@
+Assura LVS Comparison Report
+Layout Cell: PlaceholderTop
+Schematic Cell: PlaceholderReference
+Comparison: MISMATCH
+Unmatched Nets: 1
+Net: PlaceholderNet
+Unmatched Devices: 1
+Device: PlaceholderPart
+End of Assura LVS Report
