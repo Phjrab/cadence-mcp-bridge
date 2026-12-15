@@ -30,6 +30,8 @@ from cadence_mcp_bridge.models import ContractModel
 
 LAYOUT_ACTIONS = ("inspect", "fork", "plan", "apply", "diff", "select")
 LAYOUT_TOOLS = frozenset("cadence_layout_" + action for action in LAYOUT_ACTIONS)
+LAYOUT_V2_TOOLS = frozenset(name + "_v2" for name in LAYOUT_TOOLS)
+ALL_LAYOUT_TOOLS = LAYOUT_TOOLS | LAYOUT_V2_TOOLS
 
 
 def _json_request[ModelT: BaseModel](model: type[ModelT]) -> Callable[[Any], ModelT]:

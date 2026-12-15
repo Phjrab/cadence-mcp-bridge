@@ -6,6 +6,7 @@ fractional DBU and manufacturing-grid violations reject before dispatch.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from decimal import Decimal, localcontext
 from typing import Literal
 
@@ -55,7 +56,7 @@ from cadence_mcp_bridge.schematic_plan import (
     SchematicPlan,
     dry_run_plan,
 )
-from cadence_mcp_bridge.variable_contracts import canonical_digest, number_text
+from cadence_mcp_bridge.variable_contracts import VariableModel, canonical_digest, number_text
 
 
 class LayoutRejected(ValueError):
@@ -167,7 +168,7 @@ def dbu_to_um(value: int, technology: LayoutTechnology) -> str:
         return number_text(text)
 
 
-def object_digest(item: LayoutObject) -> str:
+def object_digest(item: VariableModel) -> str:
     if isinstance(item, LayoutPin):
         item = item.model_copy(update={"association": "not_verified"})
     return canonical_digest(item)
@@ -178,26 +179,15 @@ def snapshot_objects(snapshot: LayoutSnapshot) -> dict[str, LayoutObject]:
     return {o.object_id: o for o in objects}
 
 
-def _fields(item: LayoutObject) -> dict[str, object]:
+def _fields(item: VariableModel) -> dict[str, object]:
     data = item.model_dump(mode="json")
     data.pop("association", None)
     return data
 
 
-def compute_diff(
-    before: LayoutSnapshot,
-    after: LayoutSnapshot,
-    *,
-    expected: LayoutSnapshot | None = None,
-) -> LayoutDiff:
-    before = LayoutSnapshot.model_validate_json(before.model_dump_json())
-    after = LayoutSnapshot.model_validate_json(after.model_dump_json())
-    if (before.binding.workspace_id, before.binding.design_id) != (
-        after.binding.workspace_id,
-        after.binding.design_id,
-    ):
-        raise LayoutRejected("layout_diff_design_mismatch")
-    old, new = snapshot_objects(before), snapshot_objects(after)
+def object_changes(
+    old: Mapping[str, VariableModel], new: Mapping[str, VariableModel],
+) -> tuple[LayoutChange, ...]:
     changes: list[LayoutChange] = []
     for object_id in sorted(old.keys() | new.keys()):
         a, b = old.get(object_id), new.get(object_id)
@@ -223,6 +213,24 @@ def compute_diff(
                 fields=fields,
             )
         )
+    return tuple(changes)
+
+
+def compute_diff(
+    before: LayoutSnapshot,
+    after: LayoutSnapshot,
+    *,
+    expected: LayoutSnapshot | None = None,
+) -> LayoutDiff:
+    before = LayoutSnapshot.model_validate_json(before.model_dump_json())
+    after = LayoutSnapshot.model_validate_json(after.model_dump_json())
+    if (before.binding.workspace_id, before.binding.design_id) != (
+        after.binding.workspace_id,
+        after.binding.design_id,
+    ):
+        raise LayoutRejected("layout_diff_design_mismatch")
+    old, new = snapshot_objects(before), snapshot_objects(after)
+    changes = object_changes(old, new)
     metadata = tuple(
         k
         for k in ("source_baseline_sha256", "technology", "owned", "read_only")
@@ -270,7 +278,7 @@ def compute_diff(
     diff = LayoutDiff(
         before_sha256=before.semantic_sha256,
         after_sha256=after.semantic_sha256,
-        changes=tuple(changes),
+        changes=changes,
         unexpected_object_ids=unexpected,
         metadata_changes=metadata,
         matches_plan=matches,
@@ -303,9 +311,13 @@ def _bbox(edit: AddRectEdit | AddPinEdit, technology: LayoutTechnology) -> Layou
 
 
 def _union_bbox(objects: dict[str, LayoutObject]) -> LayoutBBox | None:
-    if not objects:
+    return union_bbox(item.bbox_dbu for item in objects.values())
+
+
+def union_bbox(bounds: Iterable[LayoutBBox]) -> LayoutBBox | None:
+    boxes = list(bounds)
+    if not boxes:
         return None
-    boxes = [item.bbox_dbu for item in objects.values()]
     return LayoutBBox(
         lower_left=LayoutPoint(
             x=min(b.lower_left.x for b in boxes), y=min(b.lower_left.y for b in boxes)

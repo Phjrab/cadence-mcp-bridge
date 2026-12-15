@@ -212,7 +212,7 @@ procedure(mcpLayoutCheckLayerPolicy(cv library lpps)
       unless(techGetLP(tf lpp) mcpLayoutFail("layer_policy_pair_missing")))
   )
 )
-procedure(mcpLayoutCollectPolicy(cv library lpps)
+procedure(mcpLayoutCollectPolicy(cv library lpps @optional extended)
   let((tf dbu grid count)
     tf=techGetTechFile(cv)
     unless(tf mcpLayoutFail("technology_missing"))
@@ -228,8 +228,10 @@ procedure(mcpLayoutCollectPolicy(cv library lpps)
       foreach(lpp lpps printf("LPP|%s|%s\n" car(lpp) cadr(lpp)))
     else
       foreach(lp cv~>lpps printf("LPP|%s|%s\n" lp~>layerName lp~>purpose)))
+    when(!extended && cv~>vias mcpLayoutFail("via_requires_v2"))
     count=0
     foreach(inst cv~>instances
+      unless(extended && inst~>master~>superMaster
       count=count+1
       when(count>4096 mcpLayoutFail("instance_limit"))
       printf("I|%s|%s|%s|%s|%s|%s|%d|%d|%s"
@@ -238,10 +240,11 @@ procedure(mcpLayoutCollectPolicy(cv library lpps)
         round(yCoord(inst~>xy)*dbu) if(inst~>master~>superMaster then "1" else "0"))
       mcpLayoutBox(inst~>bBox dbu)
       printf("\n")
+      )
     )
     count=0
     foreach(shape cv~>shapes
-      unless(shape~>pin
+      unless(shape~>pin || (extended && shape~>objType=="path")
         count=count+1
         when(count>4096 mcpLayoutFail("shape_limit"))
         unless(shape~>objType=="rect" mcpLayoutFail("unsupported_source_shape"))
@@ -928,13 +931,97 @@ def seed_script(
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
+
+# Only the opt-in V2 program uses these routines. Numeric CDF values must
+# compare directly. Never parse, evaluate or invoke a parameter expression.
+GEOMETRY_PRELUDE = r"""
+procedure(mcpV2CheckNumber(value spec)
+  unless(numberp(value) && value==caddr(spec) &&
+    if(cadr(spec)=="int" then fixp(value) else floatp(value))
+    mcpLayoutFail("geometry_numeric_cdf_mismatch"))
+)
+procedure(mcpV2Source(lib cell rows)
+  let((src matches cdf param)
+    when(rows
+      src=dbOpenCellViewByType(lib cell "schematic" "schematic" "r")
+      unless(src mcpLayoutFail("geometry_schematic_missing"))
+      foreach(row rows
+        matches=setof(i src~>instances equal(i~>name car(row)))
+        unless(length(matches)==1 mcpLayoutFail("geometry_source_instance"))
+        cdf=cdfGetInstCDF(car(matches))
+        unless(cdf mcpLayoutFail("geometry_source_cdf"))
+        foreach(spec nth(3 row)
+          param=cdfFindParamByName(cdf car(spec))
+          unless(param mcpLayoutFail("geometry_source_parameter"))
+          mcpV2CheckNumber(param~>value spec)
+        )
+      )
+      unless(dbClose(src) mcpLayoutFail("geometry_source_close"))
+    )
+  )
+)
+procedure(mcpV2Collect(cv rows)
+  let((dbu row props found value header n)
+    dbu=round(cv~>DBUPerUU)
+    printf("MCP_LAYOUT_GEOMETRY|2\n")
+    n=0
+    foreach(inst cv~>instances
+      when(inst~>master~>superMaster
+        n=n+1
+        when(n>128 mcpLayoutFail("geometry_placement_bound"))
+        row=assoc(inst~>name rows)
+        unless(row && equal(inst~>libName cadr(row)) && equal(inst~>cellName caddr(row))
+          && equal(inst~>viewName "layout") mcpLayoutFail("geometry_master"))
+        printf("J|%s|%s|%s|%s|%s|%d|%d" mcpLayoutId(inst) inst~>name inst~>libName
+          inst~>cellName inst~>orient round(xCoord(inst~>xy)*dbu) round(yCoord(inst~>xy)*dbu))
+        mcpLayoutBox(inst~>bBox dbu)
+        printf("\n")
+        props=inst~>master~>parameters~>value
+        foreach(spec nth(3 row)
+          found=setof(p props equal(p~>name car(spec)))
+          unless(length(found)==1 mcpLayoutFail("geometry_submaster_parameter"))
+          value=car(found)~>value
+          mcpV2CheckNumber(value spec)
+          printf("A|%s|%s|%s|%.15g\n" mcpLayoutId(inst) car(spec) cadr(spec) value*1.0)
+        )
+      )
+    )
+    n=0
+    foreach(path cv~>shapes
+      when(!path~>pin && path~>objType=="path"
+        n=n+1
+        unless(n<=4096 && length(path~>points)<=64 && path~>pathStyle=="truncate"
+          mcpLayoutFail("geometry_path_style_or_count"))
+        printf("W|%s|%s|%s|%d" mcpLayoutId(path) path~>layerName path~>purpose
+          round(path~>width*dbu))
+        mcpLayoutBox(path~>bBox dbu)
+        foreach(pt path~>points printf("|%d|%d" round(xCoord(pt)*dbu) round(yCoord(pt)*dbu)))
+        printf("\n")
+      )
+    )
+    n=0
+    foreach(via cv~>vias
+      n=n+1
+      header=via~>viaHeader
+      unless(n<=1024 && header && !header~>overrideParams && via~>orient=="R0"
+        mcpLayoutFail("geometry_nondefault_via"))
+      printf("V|%s|%s|%s|%d|%d" mcpLayoutId(via) header~>viaDef~>name via~>orient
+        round(xCoord(via~>origin)*dbu) round(yCoord(via~>origin)*dbu))
+      mcpLayoutBox(via~>bBox dbu)
+      printf("\n")
+    )
+    printf("END_LAYOUT_GEOMETRY\n")
+  )
+)
+"""
+
 def execution_script(script):
     """Use the installed qualified generator's errset/procedure/exit idiom."""
     text = script.decode("ascii")
     if not text.startswith(PRELUDE) or not text.rstrip().endswith("exit()"):
         raise ValueError("layout_fixed_program_shape")
     prelude = PRELUDE
-    for extension in (ORIENT_PRELUDE, CONNECTION_PRELUDE, OBSERVATION_PRELUDE):
+    for extension in (ORIENT_PRELUDE, CONNECTION_PRELUDE, OBSERVATION_PRELUDE, GEOMETRY_PRELUDE):
         if text.startswith(prelude + extension):
             prelude += extension
     body = text[len(prelude) :].rstrip()[: -len("exit()")]

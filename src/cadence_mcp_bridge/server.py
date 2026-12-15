@@ -315,11 +315,11 @@ class DesignContractServer(MCPServer):
     """Close new design inputs using public SDK hooks; preserve legacy schemas."""
 
     async def list_tools(self) -> list[Tool]:
-        from cadence_mcp_bridge.layout_server import LAYOUT_TOOLS
+        from cadence_mcp_bridge.layout_server import ALL_LAYOUT_TOOLS
 
         tools = await super().list_tools()
         for tool in tools:
-            if tool.name in LAYOUT_TOOLS or tool.name in {
+            if tool.name in ALL_LAYOUT_TOOLS or tool.name in {
                 "cadence_cmos_delay_result",
                 "cadence_amplifier_specification_catalog",
                 "cadence_evaluate_amplifier_specifications",
@@ -402,9 +402,9 @@ class DesignContractServer(MCPServer):
         arguments: dict[str, Any],
         context: Context[Any, Any] | None = None,
     ) -> CallToolResult | InputRequiredResult:
-        from cadence_mcp_bridge.layout_server import LAYOUT_TOOLS
+        from cadence_mcp_bridge.layout_server import ALL_LAYOUT_TOOLS
 
-        if name in LAYOUT_TOOLS and (
+        if name in ALL_LAYOUT_TOOLS and (
             set(arguments) != {"request"} or type(arguments["request"]) is not dict
         ):
             raise ToolError("Layout tools accept only their typed request object")
@@ -1613,10 +1613,11 @@ def create_default_server(
     fixed_research_analysis: tuple[Path, str] | None = None,
     registered_research_generation: tuple[Path, str] | None = None,
     registered_mos_edit: bool = False,
+    layout_v2: bool = False,
 ) -> MCPServer:
     dedicated = sum((
         fixed_amp_pm0, retained_device_op, fixed_research_analysis is not None,
-        registered_research_generation is not None, registered_mos_edit,
+        registered_research_generation is not None, registered_mos_edit, layout_v2,
     ))
     if dedicated and (
         not operator_mode or retained_amp_comparison or retained_amp_pm0
@@ -1631,6 +1632,11 @@ def create_default_server(
         )
     )
     if config.runtime_mode == "operator":
+        if layout_v2:
+            from cadence_mcp_bridge.layout_v2_server import create_layout_v2_server
+
+            return create_layout_v2_server(config)
+
         if registered_mos_edit:
             from cadence_mcp_bridge.registered_mos_edit_server import (
                 create_registered_mos_edit_server,

@@ -45,6 +45,7 @@ from cadence_mcp_bridge.layout_models import (
 )
 from cadence_mcp_bridge.layout_rules import LayoutRulePack, LayoutRuleScope, read_rule_pack
 from cadence_mcp_bridge.layout_service import LayoutService
+from cadence_mcp_bridge.layout_v2_models import GeometryCatalog
 from cadence_mcp_bridge.operator_confirmation import _ssh
 from cadence_mcp_bridge.operator_operations import bounded_document
 from cadence_mcp_bridge.operator_transport import run_fixed
@@ -95,12 +96,21 @@ class LayoutInstanceTerminalObservationScope(VariableModel):
 
 class _LayoutQualificationBinding(VariableModel):
     rule_scope: LayoutRuleScope | None = None
+    geometry_catalog: GeometryCatalog | None = None
     orientation_qualification: LayoutOrientationQualification | None = None
     instance_terminal_qualification: LayoutInstanceTerminalQualification | None = None
     instance_terminal_observation_scope: LayoutInstanceTerminalObservationScope | None = None
 
     @model_validator(mode="after")
     def supported_instance_terminal_scope(self) -> Self:
+        if self.geometry_catalog is not None and (
+            self.rule_scope is None
+            or self.geometry_catalog.rule_pack_sha256 != self.rule_scope.rule_pack_sha256
+            or self.orientation_qualification is not None
+            or self.instance_terminal_qualification is not None
+            or self.instance_terminal_observation_scope is not None
+        ):
+            raise ValueError("layout_geometry_scope_mismatch")
         qualification = self.instance_terminal_qualification
         if qualification is not None:
             edits = [edit.model_dump(mode="json") for edit in qualification.edits]
@@ -121,6 +131,8 @@ class _LayoutQualificationBinding(VariableModel):
     @model_serializer(mode="wrap")
     def omit_absent_qualification(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         document: dict[str, Any] = handler(self)
+        if self.geometry_catalog is None:
+            document.pop("geometry_catalog", None)
         if self.rule_scope is None:
             document.pop("rule_scope", None)
         if self.orientation_qualification is None:
@@ -263,6 +275,30 @@ class LayoutRegistration(_LayoutQualificationBinding):
                 for lib in self.libraries
             ):
                 raise ValueError("layout_owned_protected_library_overlap")
+        catalog = self.geometry_catalog
+        if catalog is not None:
+            if (
+                self.seed is not None
+                or catalog.schematic_library not in dependency_names
+                or any(p.master.library not in dependency_names for p in catalog.placements)
+                or any(
+                    route.binding.workspace_id != catalog.workspace_id
+                    or route.binding.design_id != catalog.design_id
+                    or route.binding.source_baseline_sha256 != catalog.source_baseline_sha256
+                    for route in self.routes
+                )
+            ):
+                raise ValueError("layout_geometry_catalog_scope")
+            schematic = (
+                libraries[catalog.schematic_library].path
+                + "/"
+                + catalog.schematic_cell
+                + "/schematic"
+            )
+            if [p.tree_sha256 for p in self.protected_views if p.path == schematic] != [
+                catalog.schematic_tree_sha256
+            ]:
+                raise ValueError("layout_geometry_protected_schematic_required")
         rules = self.rule_scope
         if rules is not None and (
             rules.technology_library not in dependency_names
@@ -371,6 +407,10 @@ def build_layout_bundle(
         "rendering.py": files("cadence_mcp_bridge").joinpath("_layout_rendering.py").read_bytes(),
         "registration.json": registration.model_dump_json().encode("ascii"),
     }
+    if registration.geometry_catalog is not None:
+        assets["geometry.py"] = (
+            files("cadence_mcp_bridge").joinpath("_layout_geometry.py").read_bytes()
+        )
     assets = {name: raw.replace(b"\r\n", b"\n") for name, raw in assets.items()}
 
     # Canonical registration bytes are bound in the independently prepared
@@ -385,6 +425,8 @@ def build_layout_bundle(
         # Old workers require exactly the original keys, including seed=null.
         registration_document.pop("probe_libraries")
     assets["registration.json"] = canonical(registration_document)
+    if any(len(raw) > 262_144 for raw in assets.values()):
+        raise ValueError("layout_bundle_asset_too_large")
     manifest: dict[str, Any] = {
         "schema_version": 1,
         "resource_domain_sha256": context.resource_domain_sha256,
@@ -414,6 +456,7 @@ def build_layout_bundle(
         orientation_qualification=registration.orientation_qualification,
         instance_terminal_qualification=registration.instance_terminal_qualification,
         rule_scope=registration.rule_scope,
+        geometry_catalog=registration.geometry_catalog,
         instance_terminal_observation_scope=registration.instance_terminal_observation_scope,
     )
     return LayoutBundle(assets, manifest_sha, provider)
@@ -483,10 +526,17 @@ class NativeLayoutProvider:
                 for d in self.context.contracts.designs.designs
             ):
                 raise LayoutRejected("layout_rule_pack_pdk_mismatch")
+            catalog = self.registration.geometry_catalog
+            if catalog is not None:
+                catalog.check(
+                    pack, scope.rule_pack_sha256, RevisionBinding.model_validate(binding["binding"])
+                )
             request["rule_pack_sha256"] = scope.rule_pack_sha256
         raw = json.dumps(
             request, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
         ).encode("ascii")
+        if len(raw) > 262144:
+            raise LayoutRejected("layout_request_too_large")
         # Authenticate the initial entry bytes before executing them. Transitive
         # helpers/configuration must then pass the remote runner's own guards.
         bootstrap = (
@@ -804,7 +854,7 @@ class NativeLayoutProvider:
         return LayoutResult(status="SELECTED", binding=request.binding, snapshot=snapshot)
 
 
-def create_layout_service(settings: BridgeConfig) -> LayoutService:
+def create_layout_provider(settings: BridgeConfig, *, v2: bool) -> NativeLayoutProvider:
     context = select_context(settings)
     if context is None or context.binding.layout_provider_binding is None:
         raise ConfigurationError("LAYOUT_SETUP_REQUIRED: register a pinned native layout provider")
@@ -819,7 +869,17 @@ def create_layout_service(settings: BridgeConfig) -> LayoutService:
             "LAYOUT_SETUP_REQUIRED: invalid pinned layout provider registration",
             details={"reason": "layout_setup_required"},
         ) from None
-    provider = NativeLayoutProvider(context, registration)
+    if (registration.geometry_catalog is not None) != v2:
+        raise ConfigurationError(
+            "Layout registration and tool version must match",
+            details={"reason": "layout_geometry_catalog_required" if v2 else "layout_v2_required"},
+        )
+    return NativeLayoutProvider(context, registration)
+
+
+def create_layout_service(settings: BridgeConfig) -> LayoutService:
+    provider = create_layout_provider(settings, v2=False)
+    registration = provider.registration
     return LayoutService(
         provider,
         rule_loader=provider.require_rules,
