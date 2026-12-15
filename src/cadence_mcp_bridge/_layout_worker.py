@@ -198,7 +198,10 @@ def parse_observations(raw, snapshot, rendering, observations, source=False):
     return rows
 
 
-def parse_frame(raw, route, rendering, qualification=None, connections=None, observations=None):
+def parse_frame(
+    raw, route, rendering, qualification=None, connections=None, observations=None,
+    geometry_adapter=None, geometry_catalog=None,
+):
     """Closed bounded frame; private selectors never leave the worker."""
     lines = protocol_lines(
         raw, b"MCP_LAYOUT_FRAME|1", b"END_LAYOUT_FRAME", "layout_frame_delimiters"
@@ -342,6 +345,19 @@ def parse_frame(raw, route, rendering, qualification=None, connections=None, obs
         for line in raw.splitlines()
     ):
         raise ValueError("layout_instance_terminal_unregistered_frame")
+    if geometry_adapter is not None and geometry_catalog is not None:
+        if qualification or connections or observations:
+            raise ValueError("layout_geometry_scope_mismatch")
+        extra = protocol_lines(
+            raw, b"MCP_LAYOUT_GEOMETRY|2", b"END_LAYOUT_GEOMETRY", "layout_geometry_frame"
+        )
+        geometry_adapter.parse_rows(
+            rendering, geometry_catalog, result, [line.split("|") for line in extra[1:-1]], digest
+        )
+    elif geometry_adapter is not None or geometry_catalog is not None or any(
+        line.startswith(b"MCP_LAYOUT_GEOMETRY|") for line in raw.splitlines()
+    ):
+        raise ValueError("layout_geometry_unregistered_frame")
     project_orientation(result, qualification)
     return result, selectors
 
@@ -530,10 +546,11 @@ class LayoutWorker(object):
         result.update(executed=False, replayed=True)
         return result
 
-    def _unsealed(self, binding):
+    def _unsealed(self, binding, fork_digest=None):
         # Reuse the immutable jobs intents, rather than adding a latest-pointer
         # database. Failed/uncertain apply also seals its target against a new ID.
         parent = self.root + "/" + self.accounting.JOBS
+        witnessed = 0
         names = os.listdir(parent)
         if len(names) > 4096:
             raise ValueError("layout_existing_job_inventory_bound")
@@ -550,6 +567,24 @@ class LayoutWorker(object):
                 intent["payload"]["plan"]["request"]["binding"] == binding
             ):
                 raise ValueError("layout_working_revision_already_sealed")
+            if (
+                fork_digest is not None and intent["action"] == "fork"
+                and intent["payload"]["binding"] == binding
+            ):
+                fork = self.lookup(name, intent)
+                if (
+                    fork is None or fork["state"] != "SUCCEEDED"
+                    or fork["snapshot"]["binding"] != binding
+                    or fork["snapshot"]["semantic_sha256"] != fork_digest
+                    or fork["before"]["semantic_sha256"] != binding["parent_revision_sha256"]
+                    or not all(
+                        fork[key] is True for key in ("saved", "reopened", "source_unchanged")
+                    )
+                ):
+                    raise ValueError("layout_verified_fork_required")
+                witnessed += 1
+        if fork_digest is not None and witnessed != 1:
+            raise ValueError("layout_verified_fork_required")
 
     def execute(self, action, request):
         if action not in ("fork", "apply"):
@@ -579,7 +614,10 @@ class LayoutWorker(object):
             )
             observation = getattr(self.runtime, "instance_terminal_observation_scope", None)
             scoped = check_observation_write(observation, action, binding)
+            catalog = getattr(self.runtime, "geometry_catalog", None)
             if action == "apply":
+                if request["plan"].get("schema_version", 1) != (2 if catalog is not None else 1):
+                    raise ValueError("layout_geometry_scope_mismatch")
                 edits = request["plan"]["request"]["edits"]
                 commands = request["plan"]["normalized_edits"]
                 if connections is not None:
@@ -607,7 +645,7 @@ class LayoutWorker(object):
             if action == "apply":
                 if not before["owned"] or before["read_only"]:
                     raise ValueError("layout_owned_working_revision_required")
-                self._unsealed(before["binding"])
+                self._unsealed(before["binding"], baseline if catalog is not None else None)
                 plan = request["plan"]
                 if request["expected_plan_sha256"] != plan["plan_sha256"]:
                     raise ValueError("layout_plan_hash_mismatch")
@@ -633,6 +671,12 @@ class LayoutWorker(object):
                     )
                     if snapshot_digest(expected) != plan["expected_semantic_sha256"]:
                         raise ValueError("layout_instance_terminal_prediction_mismatch")
+                elif catalog is not None:
+                    expected = self.runtime.geometry_adapter.predict(
+                        self.runtime.rendering, catalog, before, plan, digest
+                    )
+                    if snapshot_digest(expected) != plan["expected_semantic_sha256"]:
+                        raise ValueError("layout_geometry_prediction_mismatch")
                 else:
                     expected = predict(
                         before,
@@ -660,6 +704,11 @@ class LayoutWorker(object):
                 project_orientation(
                     expected, getattr(self.runtime, "orientation_qualification", None)
                 )
+            if catalog is not None and (
+                len(canonical(identity)) + 1024 > LIMIT
+                or len(canonical(before)) + len(canonical(expected)) + 2048 > LIMIT
+            ):
+                raise ValueError("layout_geometry_receipt_size")
             protected = self.runtime.protected_snapshot()
             job = self._path(operation_id)
             # Occupied target/ID or active OA lock is checked before this durable
@@ -1001,6 +1050,7 @@ class FixedLayoutRuntime(object):
             (
                 "probe_libraries",
                 "rule_scope",
+                "geometry_catalog",
                 "orientation_qualification",
                 "instance_terminal_qualification",
                 "instance_terminal_observation_scope",
@@ -1016,6 +1066,12 @@ class FixedLayoutRuntime(object):
         self.instance_terminal_observation_scope = instance_terminal_observation_scope(
             registration, rendering
         )
+        self.geometry_adapter = modules.get("layout_geometry")
+        self.geometry_catalog = registration.get("geometry_catalog")
+        if (self.geometry_adapter is None) != (self.geometry_catalog is None):
+            raise ValueError("layout_geometry_registration_required")
+        if self.geometry_catalog is not None:
+            self.geometry_adapter.check_registration(registration)
         self.here, self.manifest, self.registration = here, manifest, registration
         self.native, self.native_assets, self.profile = native, native_assets, profile
         self.modules, self.rendering = modules, rendering
@@ -1294,20 +1350,24 @@ class FixedLayoutRuntime(object):
         if route is None:
             return raw
         args = (raw, route, self.rendering, self.orientation_qualification)
-        snapshot, selectors = parse_frame(*args, **self.connection_arguments(route))
+        extra = self.connection_arguments(route)
+        if getattr(self, "geometry_catalog", None) is not None:
+            extra.update(
+                geometry_adapter=self.geometry_adapter, geometry_catalog=self.geometry_catalog
+            )
+        snapshot, selectors = parse_frame(*args, **extra)
         return raw, snapshot, selectors
 
     def inspect(self, session, request):
         route = self.route(request["binding"], request.get("registered_revision", False))
         before = self.copying.snapshot(route["path"])
-        raw, snapshot, selectors = self._program(
-            session,
-            self.rendering.inspect_script(
+        if getattr(self, "geometry_catalog", None) is not None:
+            script = self.geometry_adapter.view_script(self.rendering, self.geometry_catalog, route)
+        else:
+            script = self.rendering.inspect_script(
                 route["cellview"], route.get("layer_policy"), **self.connection_arguments(route)
-            ),
-            route,
-            self._job(),
-        )
+            )
+        raw, snapshot, selectors = self._program(session, script, route, self._job())
         if self.copying.snapshot(route["path"]) != before:
             raise ValueError("layout_read_only_view_changed")
         scope = getattr(self, "instance_terminal_observation_scope", None)
@@ -1365,7 +1425,14 @@ class FixedLayoutRuntime(object):
         parent_state = self.copying.snapshot(parents[0]["path"])
         connection_args = self.connection_arguments(route)
         options = dict(connection_args, policy=route.get("layer_policy"))
-        if action == "fork":
+        if getattr(self, "geometry_catalog", None) is not None:
+            script = self.geometry_adapter.view_script(
+                self.rendering, self.geometry_catalog, route,
+                source=parents[0]["cellview"] if action == "fork" else None,
+                selectors=selectors, tech=before["technology"],
+                commands=request["plan"]["normalized_edits"] if action == "apply" else None,
+            )
+        elif action == "fork":
             args = (
                 parents[0]["cellview"],
                 route["cellview"],
@@ -1387,8 +1454,8 @@ class FixedLayoutRuntime(object):
         marker = b"MCP_LAYOUT_SAVED_REOPENED|1"
         result = {
             "snapshot": snapshot,
-            "saved": marker in raw.splitlines(),
-            "reopened": marker in raw.splitlines(),
+            "saved": raw.splitlines().count(marker) == 1,
+            "reopened": raw.splitlines().count(marker) == 1,
         }
         if "observations" in connection_args:
             result["pre_mutation_instance_terminals"] = parse_observations(
@@ -1547,11 +1614,10 @@ def load_runtime(expected):
         if key not in ("schema_version", "files")
     ):
         raise ValueError("layout_manifest_shape")
-    if set(manifest["files"]) != set(("worker.py", "rendering.py", "registration.json")):
+    required = set(("worker.py", "rendering.py", "registration.json"))
+    if set(manifest["files"]) not in (required, required | set(("geometry.py",))):
         raise ValueError("layout_manifest_shape")
-    if set(os.listdir(here)) != set(
-        ("worker.py", "rendering.py", "registration.json", "manifest.json")
-    ):
+    if set(os.listdir(here)) != set(manifest["files"]) | set(("manifest.json",)):
         raise ValueError("layout_runtime_inventory")
     assets = {}
     for name, pin in manifest["files"].items():
@@ -1577,6 +1643,12 @@ def load_runtime(expected):
     if original["identity_manifest_sha256"] != manifest["identity_manifest_sha256"]:
         raise ValueError("layout_existing_accounting_anchor")
     modules = native.verified_modules(native_here, native_assets)
+    if ("geometry.py" in assets) != (registration.get("geometry_catalog") is not None):
+        raise ValueError("layout_geometry_registration_required")
+    if "geometry.py" in assets:
+        modules["layout_geometry"] = load_module(
+            "layout_fixed_geometry", here + "/geometry.py", assets["geometry.py"]
+        )
     rendering = load_module(
         "layout_fixed_rendering", here + "/rendering.py", assets["rendering.py"]
     )
@@ -1678,6 +1750,7 @@ def safe_reason(error):
         "layout_stale_baseline",
         "layout_unregistered_revision_binding",
         "layout_working_revision_already_sealed",
+        "layout_verified_fork_required",
         "layout_operation_replay_conflict",
         "layout_destination_cell_already_exists",
         "layout_fork_parent_hash_mismatch",

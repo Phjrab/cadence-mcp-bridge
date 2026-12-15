@@ -15,6 +15,7 @@ def run_stdio_server(
     fixed_research_analysis: tuple[Path, str] | None = None,
     registered_research_generation: tuple[Path, str] | None = None,
     registered_mos_edit: bool = False,
+    layout_v2: bool = False,
 ) -> None:
     """Run locally over stdio; all application logging is directed to stderr."""
     from cadence_mcp_bridge.server import create_default_server
@@ -29,4 +30,5 @@ def run_stdio_server(
         fixed_research_analysis=fixed_research_analysis,
         registered_research_generation=registered_research_generation,
         registered_mos_edit=registered_mos_edit,
+        layout_v2=layout_v2,
     ).run("stdio")

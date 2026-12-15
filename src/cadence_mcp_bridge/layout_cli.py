@@ -23,6 +23,12 @@ from cadence_mcp_bridge.layout_models import (
 )
 from cadence_mcp_bridge.layout_rules import LayoutRulePack, read_rule_pack
 from cadence_mcp_bridge.layout_server import LAYOUT_ACTIONS, LazyLayoutService
+from cadence_mcp_bridge.layout_v2_models import (
+    GeometryCatalog,
+    LayoutApplyRequestV2,
+    LayoutPlanRequestV2,
+)
+from cadence_mcp_bridge.layout_v2_server import LazyLayoutV2
 from cadence_mcp_bridge.models import ErrorResponse
 
 REQUEST_MODELS: dict[str, type[BaseModel]] = {
@@ -35,15 +41,24 @@ REQUEST_MODELS: dict[str, type[BaseModel]] = {
 }
 
 
+V2_MODELS: dict[str, type[BaseModel]] = {
+    **{name + "-v2": model for name, model in REQUEST_MODELS.items()},
+    "plan-v2": LayoutPlanRequestV2,
+    "apply-v2": LayoutApplyRequestV2,
+}
+
+
 def add_layout_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     parser = subparsers.add_parser("layout", help="Registered development layout revisions.")
     actions = parser.add_subparsers(dest="layout_action", required=True)
     schema = actions.add_parser("schema", help="Local typed request schemas; no VM contact.")
-    schema.add_argument("--action", choices=(*LAYOUT_ACTIONS, "rule-pack"))
+    schema.add_argument(
+        "--action", choices=(*LAYOUT_ACTIONS, *V2_MODELS, "rule-pack", "geometry-catalog")
+    )
     rules = actions.add_parser("validate-rules", help="Check one offline rule pack, no VM access.")
     rules.add_argument("--file", type=Path, required=True)
     rules.add_argument("--expected-sha256")
-    for name in LAYOUT_ACTIONS:
+    for name in (*LAYOUT_ACTIONS, *V2_MODELS):
         command = actions.add_parser(name)
         command.add_argument("--request", type=Path, required=True)
         command.add_argument("--settings", type=Path)
@@ -78,6 +93,22 @@ async def dispatch_layout(layout: LazyLayoutService, action: str, payload: bytes
     raise InvalidInputError("Unknown layout action")
 
 
+async def dispatch_v2(layout: LazyLayoutV2, action: str, payload: bytes) -> BaseModel:
+    if action == "inspect-v2":
+        return await layout.inspect(LayoutInspectRequest.model_validate_json(payload))
+    if action == "fork-v2":
+        return await layout.fork(LayoutForkRequest.model_validate_json(payload))
+    if action == "plan-v2":
+        return await layout.plan(LayoutPlanRequestV2.model_validate_json(payload))
+    if action == "apply-v2":
+        return await layout.apply(LayoutApplyRequestV2.model_validate_json(payload))
+    if action == "diff-v2":
+        return await layout.diff(LayoutDiffRequest.model_validate_json(payload))
+    if action == "select-v2":
+        return await layout.select(LayoutSelectRequest.model_validate_json(payload))
+    raise InvalidInputError("Unknown layout action")
+
+
 def layout_cli(arguments: argparse.Namespace) -> int:
     try:
         if arguments.layout_action == "validate-rules":
@@ -100,6 +131,12 @@ def layout_cli(arguments: argparse.Namespace) -> int:
             if arguments.action == "rule-pack":
                 print(json.dumps(LayoutRulePack.model_json_schema()))
                 return 0
+            if arguments.action == "geometry-catalog":
+                print(json.dumps(GeometryCatalog.model_json_schema()))
+                return 0
+            if arguments.action in V2_MODELS:
+                print(json.dumps(V2_MODELS[arguments.action].model_json_schema()))
+                return 0
             schemas = {name: model.model_json_schema() for name, model in REQUEST_MODELS.items()}
             print(json.dumps(schemas[arguments.action] if arguments.action else schemas))
             return 0
@@ -109,10 +146,15 @@ def layout_cli(arguments: argparse.Namespace) -> int:
         if arguments.context is not None:
             settings_args["runtime_context_id"] = arguments.context
         settings = BridgeConfig(**settings_args)
-        result = asyncio.run(dispatch_layout(
-            LazyLayoutService(settings), arguments.layout_action,
-            read_layout_request(arguments.request),
-        ))
+        payload = read_layout_request(arguments.request)
+        if arguments.layout_action in V2_MODELS:
+            result = asyncio.run(dispatch_v2(
+                LazyLayoutV2(settings), arguments.layout_action, payload,
+            ))
+        else:
+            result = asyncio.run(dispatch_layout(
+                LazyLayoutService(settings), arguments.layout_action, payload,
+            ))
     except BridgeError as exc:
         print(ErrorResponse(error=exc.to_envelope()).model_dump_json())
         return 1
