@@ -68,7 +68,13 @@ def assert_historical_policy(
 def fixture_bytes(script: Path) -> bytes:
     """Only use synthetic locations, including when helpers are loaded by a test directly."""
     raw = script.read_bytes().replace(b"\r\n", b"\n")
-    entry = inventory()[script.relative_to(ROOT).as_posix()]
+    relative = script.relative_to(ROOT)
+    entry = inventory().get(relative.as_posix())
+    if entry is None:
+        # Pinned helpers may also import pure calculation modules without any locations.
+        assert relative.parts[:2] == ("remote", "phase-campaign")
+        assert script.suffix == ".py" and render(raw) == raw
+        return raw
     assert hashlib.sha256(raw).hexdigest() == entry["template"]
     return render(raw)
 
