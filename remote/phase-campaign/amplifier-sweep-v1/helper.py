@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/amplifier-sweep-v1"
 JOBS = ROOT + "/amplifier-sweep-v1-jobs"
 Q = imp.load_source("amplifier_preserved_bias",ROOT+"/phase-campaign/bias-range-qual-v1/helper.py")

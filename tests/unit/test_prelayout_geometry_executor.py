@@ -91,7 +91,12 @@ def setup_provider(tmp_path: Path):
 
     def fresh():
         return MultiGeometryProvider(
-            definition, {request.operation_id: job}, runner, store, archive
+            definition,
+            {request.operation_id: job},
+            runner,
+            store,
+            archive,
+            managed_root="/vm/work/.cadence_mcp",
         )
 
     return fresh, runner, enrollment, request, source, archive

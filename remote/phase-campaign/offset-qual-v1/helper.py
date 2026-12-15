@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/offset-qual-v1"
 RUNTIME = ROOT + "/offset-qual-v1"
 M = imp.load_source("offset_preserved_slew", ROOT + "/phase-campaign/slew-qual-v4/helper.py")

@@ -19,8 +19,8 @@ import spectre_limit as budget
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/bias-headroom-v2"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/bias-headroom-v2"
-JOBS_REMOTE = "/home/buet/cds_work/.cadence_mcp/bias-headroom-v1-jobs"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/bias-headroom-v2"
+JOBS_REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/bias-headroom-v1-jobs"
 POLICY = ROOT / "docs/policy/BIAS_HEADROOM_RUN_V2.json"
 DELEGATION = ROOT / ".codex/bias-headroom-v2-delegation.json"
 JOBS = ROOT / ".codex/bias-headroom-v1-jobs.private.json"
@@ -329,6 +329,8 @@ def select() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) == 2 and sys.argv[1] in ("deploy", "postflight", "selection", "recover"):
             output = (

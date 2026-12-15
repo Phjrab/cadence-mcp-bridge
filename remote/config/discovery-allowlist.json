@@ -1,15 +1,15 @@
 {
-  "cds_lib": "/home/buet/cds_work/cds.lib",
-  "project_root": "/home/buet/cds_work",
+  "cds_lib": "@VM_WORK_ROOT@/cds.lib",
+  "project_root": "@VM_WORK_ROOT@",
   "libraries": {
     "MyFirstDesign": {
-      "path": "/home/buet/cds_work/MyFirstDesign",
+      "path": "@REF_OTHER_ROOT@",
       "cells": {
         "NOT_gate": ["schematic", "symbol"]
       }
     },
     "MyDesignLib": {
-      "path": "/home/buet/cds_work/MyDesignLib",
+      "path": "@REF_SOURCE_ROOT@",
       "cells": {
         "Inverter": ["schematic", "symbol"],
         "Inverter_TB": ["schematic"]

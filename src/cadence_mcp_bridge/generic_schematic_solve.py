@@ -51,6 +51,10 @@ class RegisteredSolveSite:
         self.model_include = source.model_include
         self.dc_recovery = dc_recovery
 
+    @property
+    def design_library(self) -> str | None:
+        return self.source.design_library
+
     def exchange(self, action: str, request: dict[str, Any]) -> dict[str, Any]:
         stage = request["stage"]
         if not stage.startswith("solve_") or stage not in self.enrollments:

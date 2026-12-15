@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/ade-qual-v6"
 POLICY = ROOT / "docs/policy/ADE_QUAL_V6.json"
 DELEGATION = ROOT / ".codex/ade-qual-v6-delegation.json"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-qual-v6"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-qual-v6"
 FILES = ("run.sh", "helper.py", "netlist.ocn")
 CORRECTION_ORDINAL = 5
 RENEWAL = ROOT / "docs/policy/ADE_QUAL_CORRECTION_RENEWAL_V1.json"
@@ -222,6 +222,8 @@ def run(action: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2:
             raise ValueError("usage: ade_qual.py deploy|netlist|dc|status")

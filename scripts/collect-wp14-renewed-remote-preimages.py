@@ -91,7 +91,7 @@ RENEWAL_CLAIM_NAME = "collection-renewal-v1.json"
 RECOVERY_CLAIM_NAME = "recovery-v1.json"
 RENEWAL_GENERATION = "collection-renewal-v1"
 SSH_ALIAS = "cadence-vm"
-REMOTE_ROOT = "/home/buet/cds_work/.cadence_mcp"
+REMOTE_ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 MAX_JSON_BYTES = 32768
 MAX_AUTHORIZATION_BYTES = 16384
 MAX_CLAIM_BYTES = 4096
@@ -681,7 +681,7 @@ def _fixed_remote_command() -> str:
         "set -f",
         "export LC_ALL=C",
         "test \"$(/bin/hostname)\" = 'cadence' || exit 42",
-        "test \"$(/usr/bin/id -un)\" = 'buet' || exit 42",
+        "test \"$(/usr/bin/id -un)\" = '@VM_USER@' || exit 42",
         f"test -d '{REMOTE_ROOT}' && test ! -L '{REMOTE_ROOT}' || exit 42",
         f"test \"$(/usr/bin/readlink -f '{REMOTE_ROOT}')\" = '{REMOTE_ROOT}' || exit 42",
         (
@@ -814,7 +814,7 @@ def _convert_evidence(
     if identity != [
         "WP14_ID",
         "cadence",
-        "buet",
+        "@VM_USER@",
         REMOTE_ROOT,
         REMOTE_ROOT,
         "true",
@@ -855,7 +855,7 @@ def _convert_evidence(
             or not re.fullmatch(r"[0-9a-f]{64}", fields[3])
             or fields[3] == "0" * 64
             or fields[4] not in {"600", "700"}
-            or fields[5:] != ["buet", "regular_file", "1", "false", "true"]
+            or fields[5:] != ["@VM_USER@", "regular_file", "1", "false", "true"]
         ):
             raise CollectorError("EVIDENCE_INVALID")
         preimages.append(
@@ -864,7 +864,7 @@ def _convert_evidence(
                 "presence": "file",
                 "sha256": fields[3],
                 "mode": fields[4],
-                "owner": "buet",
+                "owner": "@VM_USER@",
                 "file_type": "regular_file",
                 "hard_link_count": 1,
                 "is_symlink": False,
@@ -886,7 +886,7 @@ def _convert_evidence(
         "observed_at": observed_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "remote_identity": {
             "hostname": "cadence",
-            "user": "buet",
+            "user": "@VM_USER@",
             "root": REMOTE_ROOT,
             "resolved_root": REMOTE_ROOT,
             "root_is_directory": True,
@@ -978,6 +978,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         raise SystemExit(main())
     except CollectorError as exc:

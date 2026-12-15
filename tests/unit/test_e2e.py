@@ -43,7 +43,7 @@ class LifecycleBackend:
         return HealthReport(
             ssh="ok",
             remote_host="cadence",
-            remote_user="buet",
+            remote_user="operator",
             remote_root_accessible=True,
             virtuoso=ToolAvailability(available=True),
             spectre=ToolAvailability(available=True),

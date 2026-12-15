@@ -153,7 +153,7 @@ def test_runtime_is_fixed_and_shared_guarded() -> None:
     assert "flock -n 9" in script and '[[ "$2" = 50 || "$2" = 100 ]]' in script
     assert "timeout 120" in script and "timeout 90" in script and "ulimit -f" in script
     assert 'helper.py" reserve' in script and script.index('helper.py" reserve') < script.index(
-        "tools/bin/spectre"
+        "@REF_SPECTRE@"
     )
     assert "sha256sum -c manifest.sha256" in script and "rm " not in script
 

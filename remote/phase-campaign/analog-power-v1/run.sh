@@ -1,7 +1,8 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/analog-power-v1"
 RUNTIME="$ROOT/analog-power-v1"
 [ "$#" -eq 1 ] || exit 64
@@ -21,7 +22,7 @@ fi
   (
     cd "$RUNTIME"
     ulimit -f 2048
-    timeout 90 /home/buet/cadence/IC615/tools/dfII/bin/ocean -nograph -nocdsinit \
+    timeout 90 @REF_OCEAN@ -nograph -nocdsinit \
       -restore "$RUNTIME/read.ocn" -log "$RUNTIME/ocean.log" \
       >"$RUNTIME/ocean.stdout" 2>"$RUNTIME/ocean.stderr"
   )

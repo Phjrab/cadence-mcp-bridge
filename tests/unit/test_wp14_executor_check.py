@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest, render
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "scripts/verify-wp14-executor.ps1"
@@ -26,8 +27,11 @@ def fixture_checker(tmp_path: Path, body: str | None = None) -> Path:
     assert "WindowsIdentity" not in text and "Get-ItemProperty" not in text
     assert "HKLM:" not in text
     target = tmp_path / CHECKER.name
-    target.write_text(text, encoding="utf-8")
-    shutil.copyfile(DEPLOYER, tmp_path / DEPLOYER.name)
+    expected = historical_digest(DEPLOYER)
+    assert text.count(expected) == 1
+    fixture = render(DEPLOYER.read_bytes())
+    (tmp_path / DEPLOYER.name).write_bytes(fixture)
+    target.write_text(text.replace(expected, hashlib.sha256(fixture).hexdigest()), encoding="utf-8")
     return target
 
 
@@ -135,12 +139,21 @@ def test_digest_matches_deployer_rule_with_synthetic_inputs(tmp_path: Path) -> N
 def test_no_production_transport_or_execution_surface() -> None:
     text = CHECKER.read_text(encoding="utf-8")
     for forbidden in (
-        "Invoke-Expression", "ScriptBlock", "Start-Process", "FileMode",
-        "WriteAllText", "Out-File", "Set-Content", "CreateDirectory", "Import-Module",
-        "ssh.exe", "scp.exe", "ShouldProcess", "Claim-OneAttempt",
+        "Invoke-Expression",
+        "ScriptBlock",
+        "Start-Process",
+        "FileMode",
+        "WriteAllText",
+        "Out-File",
+        "Set-Content",
+        "CreateDirectory",
+        "Import-Module",
+        "ssh.exe",
+        "scp.exe",
+        "ShouldProcess",
+        "Claim-OneAttempt",
     ):
         assert forbidden not in text
-    deployer = DEPLOYER.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
-    assert hashlib.sha256(deployer.encode()).hexdigest() == (
+    assert historical_digest(DEPLOYER) == (
         "e4ed2610aa0cb6a5b930b0ce6a52f1a6d2273c390195f0b58ff3e17c0d976374"
     )

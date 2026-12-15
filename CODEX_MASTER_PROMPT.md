@@ -2203,24 +2203,24 @@ C:\work\cadence-mcp-bridge
 | 항목 | 검증값 |
 |---|---|
 | hostname | `cadence` |
-| SSH 사용자 | `buet` |
+| SSH 사용자 | `<VM_USER>` |
 | IP | `192.168.85.128` |
 | OS | `CentOS release 6.5 (Final)` |
 | 아키텍처 | `i686` |
 | 로그인 shell | `/bin/bash` |
 | Python | `Python 2.6.6` |
-| 원격 프로젝트 루트 | `/home/buet/cds_work` |
-| MCP 원격 루트 | `/home/buet/cds_work/.cadence_mcp` |
+| 원격 프로젝트 루트 | `<VM_WORK_ROOT>` |
+| MCP 원격 루트 | `<VM_WORK_ROOT>/.cadence_mcp` |
 | `CDS_LIC_FILE` | 설정됨. 실제 값은 절대 출력하거나 저장하지 않는다. |
 | `LM_LICENSE_FILE` | 설정되지 않음 |
 
 ## 2.3 Cadence 실행 파일
 
 ```text
-Virtuoso: /home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-Spectre : /home/buet/cadence/MMSIM121/tools/bin/spectre
-OCEAN   : /home/buet/cadence/IC615/tools/dfII/bin/ocean
-lmutil  : /home/buet/cadence/IC615/tools/bin/lmutil
+Virtuoso: <VIRTUOSO_PATH>
+Spectre : <SPECTRE_PATH>
+OCEAN   : <OCEAN_PATH>
+lmutil  : <LICENSE_TOOL_PATH>
 ```
 
 버전:
@@ -2289,8 +2289,8 @@ spectre_console.log
 - systemd를 전제로 하지 않는다. CentOS 6.5는 SysV 계열이다.
 - 최신 Python, Node.js, MCP SDK를 CentOS에 설치하지 않는다.
 - 원격 runner는 Bash와 CentOS 기본 명령, 필요 시 Python 2.6 표준 라이브러리만 사용한다.
-- 원격 파일은 `/home/buet/cds_work/.cadence_mcp` 아래에만 설치한다.
-- `/home/buet/cadence`, PDK, 공용 library, 시스템 디렉터리에 쓰지 않는다.
+- 원격 파일은 `<VM_WORK_ROOT>/.cadence_mcp` 아래에만 설치한다.
+- `<EDA_ROOT>`, PDK, 공용 library, 시스템 디렉터리에 쓰지 않는다.
 
 ## 3.2 MCP 권한 경계
 
@@ -2559,7 +2559,7 @@ Windows SSH backend는 다음 원칙을 따른다.
 - `subprocess`에 문자열 shell command가 아니라 argv list를 전달한다.
 - `shell=True`를 사용하지 않는다.
 - SSH 대상은 설정된 alias `cadence-vm`으로 고정한다.
-- 원격 실행 파일은 `/home/buet/cds_work/.cadence_mcp/bin/cadence-runner`로 고정한다.
+- 원격 실행 파일은 `<VM_WORK_ROOT>/.cadence_mcp/bin/cadence-runner`로 고정한다.
 - 허용된 runner subcommand와 검증된 단일 토큰 인자만 전달한다.
 - `BatchMode=yes`로 비밀번호 대기를 금지한다.
 - `StrictHostKeyChecking=yes`로 호스트 키 자동 변경 수락을 금지한다.
@@ -2604,7 +2604,7 @@ unknown
 원격 job 디렉터리 예:
 
 ```text
-/home/buet/cds_work/.cadence_mcp/jobs/<job-id>/
+<VM_WORK_ROOT>/.cadence_mcp/jobs/<job-id>/
 ├── request.json
 ├── status.json
 ├── pid
@@ -2644,7 +2644,7 @@ Windows와 CentOS의 시계/시간대가 다를 수 있다.
 {
   "ssh": "ok",
   "remote_host": "cadence",
-  "remote_user": "buet",
+  "remote_user": "<VM_USER>",
   "remote_root_accessible": true,
   "virtuoso": {
     "available": true,
@@ -2880,7 +2880,7 @@ cancel <job-id>
 ### 원격 권한
 
 ```text
-/home/buet/cds_work/.cadence_mcp          700
+<VM_WORK_ROOT>/.cadence_mcp          700
 bin/scripts                               700 또는 755 중 최소 필요 권한
 jobs                                      700
 job files                                 600 원칙
@@ -3210,7 +3210,7 @@ security(hardening): enforce isolation audit and retention controls
 1. 다음 후보를 read-only로 검사한다.
 
 ```text
-/home/buet/cds_work/cds.lib
+<VM_WORK_ROOT>/cds.lib
 ```
 
 2. `ocean -help`, `virtuoso -help` 또는 해당 버전의 안전한 도움말로 headless 옵션을 확인한다.

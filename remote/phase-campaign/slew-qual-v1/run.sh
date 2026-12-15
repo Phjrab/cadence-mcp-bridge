@@ -1,7 +1,8 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/slew-qual-v1"
 RUNTIME="$ROOT/slew-qual-v1"
 [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 64
@@ -25,15 +26,15 @@ done
   (
     cd "$JOB/netlist"
     ulimit -f 32768
-    timeout 120 /home/buet/cadence/MMSIM121/tools/bin/spectre -format psfbin \
+    timeout 120 @REF_SPECTRE@ -format psfbin \
       -raw "$JOB/psf" =log "$JOB/spectre.log" input.scs \
       >"$JOB/spectre.stdout" 2>"$JOB/spectre.stderr"
   )
   test "$(du -sk "$JOB" | cut -f1)" -le 114688
   (
-    cd /home/buet/cds_work
+    cd @VM_WORK_ROOT@
     ulimit -f 16384
-    timeout 90 /home/buet/cadence/IC615/tools/dfII/bin/ocean -nograph -nocdsinit \
+    timeout 90 @REF_OCEAN@ -nograph -nocdsinit \
       -restore "$JOB/extract.ocn" -log "$JOB/ocean.log" \
       >"$JOB/ocean.stdout" 2>"$JOB/ocean.stderr"
   )

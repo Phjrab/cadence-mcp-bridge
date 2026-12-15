@@ -22,10 +22,10 @@ import hashlib
 import re
 import types
 
-V2_HOLDER = "/home/buet/cds_work/Ota17CandidateOutputs20261126_v2"
-V1_HOLDER = "/home/buet/cds_work/Ota17CandidateOutputs20261126_v1"
-V1_RUNTIME_SHA256 = "d25f179ad7f4f996b75623c3367391d425638a16c9f2eec90a48629a3a93bd4d"
-V2_SKILL_SHA256 = "0614facc5c2e6779b60cc1659e6a52b1e51f7b67d4425c9cfd271bf3df3f144f"
+V2_HOLDER = "@VM_WORK_ROOT@/Ota17CandidateOutputs20261126_v2"
+V1_HOLDER = "@VM_WORK_ROOT@/Ota17CandidateOutputs20261126_v1"
+V1_RUNTIME_SHA256 = "a56590a4a04bfedb7ddace4f7f6276ad2bb688edcd64f992535a92d973330097"
+V2_SKILL_SHA256 = "b7ea5ceb3cd52d7a3d8dc280adbc44d15e7cd60aecd77eeb0b22d10faef3d7dc"
 V1_RUNTIME_ENTRY = b'if __name__ == "__main__":\n    ota_main()\n'
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _MODES = (("ac", "MCP_GREL_Work"), ("dc", "MCP_GREL_WorkDc"))

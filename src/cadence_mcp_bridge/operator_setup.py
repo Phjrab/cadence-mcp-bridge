@@ -36,6 +36,8 @@ _LOCAL_ONLY = {
 }
 
 _GUIDANCE = {
+    "reference_template_changed": "Check that the reference checkout matches this installation.",
+    "reference_private_output_required": "Use a new private directory outside all Git checkouts.",
     "setup_inputs_required": "Supply either all three contract files or settings and context.",
     "setup_output_exists": (
         "Preserve the existing file, including interrupted exports. Inspect it with check; "
@@ -118,6 +120,23 @@ def add_setup_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
         "native-specifications-sha256",
     ):
         export.add_argument("--" + name)
+    export.add_argument(
+        "--design-library", help="Bind the ordinary writable library in the registered workspace."
+    )
+    migrate = actions.add_parser(
+        "bind-design-library", help="Validate and export a new settings copy with one library pin."
+    )
+    migrate.add_argument("--settings", type=Path, required=True)
+    migrate.add_argument("--context", required=True)
+    migrate.add_argument("--design-library", required=True)
+    migrate.add_argument("--output", type=Path, required=True)
+    reference = actions.add_parser(
+        "render-reference",
+        help="Render fixed legacy templates locally. No deployment or authority.",
+    )
+    for name in ("settings", "source-root", "locations", "output"):
+        reference.add_argument("--" + name, type=Path, required=True)
+    reference.add_argument("--context", required=True)
     client = actions.add_parser("export-client", help="Export a fragment from an existing context.")
     client.add_argument("--settings", type=Path, required=True)
     client.add_argument("--context", required=True)
@@ -288,6 +307,7 @@ def _export_runtime(arguments: argparse.Namespace) -> dict[str, object]:
         contexts=(
             ContextBinding(
                 context_id=arguments.context,
+                design_library=arguments.design_library,
                 environment_profile=profile,
                 environment_sha256=snapshot.environment_sha256,
                 design_registry=designs,
@@ -303,8 +323,40 @@ def _export_runtime(arguments: argparse.Namespace) -> dict[str, object]:
             ),
         ),
     )
-    data = (settings.model_dump_json(indent=2) + "\n").encode("utf-8")
+    exclude = (
+        {"contexts": {"__all__": {"design_library"}}} if arguments.design_library is None else None
+    )
+    data = (settings.model_dump_json(indent=2, exclude=exclude) + "\n").encode("utf-8")
+    return _write_runtime(output, data, arguments.context)
+
+
+def _bind_design_library(arguments: argparse.Namespace) -> dict[str, object]:
+    from cadence_mcp_bridge.operator_locations import design_library_name
+
+    source = _local_path(arguments.settings)
+    output = _local_path(arguments.output)
+    if not source.is_file():
+        raise RuntimeRejected("runtime_file_required")
+    if source == output or output.exists():
+        raise FileExistsError
+    with source.open("rb") as stream:
+        original = stream.read(65_537)
+    if len(original) > 65_536:
+        raise OnboardingRejected("setup_input_invalid")
+    contexts = validate_runtime_document(source, original)
+    if not any(c.binding.context_id == arguments.context for c in contexts):
+        raise RuntimeRejected("unknown_context_id")
+    document = json.loads(original)
+    for binding in document["contexts"]:
+        if binding["context_id"] == arguments.context:
+            binding["design_library"] = design_library_name(arguments.design_library)
+    data = (json.dumps(document, indent=2, ensure_ascii=True) + "\n").encode("utf-8")
+    return _write_runtime(output, data, arguments.context)
+
+
+def _write_runtime(output: Path, data: bytes, identity: str) -> dict[str, object]:
     contexts = validate_runtime_document(output, data)
+    selected = next(c for c in contexts if c.binding.context_id == identity)
     if not output.parent.is_dir():
         raise OnboardingRejected("setup_output_parent_required")
     # Exactly one explicit local output. Existing/partial files are never removed or replaced.
@@ -316,7 +368,7 @@ def _export_runtime(arguments: argparse.Namespace) -> dict[str, object]:
     return {
         "status": "LOCAL_RUNTIME_EXPORTED",
         "runtime_sha256": hashlib.sha256(data).hexdigest(),
-        **_context_report(contexts[0]),
+        **_context_report(selected),
     }
 
 
@@ -326,6 +378,18 @@ def run_setup(arguments: argparse.Namespace) -> int:
             result = setup_guide(arguments.mode)
         elif arguments.setup_action == "check":
             result = _check(arguments)
+        elif arguments.setup_action == "render-reference":
+            from cadence_mcp_bridge.reference_locations import render_reference
+
+            context = _select(arguments.settings, arguments.context)
+            result = render_reference(
+                context.contracts.environment,
+                arguments.source_root,
+                arguments.locations,
+                arguments.output,
+            )
+        elif arguments.setup_action == "bind-design-library":
+            result = _bind_design_library(arguments)
         elif arguments.setup_action == "export-runtime":
             result = _export_runtime(arguments)
         else:

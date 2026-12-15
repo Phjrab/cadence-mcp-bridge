@@ -456,13 +456,21 @@ def _payload(path: Path) -> bytes:
     return raw
 
 
+def _known_assets(assets: dict[str, bytes]) -> dict[str, str]:
+    environment = EnvironmentProfile.model_validate_json(assets["profile.json"])
+    return {
+        name: _sha(raw)
+        for name, raw in source_assets(workspace_root=environment.paths.workspace_root).items()
+    }
+
+
 def _load_bundle(bundle: Path, expected: str) -> tuple[dict[str, bytes], dict[str, str]]:
     bundle = _local_path(bundle)
     names = (*setup.FILES, "manifest.json")
     if {p.name for p in bundle.iterdir()} != set(names):
         raise ValueError("physical_bundle_inventory")
     assets = {name: _read(bundle / name) for name in names}
-    known = {name: _sha(raw) for name, raw in source_assets().items()}
+    known = _known_assets(assets)
     setup.inventory(assets, expected, known)  # type: ignore[no-untyped-call]
     return assets, known
 
@@ -752,15 +760,15 @@ def collect(prepared: Path, expected_plan: str) -> dict[str, object]:
     raw = _payload(prepared / "request.private.json")
     if len(raw) > collector.LIMIT or _sha(raw) != plan["request_sha256"]:
         raise ValueError("physical_request_binding")
-    if (
-        plan["collector_sha256"] != _sha(_resource("_physical_metadata.py"))
-        or plan["setup_sha256"] != _sha(_resource("_native_setup.py"))
-        or plan["known_native_sources"] != {k: _sha(v) for k, v in source_assets().items()}
-    ):
+    if plan["collector_sha256"] != _sha(_resource("_physical_metadata.py")) or plan[
+        "setup_sha256"
+    ] != _sha(_resource("_native_setup.py")):
         raise ValueError("physical_package_binding")
     envelope = json.loads(raw)
     assets = {name: base64.b64decode(data) for name, data in envelope["request"]["files"].items()}
-    known = {k: _sha(v) for k, v in source_assets().items()}
+    known = _known_assets(assets)
+    if plan["known_native_sources"] != known:
+        raise ValueError("physical_package_binding")
     setup.inventory(assets, plan["manifest_sha256"], known)  # type: ignore[no-untyped-call]
     expected_raw, expected_value = _plan(
         assets, plan["manifest_sha256"], known, plan.get("followup")

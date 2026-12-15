@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/bias-range-qual-v1"
 RUNTIME = ROOT + "/bias-range-qual-v1"
 L = imp.load_source("bias_preserved_offset", ROOT+"/phase-campaign/offset-qual-v1/helper.py")

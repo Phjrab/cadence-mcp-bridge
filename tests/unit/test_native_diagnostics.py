@@ -388,7 +388,7 @@ async def test_mcp_native_schema_and_validation() -> None:
 
 @pytest.mark.asyncio
 async def test_backend_narrow_native_transport(monkeypatch: pytest.MonkeyPatch) -> None:
-    backend = OpenSshBackend(BridgeConfig())
+    backend = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
     calls: list[tuple[str, ...]] = []
 
     def invoke(*args: str) -> str:
@@ -400,7 +400,7 @@ async def test_backend_narrow_native_transport(monkeypatch: pytest.MonkeyPatch) 
     await backend._invoke_native_json("status", job_id, "tran")
     assert calls == [
         (
-            "/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v3/run.sh",
+            "/vm/work/.cadence_mcp/phase-campaign/native-mcp-v3/run.sh",
             "status",
             str(job_id),
             "tran",

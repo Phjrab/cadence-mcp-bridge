@@ -31,13 +31,11 @@ def _load_helper(tmp_path: Path):  # type: ignore[no-untyped-def]
 
 def _emit_scope(lines: list[str], scope: str, apply: bool = False) -> None:
     lines.append(f"MCP_V4_TOPOLOGY|{scope}|35|14|8")
-    lines.append(f"MCP_V4_PROPERTY|{scope}|baselineStamp|string|\"fixed\"")
+    lines.append(f'MCP_V4_PROPERTY|{scope}|baselineStamp|string|"fixed"')
     geometry = "101" if apply else "100"
     lines.append(f"MCP_V4_PROPERTY|{scope}|schGeometryLastUpdated|int|{geometry}")
     if apply:
-        lines.append(
-            f"MCP_V4_PROPERTY|{scope}|mcpMutationTest|string|\"validated-v1\""
-        )
+        lines.append(f'MCP_V4_PROPERTY|{scope}|mcpMutationTest|string|"validated-v1"')
     for index in range(35):
         lines.append(f"MCP_V4_INSTANCE|{scope}|I{index}|lib|cell|view")
     for index in range(14):
@@ -59,15 +57,11 @@ def _successful_output(path: Path) -> None:
     lines.append("MCP_V4_STAGE|apply_approved_property_once|true|1")
     lines.append("MCP_V4_METADATA|schGeometryLastUpdated|int|100|101")
     _emit_scope(lines, "apply", apply=True)
-    lines.append(
-        "MCP_V4_STAGE|exact_semantic_and_bounded_metadata_diff_verification|true|1|1"
-    )
+    lines.append("MCP_V4_STAGE|exact_semantic_and_bounded_metadata_diff_verification|true|1|1")
     lines.append("MCP_V4_STAGE|rollback_V4_target_from_V4_backup|true")
     _emit_scope(lines, "rollback")
     _emit_scope(lines, "backup_final")
-    lines.append(
-        "MCP_V4_STAGE|baseline_restoration_and_property_absence_verification|true"
-    )
+    lines.append("MCP_V4_STAGE|baseline_restoration_and_property_absence_verification|true")
     lines.append("MCP_V4_COMPLETE|V4_CLEAN_VALIDATION_VERIFIED")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -82,7 +76,7 @@ def _finalize_arguments(tmp_path: Path, output: Path) -> list[str]:
             "a" * 64,
             "b" * 64,
             "operator",
-            "buet",
+            "operator",
             str(tmp_path / "v4-audit.jsonl"),
             str(tmp_path / "manifest.json"),
         )

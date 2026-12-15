@@ -8,8 +8,10 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+from reference_fixture import WORK, historical_digest, load_fixture, render
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -22,16 +24,35 @@ def test_manifest_matches_reviewed_bytes_and_original_campaign() -> None:
         phase_b._canonical(json.loads(phase_b.parent.POLICY.read_text(encoding="utf-8")))
     )
     for name, path in phase_b.LOCAL_FILES.items():
-        assert phase_b._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
     assert policy["operation_ids"] == list(phase_b.OPERATIONS.values())
     manifest = phase_b._manifest_bytes(policy)
     assert b"\r" not in manifest
     assert manifest.count(b"\n") == len(phase_b.LOCAL_FILES)
 
 
+def _render_campaign(tmp_path: Path) -> ModuleType:
+    policy = json.loads(phase_b.POLICY.read_bytes())
+    policy["remote_root"] = WORK + "/.cadence_mcp"
+    replacements = {}
+    for name, path in phase_b.LOCAL_FILES.items():
+        target = tmp_path / path.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(render(path.read_bytes()))
+        original = policy["files"][name]
+        assert original == historical_digest(path)
+        replacements[original] = policy["files"][name] = phase_b._sha(target.read_bytes())
+    script = Path(phase_b.__file__)
+    local = load_fixture(script, tmp_path / script.relative_to(ROOT), replacements)
+    local.POLICY.parent.mkdir(parents=True)
+    local.POLICY.write_text(json.dumps(policy), encoding="utf-8")
+    return local
+
+
 def test_expired_historical_clock_allows_new_delegated_operation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    phase_b = _render_campaign(tmp_path)
     parent_digest = phase_b._sha(
         phase_b._canonical(json.loads(phase_b.parent.POLICY.read_text(encoding="utf-8")))
     )
@@ -95,14 +116,16 @@ def test_duplicate_operation_is_blocked_without_budget_reset(tmp_path: Path) -> 
 
 
 def test_remote_preflight_enforces_source_lock_and_new_disk_floor(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    phase_b = _render_campaign(tmp_path)
     policy = json.loads(phase_b.POLICY.read_text(encoding="utf-8"))
     lines = (
-        "buet\ncadence\n/home/buet/cds_work/.cadence_mcp\nbuet:buet\n"
+        "operator\ncadence\n/vm/work/.cadence_mcp\noperator:operator\n"
         "/dev/sda1 60920424 32597684 25233980 57% /\n"
         + policy["installed_preflight_helper_sha256"]
-        + "  /home/buet/cds_work/.cadence_mcp/py26/ade_profile_introspection.py\n"
+        + "  /vm/work/.cadence_mcp/py26/ade_profile_introspection.py\n"
     ).encode()
     snapshot = {
         "locks": {"source": 0, "state": 0},

@@ -8,7 +8,7 @@ import hashlib
 import os
 import stat
 import sys
-sys.path.insert(0, "/home/buet/cds_work/.cadence_mcp/phase-campaign/storage-mgmt-v6")
+sys.path.insert(0, "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/storage-mgmt-v6")
 import worker as w
 
 EVIDENCE = "storage-real-qual-v1-evidence"

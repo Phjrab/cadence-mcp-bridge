@@ -14,16 +14,16 @@ PLAN_ID = "WP14_FIXED_NAMES_ONLY_ROLE_DISCOVERY_PLAN"
 PLAN_SHA256 = "2e44ca523c122744f6b16036785f285fc0f6a3d7b1b904326fe84ecc9165f12d"
 SOURCE_FINGERPRINT = "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714"
 DOMAIN_SEPARATOR = "wp14-role-selector-v1"
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 RUNTIME = ROOT + "/wp14-role-discovery"
 BEFORE_PATH = RUNTIME + "/before.json"
-SOURCE_DIRECTORY = "/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic"
+SOURCE_DIRECTORY = "@REF_SOURCE_VIEW@"
 SOURCE_SNAPSHOT = (
-    "/home/buet/simulation/Differential_Amplifier_TB2/spectre/schematic/netlist/netlist"
+    "@REF_INPUT@"
 )
-STATE_DIRECTORY = "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
+STATE_DIRECTORY = "@REF_STATE@"
 PROFILE_PATH = ROOT + "/profiles/actual-differential-amplifier-tb2-transient/profile.json"
-MODEL_PATH = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+MODEL_PATH = "@REF_MODEL_FILE@"
 
 MAX_JSON_BYTES = 64 * 1024
 MAX_STREAM_BYTES = 64 * 1024

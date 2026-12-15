@@ -25,7 +25,7 @@ REUSED = {
     "dc": "b401e57eac543e505dadf135753bd62c09a2fceb05b96a00615d3d6403350dd5",
     "netlist-ac": "76ebe3b768a4a684cd932e1a26fa3a82a636d2a9b29925b168e603fe2196d172",
 }
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/" + VERSION
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/" + VERSION
 BASELINE = ROOT / ".codex/native-ac-tran-01-result-v2.json"
 BASELINE_SHA = "b09d1faa742dda4f39371a4373057ce58ef780796f184f84a58571c30e4f9e82"
 FILES = (
@@ -161,7 +161,7 @@ def deploy(policy: dict[str, Any]) -> bytes:
             *dc.SSH,
             "if ps -eo comm | grep -Eq '^(spectre|ocean|virtuoso)$'; then exit 75; fi; "
             + '/usr/bin/python -c \'import imp; m=imp.load_source("guard","'
-            + '/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-qual-v6/helper.py"); '
+            + '@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-qual-v6/helper.py"); '
             + "m.environment_preflight(); m.snapshot()'",
         )
     )
@@ -263,6 +263,8 @@ def run(action: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2:
             raise ValueError("one fixed candidate action required")

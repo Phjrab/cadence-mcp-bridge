@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-qual-v1"
 JOBS = ROOT + "/ade-pvt-qual-v1-jobs"
 N = imp.load_source("pvt_native", ROOT + "/phase-campaign/native-mcp-v1/helper.py")

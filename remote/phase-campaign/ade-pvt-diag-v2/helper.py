@@ -9,7 +9,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-diag-v2"
 RUNTIME = ROOT + "/ade-pvt-diag-v2"
 P = imp.load_source("diag_pvt_guard", ROOT + "/phase-campaign/ade-pvt-qual-v1/helper.py")

@@ -129,6 +129,8 @@ def publish(action: str, record_path: Path, review_path: Path) -> dict[str, Any]
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description="Operator-only exact storage review records.")
     parser.add_argument("action", choices=("register", "approve"))
     parser.add_argument("--record", type=Path, required=True)

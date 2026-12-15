@@ -10,6 +10,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -259,10 +260,9 @@ def test_original_bytes_pinned_even_when_json_values_compare_equal() -> None:
 
 
 def test_four_immutable_deployed_versions_match_policies() -> None:
-    module = scanner()
     for version in range(1, 5):
         policy = json.loads((ROOT / f"docs/policy/ADE_PVT_PREP_V{version}.json").read_bytes())
         assert policy["new_circuit_runs"] == 0
         for name, digest in policy["files"].items():
-            content = (ROOT / f"remote/phase-campaign/ade-pvt-prep-v{version}" / name).read_bytes()
-            assert b"\r" not in content and module.sha(content) == digest
+            path = ROOT / f"remote/phase-campaign/ade-pvt-prep-v{version}" / name
+            assert b"\r" not in path.read_bytes() and historical_digest(path) == digest

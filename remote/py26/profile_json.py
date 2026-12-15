@@ -15,18 +15,18 @@ JOB_ID_PATTERN = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 )
 ACTOR_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-JOBS_ROOT = "/home/buet/cds_work/.cadence_mcp/jobs"
+JOBS_ROOT = "@VM_WORK_ROOT@/.cadence_mcp/jobs"
 FIXTURE_PROFILE_ID = "fixture-rc-transient"
 ACTUAL_PROFILE_ID = "actual-differential-amplifier-tb2-transient"
 FIXTURE_CORNER = "nominal"
 ACTUAL_CORNER = "NN"
 ACTUAL_SOURCE_NETLIST = (
-    "/home/buet/simulation/Differential_Amplifier_TB2/spectre/schematic/netlist/netlist"
+    "@REF_INPUT@"
 )
 ACTUAL_STATE_PATH = (
-    "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
+    "@REF_STATE@"
 )
-ACTUAL_MODEL_FILE = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+ACTUAL_MODEL_FILE = "@REF_MODEL_FILE@"
 MAX_SOURCE_BYTES = 10 * 1024 * 1024
 
 

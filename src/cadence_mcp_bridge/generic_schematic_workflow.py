@@ -211,7 +211,10 @@ def _verify(
             raise ValueError("reopened or netlisted OA revision differs from saved revision")
         if stage == "reopen":
             verify_readback(
-                case.definition, receipt.operation_id, files["readback"].read(site.evidence_root)
+                case.definition,
+                receipt.operation_id,
+                files["readback"].read(site.evidence_root),
+                design_library=getattr(site, "design_library", None),
             )
         if stage == "netlist":
             for analysis in kinds:

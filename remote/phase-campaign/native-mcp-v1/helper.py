@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-mcp-v1"
 JOBS = ROOT + "/native-mcp-v1-jobs"
 CAND = imp.load_source("native_mcp_candidate", ROOT + "/phase-campaign/native-candidate-v2/helper.py")

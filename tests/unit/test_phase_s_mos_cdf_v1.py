@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -25,7 +26,7 @@ def test_policy_and_remote_bytes_are_bound() -> None:
     assert policy["mos_master_counts"] == {"nmos1v": 8, "pmos1v": 6}
     assert policy["new_simulation"] is False
     for name, path in cdf.LOCAL_FILES.items():
-        assert cdf._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -50,8 +51,13 @@ def _parse_private():
         "TOKEN": re.compile(r"^[A-Za-z0-9_.$+-]{1,128}$"),
         "VALUE": re.compile(r"^[\x21-\x7e]{1,96}$"),
         "NAMES": ("w", "l", "m", "nf", "fw", "width", "length", "fingers", "totalWidth"),
-        "PREFIXES": ("MCP_MOS_CDF_BEGIN|", "MCP_MOS_CDF_INST|", "MCP_MOS_CDF_PARAM|",
-                     "MCP_MOS_CDF_COUNTS|", "MCP_MOS_CDF_COMPLETE|"),
+        "PREFIXES": (
+            "MCP_MOS_CDF_BEGIN|",
+            "MCP_MOS_CDF_INST|",
+            "MCP_MOS_CDF_PARAM|",
+            "MCP_MOS_CDF_COUNTS|",
+            "MCP_MOS_CDF_COMPLETE|",
+        ),
     }
     exec(compile(ast.Module(body=[node], type_ignores=[]), "helper", "exec"), namespace)
     return namespace["parse_private"]

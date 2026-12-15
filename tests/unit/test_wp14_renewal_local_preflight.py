@@ -13,6 +13,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "scripts/verify-wp14-renewal-local.py"
@@ -496,7 +497,7 @@ def test_repository_contract_static_only():
     module = load()
     assert module.MAX_SECONDS == 10 and module.MAX_OUTPUT == 512
     for relative, expected in module.PUBLIC_HASHES.items():
-        assert module._normalized((ROOT / relative).read_bytes()) == expected
+        assert historical_digest(ROOT / relative) == expected
     tree = ast.parse(CHECKER.read_text(encoding="utf-8"))
     imports = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
     imports.update(

@@ -298,10 +298,10 @@ async def test_fixed_transport_and_error_privacy(
 ) -> None:
     backend = OpenSshBackend(
         BridgeConfig(
-            remote_root="/wrong" if case == "wrong-root" else "/home/buet/cds_work/.cadence_mcp",
+            remote_root="/wrong" if case == "wrong-root" else "/vm/work/.cadence_mcp",
             runner_path="/wrong/bin/cadence-runner"
             if case == "wrong-root"
-            else "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner",
+            else "/vm/work/.cadence_mcp/bin/cadence-runner",
         )
     )
     calls = []
@@ -316,7 +316,7 @@ async def test_fixed_transport_and_error_privacy(
     if case == "valid":
         assert await backend.bandwidth_refinement_result(REFERENCE_OPERATION) == artifact()
         assert calls == [
-            ("/home/buet/cds_work/.cadence_mcp/phase-campaign/bandwidth-qual-v1/run.sh", "result")
+            ("/vm/work/.cadence_mcp/phase-campaign/bandwidth-qual-v1/run.sh", "result")
         ]
     else:
         with pytest.raises((InvalidInputError, RemoteFailureError)) as exc:

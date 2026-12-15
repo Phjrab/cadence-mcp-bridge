@@ -113,7 +113,7 @@ def enrolled(tmp_path, monkeypatch):
         lock_path=tmp_path / "resource.lock",
         contracts=SimpleNamespace(
             environment=SimpleNamespace(
-                paths=SimpleNamespace(managed_root="/fixture/managed"),
+                paths=SimpleNamespace(managed_root="/fixture/managed", workspace_root="/fixture"),
             )
         ),
     )
@@ -287,9 +287,7 @@ def test_host_envelope_matches_one_immutable_native_slot_for_two_lengths(enrolle
     scope, _, exact_packet = packet(values250)
     assert "slot_manifest_sha256" not in scope
     assert "slot_verifier_base64" not in exact_packet
-    template = render_mos_wl_skill("nmos1v", length_nm="250").replace(
-        b'"250n"', b'"@LENGTH_NM@"'
-    )
+    template = render_mos_wl_skill("nmos1v", length_nm="250").replace(b'"250n"', b'"@LENGTH_NM@"')
     manifest = _canonical(
         {
             "schema_version": 1,
@@ -384,20 +382,26 @@ def test_pmos_total_width_uses_distinct_fixed_callback_child(enrolled):
         return sizing.selected_mos_sizing(context)
 
     registered = resolve(enrollment)
-    request = sizing.MosSizingCandidate.model_validate({
-        **candidate,
-        "expected_enrollment_sha256": registered.enrollment_sha256,
-        "values": {"w": width},
-    })
+    request = sizing.MosSizingCandidate.model_validate(
+        {
+            **candidate,
+            "expected_enrollment_sha256": registered.enrollment_sha256,
+            "values": {"w": width},
+        }
+    )
     service = registered._service(request)
     assert service.plan.current.w.value == "350"
     assert service.plan.expected.model_dump(mode="json") == {
-        "w": width, "l": {"value": "100", "unit": "nm"},
+        "w": width,
+        "l": {"value": "100", "unit": "nm"},
     }
     assert service.plan.changed == ("w",)
-    equivalent = sizing.MosSizingCandidate.model_validate({
-        **request.model_dump(mode="json"), "values": {"w": {"value": "3", "unit": "um"}},
-    })
+    equivalent = sizing.MosSizingCandidate.model_validate(
+        {
+            **request.model_dump(mode="json"),
+            "values": {"w": {"value": "3", "unit": "um"}},
+        }
+    )
     assert registered.plan(equivalent).identity == service.identity
     for phase, prior in (("EDIT_SAVE", None), ("INDEPENDENT_REOPEN_NETLIST", "a" * 64)):
         _, payload = service._provider._prepare(service._binding, phase, prior)
@@ -406,7 +410,7 @@ def test_pmos_total_width_uses_distinct_fixed_callback_child(enrolled):
         adapter, child = guest_contract.read_sizing_assets(guest_support, envelope, scope)
         assert child == width_child and _sha(child) != original_child_pin
         assert adapter == render_mos_wl_skill("pmos1v", width_nm="3000", width_field="w")
-        assert 'slot_verifier_base64' not in envelope and "slot_manifest_sha256" not in scope
+        assert "slot_verifier_base64" not in envelope and "slot_manifest_sha256" not in scope
         assert envelope["previous_receipt_sha256"] == prior
     with pytest.raises(OperationRejected) as mismatch:
         resolve({**enrollment, "hash_child_sha256": original_child_pin})
@@ -415,10 +419,12 @@ def test_pmos_total_width_uses_distinct_fixed_callback_child(enrolled):
         resolve({**enrollment, "width_field": "fw"})
     assert wrong_axis.value.reason == "registered_mos_sizing_pmos_width_enrollment"
     with pytest.raises(OperationRejected) as wrong_mode:
-        resolve({
-            **enrollment,
-            "slots": [{**enrollment["slots"][0], "slot_manifest_sha256": "a" * 64}],
-        })
+        resolve(
+            {
+                **enrollment,
+                "slots": [{**enrollment["slots"][0], "slot_manifest_sha256": "a" * 64}],
+            }
+        )
     assert wrong_mode.value.reason == "registered_mos_sizing_pmos_width_enrollment"
     assert not phases and not (directory / "registered-mos-intent.private.json").exists()
 
@@ -507,21 +513,29 @@ async def test_wlm_operator_packets_pin_changed_axes_and_keep_held_geometry(
     assert denied.value.reason == "registered_mos_sizing_multiplier_admission"
     server = create_default_server(operator_mode=True, registered_mos_edit=True)
     request = {**candidate, "values": input_values}
-    preview = (await server.call_tool(
-        "cadence_plan_registered_mos_sizing", {"request": request}
-    )).structured_content
+    preview = (
+        await server.call_tool("cadence_plan_registered_mos_sizing", {"request": request})
+    ).structured_content
     identity = preview["identity"]
     assert identity == combined.identity.model_dump(mode="json")
-    comparison = (await server.call_tool(
-        "cadence_compare_registered_mos_sizing", {"request": {"edits": [identity]}}
-    )).structured_content["rows"][0]
+    comparison = (
+        await server.call_tool(
+            "cadence_compare_registered_mos_sizing", {"request": {"edits": [identity]}}
+        )
+    ).structured_content["rows"][0]
     assert comparison["edit_outcome"] == "NOT_FOUND" and comparison["analysis_status"] == "NOT_RUN"
     with pytest.raises(ToolError):
         await server.call_tool(
             "cadence_apply_registered_mos_sizing",
-            {"request": {"candidate": request, "identity": {
-                **identity, "expected_scope_sha256": "0" * 64,
-            }}},
+            {
+                "request": {
+                    "candidate": request,
+                    "identity": {
+                        **identity,
+                        "expected_scope_sha256": "0" * 64,
+                    },
+                }
+            },
         )
     for service, changed in (
         (combined, {"width_nm": "1500", "length_nm": "250", "multiplier": 6}),
@@ -595,7 +609,7 @@ async def test_ota_sizing_only_uses_its_separate_enrollment_and_sealed_scope(
     package = files("cadence_mcp_bridge")
     renderer = package.joinpath("mos_wlm_skill.py").read_bytes()
     child_asset = package.joinpath("_mos_wlm_callback.py").read_bytes()
-    guest = sizing.ota_mos_sizing_supervisor()
+    guest = sizing.ota_mos_sizing_supervisor(workspace_root="/fixture")
     namespace = {"__name__": "_test_fixed_ota_supervisor"}
     exec(compile(guest, "_ota_mos_candidate_runtime.py", "exec"), namespace)
     assert guest.endswith(sizing._OTA_MAIN_SUFFIX)
@@ -792,10 +806,12 @@ async def test_ota_sizing_only_uses_its_separate_enrollment_and_sealed_scope(
         )
     with pytest.raises(ValueError, match="reopen_digest"):
         namespace["read_request"](
-            _canonical({
-                **packet,
-                "baseline_reopen_stdout_base64": sizing._encode(reopen_stdout + b"\n"),
-            }),
+            _canonical(
+                {
+                    **packet,
+                    "baseline_reopen_stdout_base64": sizing._encode(reopen_stdout + b"\n"),
+                }
+            ),
             service.identity.expected_scope_sha256,
             "INDEPENDENT_REOPEN_NETLIST",
             time.time(),
@@ -817,8 +833,11 @@ async def test_ota_sizing_only_uses_its_separate_enrollment_and_sealed_scope(
     request_raw = _canonical(candidate.model_dump(mode="json"))
     request_path.write_bytes(request_raw)
     cli = [
-        "operator-mos-edit", "--settings", str(binding_path.parent / "settings.json"),
-        "--context", context.binding.context_id,
+        "operator-mos-edit",
+        "--settings",
+        str(binding_path.parent / "settings.json"),
+        "--context",
+        context.binding.context_id,
     ]
     assert main([*cli, "plan-sizing", "--request", str(request_path), _sha(request_raw)]) == 0
     assert json.loads(capsys.readouterr().out) == preview.structured_content

@@ -1,7 +1,8 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/sweep-mcp-v2"
 JOBS="$ROOT/sim-mcp-v2-jobs"
 [ "$#" -eq 2 ] || exit 64

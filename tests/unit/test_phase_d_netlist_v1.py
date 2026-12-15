@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,7 +25,7 @@ def test_policy_pins_copy_evidence_and_exact_files() -> None:
     assert policy["operation_ids"] == list(netlist_v1.OPERATIONS.values())
     for name, path in netlist_v1.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert netlist_v1._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

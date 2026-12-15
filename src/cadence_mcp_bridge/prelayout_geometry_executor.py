@@ -133,7 +133,10 @@ class MultiGeometryProvider:
         runner: FixedGeometryPhaseRunner,
         store: AnalysisStore,
         evidence_root: Path,
+        *,
+        managed_root: str,
     ) -> None:
+        self._managed_root = managed_root
         if len(jobs) > 16:
             raise ValueError("geometry job catalog exceeds the bounded campaign size")
         self._definition = SearchDefinition.model_validate_json(definition.model_dump_json())
@@ -188,7 +191,9 @@ class MultiGeometryProvider:
         ):
             if not _read_op_artifact(ref.path, ref.sha256, limit=limit):
                 raise ValueError("owned geometry source receipt is empty")
-        manifest, program, callback = prepare_prelayout_edit_program(registration, plan, binding)
+        manifest, program, callback = prepare_prelayout_edit_program(
+            registration, plan, binding, managed_root=self._managed_root
+        )
         scope = MultiGeometryScope(
             enrollment=enrollment,
             registration_sha256=canonical_digest(registration),

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -26,7 +27,7 @@ def test_policy_pins_existing_results_and_two_ac_points() -> None:
     assert policy["frequencies_hz"] == [1000, 10000]
     assert policy["spectre_attempt_count_before"] == 4
     for name, path in ac.LOCAL_FILES.items():
-        assert ac._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/analog-power-v1"
 RUNTIME = ROOT + "/analog-power-v1"
 JOB_ID = "f154d798-0f7f-47d6-9323-6b046394eef6"

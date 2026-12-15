@@ -270,7 +270,10 @@ def test_saved_and_detached_contract_rejects_sibling_and_receipt_changes():
 
 def test_phase_packet_pins_both_callbacks_and_owned_append_view():
     registration, _, _, plan, binding, *_ = fixture()
-    packet, skill, callback = prepare_prelayout_edit_program(registration, plan, binding)
+    packet, skill, callback = prepare_prelayout_edit_program(
+        registration, plan, binding, managed_root="/vm/work/.cadence_mcp"
+    )
+    assert b"/vm/work/.cadence_mcp/native-mcp-v1-jobs/" in skill
     assert packet.edit_source_sha256 == digest(skill)
     assert packet.callback_source_sha256 == digest(callback)
     assert (
@@ -283,7 +286,10 @@ def test_phase_packet_pins_both_callbacks_and_owned_append_view():
     assert b"dbSave(" not in skill and b"dbOpenCellView" not in skill
     with pytest.raises(ValueError, match="independent owned view"):
         prepare_prelayout_edit_program(
-            registration, plan, binding.model_copy(update={"owned_library": "Original"})
+            registration,
+            plan,
+            binding.model_copy(update={"owned_library": "Original"}),
+            managed_root="/vm/work/.cadence_mcp",
         )
 
 

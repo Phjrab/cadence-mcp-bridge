@@ -77,11 +77,16 @@ def receipt(kind: str, fresh: bool = True) -> dict[str, Any]:
     }[kind]()
     if fresh:
         for index, counter in enumerate(counters(value), start=1):
-            counter.update(campaign_id=CAMPAIGN, count=index,
-                           result_reserved_bytes=index * 65536, policy={
-                "campaign_id": CAMPAIGN, "attempt_ceiling": 10,
-                "result_ceiling_bytes": 1024**2,
-            })
+            counter.update(
+                campaign_id=CAMPAIGN,
+                count=index,
+                result_reserved_bytes=index * 65536,
+                policy={
+                    "campaign_id": CAMPAIGN,
+                    "attempt_ceiling": 10,
+                    "result_ceiling_bytes": 1024**2,
+                },
+            )
         if kind == "power":
             value["counter"]["policy"].update(attempt_ceiling=2, result_ceiling_bytes=131072)
     return value
@@ -92,8 +97,10 @@ def test_production_models_preserve_legacy_shape_and_fresh_policy(kind: str) -> 
     old = receipt(kind, fresh=False)
     legacy = MODELS[kind].model_validate_json(json.dumps(old))
     assert counters(legacy.model_dump(mode="json")) == counters(old)
-    assert all(set(counter) == {"campaign_id", "count", "result_reserved_bytes"}
-               for counter in counters(old))
+    assert all(
+        set(counter) == {"campaign_id", "count", "result_reserved_bytes"}
+        for counter in counters(old)
+    )
     fresh = receipt(kind)
     result = MODELS[kind].model_validate_json(json.dumps(fresh))
     assert counters(result.model_dump(mode="json")) == counters(fresh)
@@ -126,7 +133,8 @@ def test_real_consumer_models_reject_unbound_and_exceeded_policies(kind: str, ch
 @pytest.mark.parametrize("kind", ["bandwidth", "bias", "slew", "offset"])
 @pytest.mark.parametrize("change", ["legacy", "campaign", "policy"])
 def test_composite_receipts_cannot_mix_domains_or_registered_policies(
-    kind: str, change: str,
+    kind: str,
+    change: str,
 ) -> None:
     value = receipt(kind)
     counter = counters(value)[-1]
@@ -145,7 +153,9 @@ def test_composite_receipts_cannot_mix_domains_or_registered_policies(
 @pytest.mark.parametrize("kind", ["power", "bandwidth", "slew", "offset", "amplifier"])
 @pytest.mark.parametrize("valid", [True, False])
 async def test_fixed_ssh_result_consumers_validate_fresh_receipts(
-    kind: str, valid: bool, monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    valid: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from cadence_mcp_bridge.bandwidth_study import REFERENCE_OPERATION as bandwidth_operation
     from cadence_mcp_bridge.offset_study import REFERENCE_OPERATION as offset_operation
@@ -158,7 +168,7 @@ async def test_fixed_ssh_result_consumers_validate_fresh_receipts(
     calls: list[tuple[Any, ...]] = []
     # Parser-only fixture never invokes a client executable on either host OS.
     monkeypatch.setattr("cadence_mcp_bridge.ssh_backend.shutil.which", lambda _name: "ssh.exe")
-    backend = OpenSshBackend(BridgeConfig())
+    backend = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
 
     def invoke(*args: Any) -> str:
         calls.append(args)
@@ -186,10 +196,17 @@ async def test_fixed_ssh_result_consumers_validate_fresh_receipts(
 @pytest.mark.parametrize("consumed", [False, True])
 async def test_storage_supervisor_and_sdk_report_registered_lower_ceiling(consumed: bool) -> None:
     raw = snapshot(storage_artifact(1, "EVIDENCE_REQUIRED")).model_dump(mode="json")
-    raw.update(contract_version=2, spectre_attempts=1 if consumed else 0,
-               reserved_result_bytes=65536 if consumed else 0, result_ceiling_bytes=131072,
-               ledger_policy={"campaign_id": CAMPAIGN, "attempt_ceiling": 2,
-                              "result_ceiling_bytes": 131072})
+    raw.update(
+        contract_version=2,
+        spectre_attempts=1 if consumed else 0,
+        reserved_result_bytes=65536 if consumed else 0,
+        result_ceiling_bytes=131072,
+        ledger_policy={
+            "campaign_id": CAMPAIGN,
+            "attempt_ceiling": 2,
+            "result_ceiling_bytes": 131072,
+        },
+    )
     value = StorageSnapshot.model_validate_json(json.dumps(raw))
     value = value.model_copy(update={"snapshot_id": snapshot_digest(value)})
     backend = Backend(value)
@@ -205,11 +222,12 @@ async def test_storage_supervisor_and_sdk_report_registered_lower_ceiling(consum
     assert backend.executions == 0
 
 
-
 def retained_receipt(kind: str) -> dict[str, Any]:
     value = receipt(kind, fresh=False)
     policy = RetainedResourcePolicy(
-        campaign_id="AUTO-PHASE-01", attempt_ceiling=500, result_ceiling_bytes=16 * 1024**3,
+        campaign_id="AUTO-PHASE-01",
+        attempt_ceiling=500,
+        result_ceiling_bytes=16 * 1024**3,
         policy_sha256="1625e131118a0c0b4ff466c567d8a79bcb050dbf798505c23685e7b5604adac0",
     ).model_dump()
     for counter in counters(value):
@@ -263,9 +281,13 @@ def test_retained_and_legacy_observations_cannot_splice_in_one_receipt(kind: str
 @pytest.mark.asyncio
 async def test_registered_v3_storage_supervisor_sdk_keep_vm_ceiling_and_consumption() -> None:
     raw = snapshot(storage_artifact(1, "EVIDENCE_REQUIRED")).model_dump(mode="json")
-    raw.update(contract_version=3, spectre_attempts=102, reserved_result_bytes=12483297280,
-               result_ceiling_bytes=16 * 1024**3,
-               ledger_policy=retained_receipt("power")["counter"]["policy"])
+    raw.update(
+        contract_version=3,
+        spectre_attempts=102,
+        reserved_result_bytes=12483297280,
+        result_ceiling_bytes=16 * 1024**3,
+        ledger_policy=retained_receipt("power")["counter"]["policy"],
+    )
     value = StorageSnapshot.model_validate_json(json.dumps(raw))
     value = value.model_copy(update={"snapshot_id": snapshot_digest(value)})
     backend = Backend(value)
@@ -284,9 +306,12 @@ async def test_registered_v3_storage_supervisor_sdk_keep_vm_ceiling_and_consumpt
 
 def test_retained_storage_policy_cannot_be_used_as_fresh_or_implicit_legacy() -> None:
     raw = snapshot().model_dump(mode="json")
-    raw.update(spectre_attempts=102, reserved_result_bytes=12483297280,
-               result_ceiling_bytes=16 * 1024**3,
-               ledger_policy=retained_receipt("power")["counter"]["policy"])
+    raw.update(
+        spectre_attempts=102,
+        reserved_result_bytes=12483297280,
+        result_ceiling_bytes=16 * 1024**3,
+        ledger_policy=retained_receipt("power")["counter"]["policy"],
+    )
     for version in (1, 2):
         raw["contract_version"] = version
         with pytest.raises(ValidationError):
@@ -295,6 +320,7 @@ def test_retained_storage_policy_cannot_be_used_as_fresh_or_implicit_legacy() ->
     raw["ledger_policy"]["policy_sha256"] = "0" * 64
     with pytest.raises(ValidationError):
         StorageSnapshot.model_validate_json(json.dumps(raw))
+
 
 @pytest.mark.parametrize("kind", ["power", "bandwidth", "bias", "slew", "offset", "amplifier"])
 def test_fresh_result_cannot_claim_zero_unadmitted_observation(kind: str) -> None:
@@ -307,7 +333,8 @@ def test_fresh_result_cannot_claim_zero_unadmitted_observation(kind: str) -> Non
 @pytest.mark.parametrize("kind", ["bandwidth", "bias", "slew", "offset"])
 @pytest.mark.parametrize("change", ["skip-count", "same-bytes", "decreased-bytes"])
 def test_fresh_composite_results_require_consecutive_increasing_reservations(
-    kind: str, change: str,
+    kind: str,
+    change: str,
 ) -> None:
     value = receipt(kind)
     first, second = counters(value)[:2]

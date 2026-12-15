@@ -169,7 +169,7 @@ def packet(tmp_path, monkeypatch):
         layout_manifest_sha256="1" * 64,
         worker_sha256="2" * 64,
         valid_until_unix=int(time.time()) + 120,
-        phase_sha256=service._sha((package / "_pmos_default_phase.py").read_bytes()),
+        phase_sha256=service._sha(service._phase_asset(context)),
         skill_sha256=service._sha((package / "_pmos_default_reopen.ocn").read_bytes()),
         service_sha256=service._sha(Path(service.__file__).read_bytes()),
         qualification=qualification.model_dump(mode="json"),

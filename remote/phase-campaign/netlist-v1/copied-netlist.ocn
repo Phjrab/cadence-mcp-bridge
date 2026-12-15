@@ -1,7 +1,7 @@
 ; Fixed OCEAN netlist of the already verified work copy. No simulation.
 ; The startup project directory must be set before simulator().
 envSetVal("asimenv.startup" "projectDir" 'string
-  "/home/buet/cds_work/.cadence_mcp/wp14-copied-netlist-v1/project")
+  "@VM_WORK_ROOT@/.cadence_mcp/wp14-copied-netlist-v1/project")
 simulator('spectre)
 design("MCP_WorkLib" "WP14_AUTO_PHASE_01_TB2" "schematic" "r")
 createNetlist(?recreateAll t ?display nil)

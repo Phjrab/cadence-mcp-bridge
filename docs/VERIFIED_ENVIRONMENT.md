@@ -77,22 +77,22 @@ Date: 2026-08-28
 ## Guest
 
 - Hostname: `cadence`
-- User: `buet`
+- User: `<VM_USER>`
 - Address: `192.168.85.128`
 - OS: CentOS release 6.5 (Final)
 - Architecture: i686
 - Shell: `/bin/bash`
 - Python: 2.6.6
-- Work root: `/home/buet/cds_work`
+- Work root: `<VM_WORK_ROOT>`
 
 ## Cadence
 
-- Virtuoso executable: `/home/buet/cadence/IC615/tools/dfII/bin/virtuoso`
+- Virtuoso executable: `<VIRTUOSO_PATH>`
 - Virtuoso version: `IC6.1.5.500.15`
-- Spectre executable: `/home/buet/cadence/MMSIM121/tools/bin/spectre`
+- Spectre executable: `<SPECTRE_PATH>`
 - Spectre version: `12.1.0.347.isr3`
-- OCEAN executable: `/home/buet/cadence/IC615/tools/dfII/bin/ocean`
-- lmutil executable: `/home/buet/cadence/IC615/tools/bin/lmutil`
+- OCEAN executable: `<OCEAN_PATH>`
+- lmutil executable: `<LICENSE_TOOL_PATH>`
 - `CDS_LIC_FILE`: set; value intentionally not recorded
 
 ## Network and SSH evidence

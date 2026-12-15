@@ -212,7 +212,7 @@ async def test_fail_closed_before_receipt_read(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["valid", "operation", "root", "private-error", "schema"])
 async def test_fixed_result_transport_privacy(monkeypatch: pytest.MonkeyPatch, case: str) -> None:
-    b = OpenSshBackend(BridgeConfig())
+    b = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
     calls = []
 
     def invoke(*args: Any) -> str:
@@ -226,9 +226,7 @@ async def test_fixed_result_transport_privacy(monkeypatch: pytest.MonkeyPatch, c
         b._config = BridgeConfig(remote_root="/wrong", runner_path="/wrong/bin/cadence-runner")
     if case == "valid":
         assert await b.offset_study_result(REFERENCE_OPERATION) == artifact()
-        assert calls == [
-            ("/home/buet/cds_work/.cadence_mcp/phase-campaign/offset-read-v1/run.sh", "result")
-        ]
+        assert calls == [("/vm/work/.cadence_mcp/phase-campaign/offset-read-v1/run.sh", "result")]
     else:
         with pytest.raises((InvalidInputError, RemoteFailureError)) as exc:
             await b.offset_study_result(

@@ -19,14 +19,14 @@ except NameError:  # pragma: no cover - Python 3 test compatibility
 
 PROFILE_ID = "actual-differential-amplifier-tb2-transient"
 PROFILE_PATH = (
-    "/home/buet/cds_work/.cadence_mcp/profiles/"
+    "@VM_WORK_ROOT@/.cadence_mcp/profiles/"
     "actual-differential-amplifier-tb2-transient/profile.json"
 )
 SOURCE_NETLIST = (
-    "/home/buet/simulation/Differential_Amplifier_TB2/spectre/schematic/netlist/netlist"
+    "@REF_INPUT@"
 )
-STATE_PATH = "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
-JOBS_ROOT = "/home/buet/cds_work/.cadence_mcp/jobs"
+STATE_PATH = "@REF_STATE@"
+JOBS_ROOT = "@VM_WORK_ROOT@/.cadence_mcp/jobs"
 PARAMETERS = ("VBIASN", "VBIASP")
 MAX_SOURCE_BYTES = 10 * 1024 * 1024
 MAX_JSON_BYTES = 64 * 1024

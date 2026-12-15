@@ -15,7 +15,7 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/native-mcp-v2"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v2"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/native-mcp-v2"
 LIMIT = ROOT / "docs/policy/PHASE_SPECTRE_LIMIT_V3.json"
 LIMIT_SHA = "b534b0ade1d17c75cfa711911feca6b8625f2662dde91c621a60fb1fa43d9a8b"
 POLICY = ROOT / "docs/policy/NATIVE_MCP_V2.json"
@@ -163,6 +163,8 @@ def deploy() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in ("deploy", "postflight"):
             raise ValueError("fixed budget adapter action required")

@@ -108,8 +108,8 @@ _OTA_SKILL_SHA256 = "9ed25ec92700c9b323ecabbd0e0e2ccea2323b1009fdb8a1fa6c53081be
 _LEGACY_MAIN_SUFFIX = b'if __name__ == "__main__":\n    main()\n'
 _OTA_MAIN_SUFFIX = b'if __name__ == "__main__":\n    ota_main()\n'
 _OTA_V2_MAIN_SUFFIX = b'if __name__ == "__main__":\n    ota_v2_main()\n'
-_OTA_V1_RUNTIME_SHA256 = "d25f179ad7f4f996b75623c3367391d425638a16c9f2eec90a48629a3a93bd4d"
-_OTA_V2_SKILL_SHA256 = "0614facc5c2e6779b60cc1659e6a52b1e51f7b67d4425c9cfd271bf3df3f144f"
+_OTA_V1_RUNTIME_SHA256 = "a56590a4a04bfedb7ddace4f7f6276ad2bb688edcd64f992535a92d973330097"
+_OTA_V2_SKILL_SHA256 = "b7ea5ceb3cd52d7a3d8dc280adbc44d15e7cd60aecd77eeb0b22d10faef3d7dc"
 
 
 class _SizingEnrollment(VariableModel):
@@ -254,25 +254,32 @@ def _asset(raw: bytes, digest: str, *, max_bytes: int = 65_536) -> bytes:
     return raw
 
 
-def _ota_supervisor(version: Literal[1, 2]) -> tuple[str, bytes, bytes]:
+def _ota_supervisor(version: Literal[1, 2], *, workspace_root: str) -> tuple[str, bytes, bytes]:
     package = files("cadence_mcp_bridge")
+    from cadence_mcp_bridge.operator_locations import vm_directory
+
+    workspace = vm_directory(workspace_root).encode("ascii")
     legacy = _asset(package.joinpath(_ASSET).read_bytes(), _OTA_BASE_SHA256)
     _require(legacy.endswith(_LEGACY_MAIN_SUFFIX), "registered_ota_mos_sizing_entry")
     skill = _asset(package.joinpath(_OTA_SKILL_ASSET).read_bytes(), _OTA_SKILL_SHA256)
-    runtime = package.joinpath(_OTA_RUNTIME_ASSET).read_bytes()
+    runtime = _asset(
+        package.joinpath(_OTA_RUNTIME_ASSET).read_bytes(), _OTA_V1_RUNTIME_SHA256
+    ).replace(b"@VM_WORK_ROOT@", workspace)
     legacy_body = legacy[: -len(_LEGACY_MAIN_SUFFIX)]
     if version == 2:
         v2_skill = _asset(
             package.joinpath(_OTA_V2_SKILL_ASSET).read_bytes(),
             _OTA_V2_SKILL_SHA256,
             max_bytes=32_768,
+        ).replace(b"@VM_WORK_ROOT@", workspace)
+        support = _canonical(
+            {
+                "OTA_LEGACY_SOURCE": _encode(legacy_body),
+                "OTA_SKILL_SOURCE": _encode(skill),
+                "OTA_V1_RUNTIME_SOURCE": _encode(runtime),
+                "OTA_V2_SKILL_SOURCE": _encode(v2_skill),
+            }
         )
-        support = _canonical({
-            "OTA_LEGACY_SOURCE": _encode(legacy_body),
-            "OTA_SKILL_SOURCE": _encode(skill),
-            "OTA_V1_RUNTIME_SOURCE": _encode(_asset(runtime, _OTA_V1_RUNTIME_SHA256)),
-            "OTA_V2_SKILL_SOURCE": _encode(v2_skill),
-        })
         sources = (
             "import base64,hashlib,json,sys\n"
             "if __name__ == '__main__':\n"
@@ -283,14 +290,22 @@ def _ota_supervisor(version: Literal[1, 2]) -> tuple[str, bytes, bytes]:
             "        globals()[name]=base64.b64decode(value.encode('ascii'))\n"
         ).encode("ascii")
         asset = _OTA_V2_RUNTIME_ASSET
-        runtime = package.joinpath(asset).read_bytes()
+        # The embedded verifier must attest the rendered assets. Only the
+        # package-pinned templates and the registered workspace enter them.
+        runtime = (
+            package.joinpath(asset)
+            .read_bytes()
+            .replace(b"@VM_WORK_ROOT@", workspace)
+            .replace(_OTA_V1_RUNTIME_SHA256.encode("ascii"), _sha(runtime).encode("ascii"))
+            .replace(_OTA_V2_SKILL_SHA256.encode("ascii"), _sha(v2_skill).encode("ascii"))
+        )
         entry = _OTA_V2_MAIN_SUFFIX
     else:
         support = b""
         asset = _OTA_RUNTIME_ASSET
         entry = _OTA_MAIN_SUFFIX
-        sources = (
-            f"OTA_LEGACY_SOURCE = {legacy_body!r}\nOTA_SKILL_SOURCE = {skill!r}\n".encode("ascii")
+        sources = f"OTA_LEGACY_SOURCE = {legacy_body!r}\nOTA_SKILL_SOURCE = {skill!r}\n".encode(
+            "ascii"
         )
     supervisor = b"\n".join((sources, runtime))
     _require(
@@ -302,14 +317,17 @@ def _ota_supervisor(version: Literal[1, 2]) -> tuple[str, bytes, bytes]:
     return asset, supervisor, support
 
 
-def ota_mos_sizing_supervisor(*, version: Literal[1, 2] = 1) -> bytes:
+def ota_mos_sizing_supervisor(*, workspace_root: str, version: Literal[1, 2] = 1) -> bytes:
     """Assemble the enrolled OTA supervisor from fixed installed sources."""
-    return _ota_supervisor(version)[1]
+    return _ota_supervisor(version, workspace_root=workspace_root)[1]
 
 
-def _guest_asset(reg: _SizingEnrollment) -> tuple[str, bytes, bytes]:
+def _guest_asset(reg: _SizingEnrollment, context: ExecutionContext) -> tuple[str, bytes, bytes]:
     if reg.route == _OTA_ROUTE:
-        name, program, support = _ota_supervisor(2 if reg.schema_version == 6 else 1)
+        name, program, support = _ota_supervisor(
+            2 if reg.schema_version == 6 else 1,
+            workspace_root=context.contracts.environment.paths.workspace_root,
+        )
         return name, _asset(program, reg.guest_sha256, max_bytes=_OTA_SUPERVISOR_LIMIT), support
     return (
         _ASSET,
@@ -402,6 +420,20 @@ class _SizingPhaseProvider(_RegisteredMosPhaseProvider):
                 "registered_ota_dual_hnl_enrollment",
             )
             qualified = scope.route_qualification.model_dump(mode="json")
+            # Verify the exact root first. The host safety verifier is imported
+            # from the template. Recreate its prefix on a copy only after that
+            # check; the native packet always carries the original pinned bytes.
+            from cadence_mcp_bridge.operator_locations import vm_directory
+
+            workspace = vm_directory(self._context.contracts.environment.paths.workspace_root)
+            state = safety_document.get("source_ade_path")
+            _require(
+                isinstance(state, str) and state.startswith(workspace + "/"),
+                "registered_ota_safety_workspace",
+            )
+            safety_document = dict(
+                safety_document, source_ade_path="@VM_WORK_ROOT@" + str(state)[len(workspace) :]
+            )
             if reg.schema_version == 6:
                 from cadence_mcp_bridge._ota_mos_candidate_v2_runtime import verify_clean_safety
 
@@ -411,7 +443,7 @@ class _SizingPhaseProvider(_RegisteredMosPhaseProvider):
 
                 verify_safety(safety_document, qualified, guest_contract)  # type: ignore[no-untyped-call]
         package = files("cadence_mcp_bridge")
-        guest_name, guest, guest_support = _guest_asset(reg)
+        guest_name, guest, guest_support = _guest_asset(reg, self._context)
         support = _asset(
             package.joinpath("_amp_pm0_default_phase.py").read_bytes(), reg.support_sha256
         )
@@ -446,8 +478,7 @@ class _SizingPhaseProvider(_RegisteredMosPhaseProvider):
                 "import hashlib\n"
             )
         bootstrap = shlex.quote(
-            imports
-            + f"fixed=sys.stdin.read({len(guest)})\n"
+            imports + f"fixed=sys.stdin.read({len(guest)})\n"
             f"if hashlib.sha256(fixed.encode('ascii')).hexdigest()!='{reg.guest_sha256}':"
             " raise ValueError('MOS asset')\n"
             f"eval(compile(fixed,'{guest_name}','exec'))"
@@ -472,7 +503,8 @@ class _SizingPhaseProvider(_RegisteredMosPhaseProvider):
     ) -> RetainedMosEdit:
         if self._enrollment.schema_version == 6:
             terminal, _, _, _ = read_ota_dual_hnl(
-                raw, previous_receipt_sha256,
+                raw,
+                previous_receipt_sha256,
                 managed_root=self._context.contracts.environment.paths.managed_root,
             )
             raw = _canonical(terminal.model_dump(mode="json"))
@@ -524,7 +556,7 @@ class RegisteredMosSizing:
             renderer_pin = guest_contract.SIZING_RENDERER_SHA256
         child_name, child_pin = _hash_child_asset(reg)
         _asset(package.joinpath(renderer_name).read_bytes(), reg.renderer_sha256)
-        _guest_asset(reg)
+        _guest_asset(reg, context)
         _require(
             (reg.route == _OTA_ROUTE or reg.route == guest_contract.SIZING_ROUTE)
             and reg.renderer_sha256 == renderer_pin
@@ -775,7 +807,8 @@ class RegisteredMosSizing:
         return status
 
     def lookup_evidence(
-        self, request: PmosDefaultChangeRequest,
+        self,
+        request: PmosDefaultChangeRequest,
     ) -> tuple[MosSizingLookup, RetainedMosSizingEvidence | None]:
         _, directory = self._slot(request.operation_id)
         claim = directory / _CLAIM

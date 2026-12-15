@@ -6,6 +6,7 @@ import re
 from decimal import Decimal
 
 from cadence_mcp_bridge.generic_schematic_display import prepare_sheet
+from cadence_mcp_bridge.operator_locations import design_library_name
 from cadence_mcp_bridge.research_circuit import (
     Child,
     Instance,
@@ -16,9 +17,9 @@ from cadence_mcp_bridge.research_circuit import (
 )
 
 
-def _device(i: Instance) -> tuple[str, str, dict[str, str]]:
+def _device(i: Instance, design_library: str | None) -> tuple[str, str, dict[str, str]]:
     if isinstance(i, Child):
-        return "SigmaDeltaADC", i.circuit, {}
+        return design_library_name(design_library), i.circuit, {}
     if isinstance(i, Mos):
         g = i.geometry
         if g.generation_observation is None or i.spectre is None:
@@ -65,7 +66,9 @@ def _scalar(token: str) -> Decimal:
     return Decimal(match[1]).scaleb(scale[match[2]])
 
 
-def expected_rows(definition: ResearchCircuit) -> dict[tuple[str, ...], tuple[str, ...]]:
+def expected_rows(
+    definition: ResearchCircuit, *, design_library: str | None
+) -> dict[tuple[str, ...], tuple[str, ...]]:
     rows: dict[tuple[str, ...], tuple[str, ...]] = {}
     for declared in definition.circuits:
         cell = prepare_sheet(declared).cell
@@ -83,7 +86,7 @@ def expected_rows(definition: ResearchCircuit) -> dict[tuple[str, ...], tuple[st
                     pin.origin.y,
                 )
         for inst in cell.instances:
-            lib, master, props = _device(inst)
+            lib, master, props = _device(inst, design_library)
             at = inst.placement
             rows["INSTANCE", name, inst.name] = (
                 lib,
@@ -100,11 +103,13 @@ def expected_rows(definition: ResearchCircuit) -> dict[tuple[str, ...], tuple[st
     return rows
 
 
-def verify_readback(definition: ResearchCircuit, operation_id: str, raw: bytes) -> None:
+def verify_readback(
+    definition: ResearchCircuit, operation_id: str, raw: bytes, *, design_library: str | None
+) -> None:
     lines = raw.decode("ascii").splitlines()
     if len(lines) < 3 or lines[0] != "GENERIC_READBACK|" + operation_id or lines[-1] != "COMPLETE":
         raise ValueError("incomplete native OA readback")
-    remaining = expected_rows(definition)
+    remaining = expected_rows(definition, design_library=design_library)
     for line in lines[1:-1]:
         fields = tuple(line.split("|"))
         tag = fields[0]
