@@ -1,25 +1,66 @@
 """Independent integer-coordinate oracles for the additive layout contract."""
 
 import json
+from pathlib import Path
 
+import jsonschema
 import pytest
 from layout_v2_fixtures import approved, baseline
 
 from cadence_mcp_bridge import _layout_worker as worker
+from cadence_mcp_bridge.__main__ import main
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import LayoutPlanRequest
+from cadence_mcp_bridge.layout_rules import read_rule_pack
 from cadence_mcp_bridge.layout_v2_engine import (
     check_inventory,
     compute_diff_v2,
     forecast_v2,
     validate_plan_v2,
 )
-from cadence_mcp_bridge.layout_v2_models import LayoutPlanRequestV2, LayoutSnapshotV2
+from cadence_mcp_bridge.layout_v2_models import (
+    GeometryCatalog,
+    LayoutPlanRequestV2,
+    LayoutSnapshotV2,
+)
 
 
 def coords(box):
     a, b = box.lower_left, box.upper_right
     return a.x, a.y, b.x, b.y
+
+
+def test_documented_geometry_preview_requires_no_provider(capsys):
+    docs = Path(__file__).resolve().parents[2] / "docs"
+    examples = docs / "examples" / "layout"
+    schema = json.loads((docs / "schemas" / "layout-geometry-catalog-v2.schema.json").read_bytes())
+    assert main(["layout", "schema", "--action", "geometry-catalog"]) == 0
+    assert json.loads(capsys.readouterr().out) == GeometryCatalog.model_json_schema() == schema
+    raw = (examples / "synthetic-geometry-catalog-v2.json").read_bytes()
+    jsonschema.validate(json.loads(raw), schema)
+    catalog = GeometryCatalog.model_validate_json(raw)
+    before = LayoutSnapshotV2.model_validate_json(
+        (examples / "synthetic-geometry-baseline-v2.json").read_bytes()
+    )
+    request = LayoutPlanRequestV2.model_validate_json(
+        (examples / "synthetic-geometry-request-v2.json").read_bytes()
+    )
+    pack, digest = read_rule_pack(
+        examples / "synthetic-rule-pack-v1.json", catalog.rule_pack_sha256
+    )
+    assert before.provenance == "synthetic_fixture"
+    assert pack.provenance == "synthetic_placeholder"
+    catalog.check(pack, digest, request.binding)
+    plan, predicted = forecast_v2(before, request, pack, catalog)
+    assert predicted.provenance == "plan_prediction"
+    assert plan.preview.created == 3
+    assert plan.plan_sha256 == "27fa8a248e6abfa3655eca2c3cb5fac14fc0d93408c1c776e93e77a948c9da6e"
+    assert {c.object_id for c in plan.preview.predicted_diff.changes} == {
+        "joint",
+        "placed",
+        "track",
+    }
+    assert validate_plan_v2(before, approved(plan), pack, catalog) == predicted
 
 
 def test_exact_synthetic_coordinates_hash_and_diff():

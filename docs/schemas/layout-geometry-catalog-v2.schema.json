@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "LayerPurpose": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layer",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Purpose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer",
+        "purpose"
+      ],
+      "title": "LayerPurpose",
+      "type": "object"
+    },
+    "LayoutBBox": {
+      "additionalProperties": false,
+      "properties": {
+        "lower_left": {
+          "$ref": "#/$defs/LayoutPoint"
+        },
+        "upper_right": {
+          "$ref": "#/$defs/LayoutPoint"
+        }
+      },
+      "required": [
+        "lower_left",
+        "upper_right"
+      ],
+      "title": "LayoutBBox",
+      "type": "object"
+    },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "LayoutPoint",
+      "type": "object"
+    },
+    "ObservedPCell": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Cell",
+          "type": "string"
+        },
+        "library": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Library",
+          "type": "string"
+        },
+        "master_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Master Id",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/PCellParameter"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "master_id",
+        "library",
+        "cell",
+        "parameters"
+      ],
+      "title": "ObservedPCell",
+      "type": "object"
+    },
+    "ObservedVia": {
+      "additionalProperties": false,
+      "description": "A single unmodified default via, in its observed R0 frame.",
+      "properties": {
+        "bbox_dbu": {
+          "$ref": "#/$defs/LayoutBBox"
+        },
+        "definition": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Definition",
+          "type": "string"
+        },
+        "lower": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "upper": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "via_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Via Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "via_id",
+        "definition",
+        "lower",
+        "upper",
+        "bbox_dbu"
+      ],
+      "title": "ObservedVia",
+      "type": "object"
+    },
+    "PCellParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "value_type": {
+          "enum": [
+            "int",
+            "float"
+          ],
+          "title": "Value Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value_type"
+      ],
+      "title": "PCellParameter",
+      "type": "object"
+    },
+    "ParameterValue": {
+      "additionalProperties": false,
+      "description": "Exact SI numeric text, before any layout callback. No expressions or unit suffixes.",
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 48,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "value_type": {
+          "enum": [
+            "int",
+            "float"
+          ],
+          "title": "Value Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value_type",
+        "value"
+      ],
+      "title": "ParameterValue",
+      "type": "object"
+    },
+    "RouteWidth": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layer",
+          "type": "string"
+        },
+        "minimum_dbu": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Minimum Dbu",
+          "type": "integer"
+        },
+        "purpose": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Purpose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer",
+        "purpose",
+        "minimum_dbu"
+      ],
+      "title": "RouteWidth",
+      "type": "object"
+    },
+    "SchematicCDF": {
+      "additionalProperties": false,
+      "description": "One observed footprint for exactly this protected schematic instance and CDF.",
+      "properties": {
+        "bbox_dbu": {
+          "$ref": "#/$defs/LayoutBBox"
+        },
+        "effective_cdf": {
+          "items": {
+            "$ref": "#/$defs/ParameterValue"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Effective Cdf",
+          "type": "array"
+        },
+        "master": {
+          "$ref": "#/$defs/ObservedPCell"
+        },
+        "schematic_instance_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Schematic Instance Id",
+          "type": "string"
+        },
+        "schematic_name": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Schematic Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schematic_instance_id",
+        "schematic_name",
+        "master",
+        "effective_cdf",
+        "bbox_dbu"
+      ],
+      "title": "SchematicCDF",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Operator-only projection, sealed into the fixed registration, never a caller option.",
+  "properties": {
+    "design_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "title": "Design Id",
+      "type": "string"
+    },
+    "placements": {
+      "items": {
+        "$ref": "#/$defs/SchematicCDF"
+      },
+      "maxItems": 128,
+      "title": "Placements",
+      "type": "array"
+    },
+    "rule_pack_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Rule Pack Sha256",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 2,
+      "default": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "schematic_cell": {
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+      "title": "Schematic Cell",
+      "type": "string"
+    },
+    "schematic_library": {
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+      "title": "Schematic Library",
+      "type": "string"
+    },
+    "schematic_tree_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Schematic Tree Sha256",
+      "type": "string"
+    },
+    "source_baseline_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Baseline Sha256",
+      "type": "string"
+    },
+    "vias": {
+      "items": {
+        "$ref": "#/$defs/ObservedVia"
+      },
+      "maxItems": 128,
+      "title": "Vias",
+      "type": "array"
+    },
+    "widths": {
+      "items": {
+        "$ref": "#/$defs/RouteWidth"
+      },
+      "maxItems": 256,
+      "title": "Widths",
+      "type": "array"
+    },
+    "workspace_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "title": "Workspace Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "workspace_id",
+    "design_id",
+    "source_baseline_sha256",
+    "rule_pack_sha256",
+    "schematic_library",
+    "schematic_cell",
+    "schematic_tree_sha256",
+    "placements",
+    "vias",
+    "widths"
+  ],
+  "title": "GeometryCatalog",
+  "type": "object"
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "workspace_id": "fixture-work",
+  "design_id": "fixture-design",
+  "source_baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "rule_pack_sha256": "c27f4d5505f9f7a8d37494785c597b94ebab85cfb38845a16673d04212bd64eb",
+  "schematic_library": "Design",
+  "schematic_cell": "ExampleSource",
+  "schematic_tree_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "placements": [
+    {
+      "schematic_instance_id": "fictional-device",
+      "schematic_name": "MockInst",
+      "master": {
+        "master_id": "toy-master",
+        "library": "PlaceholderLibrary",
+        "cell": "PlaceholderDevice",
+        "parameters": [
+          {
+            "name": "toySpan",
+            "value_type": "float"
+          },
+          {
+            "name": "toyCount",
+            "value_type": "int"
+          }
+        ]
+      },
+      "effective_cdf": [
+        {
+          "name": "toyCount",
+          "value_type": "int",
+          "value": "33"
+        },
+        {
+          "name": "toySpan",
+          "value_type": "float",
+          "value": "333.5"
+        }
+      ],
+      "bbox_dbu": {
+        "lower_left": {
+          "x": -5,
+          "y": -10
+        },
+        "upper_right": {
+          "x": 200,
+          "y": 100
+        }
+      }
+    }
+  ],
+  "vias": [
+    {
+      "via_id": "toy-link",
+      "definition": "PlaceholderLink",
+      "lower": {
+        "layer": "PlaceholderLower",
+        "purpose": "mock"
+      },
+      "upper": {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      },
+      "bbox_dbu": {
+        "lower_left": {
+          "x": -50,
+          "y": -50
+        },
+        "upper_right": {
+          "x": 50,
+          "y": 50
+        }
+      }
+    }
+  ],
+  "widths": [
+    {
+      "layer": "PlaceholderLower",
+      "purpose": "mock",
+      "minimum_dbu": 1235
+    },
+    {
+      "layer": "PlaceholderUpper",
+      "purpose": "mock",
+      "minimum_dbu": 2225
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "binding": {
+    "workspace_id": "fixture-work",
+    "design_id": "fixture-design",
+    "revision_id": "child",
+    "parent_revision_id": "parent",
+    "parent_revision_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "source_baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "source_baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "technology": {
+    "dbu_per_um": 10,
+    "manufacturing_grid_dbu": 5,
+    "allowed_layer_purposes": [
+      {
+        "layer": "PlaceholderLower",
+        "purpose": "mock"
+      },
+      {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      }
+    ],
+    "supported_orientations": [
+      "R0",
+      "R90"
+    ],
+    "provenance": "synthetic_fixture"
+  },
+  "instances": [],
+  "shapes": [],
+  "pins": [],
+  "provenance": "synthetic_fixture",
+  "owned": true,
+  "read_only": false,
+  "capabilities": {
+    "move": "not_verified",
+    "add_rect": "not_verified",
+    "add_pin": "not_verified",
+    "rotate": "unsupported",
+    "edit_path": "unsupported",
+    "delete": "unsupported",
+    "pcell_parameters": "unsupported",
+    "via": "unsupported",
+    "auto_route": "unsupported"
+  },
+  "semantic_sha256": "2aeb9d0773a5d508fb38d2e3e7377aa768c4c35060538cd386eb03cfc87ea586",
+  "geometry": {
+    "schema_version": 2,
+    "catalog_sha256": "a747e907da899f3c284b75f1a07c340797dd598375cc4006a9855f3bb3677cbb",
+    "rule_pack_sha256": "c27f4d5505f9f7a8d37494785c597b94ebab85cfb38845a16673d04212bd64eb",
+    "placements": [],
+    "vias": []
+  }
+}
