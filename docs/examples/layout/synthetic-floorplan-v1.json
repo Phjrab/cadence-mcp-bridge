@@ -1,0 +1,162 @@
+{
+  "schema": "layout-floorplan-v1",
+  "source": {
+    "workspace_id": "synthetic",
+    "design_id": "placeholder",
+    "revision_id": "toy-parent",
+    "source_baseline_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "source_layout_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "schematic_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "pdk_id": "fictional-placeholder",
+  "technology_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "rule_pack_sha256": "c27f4d5505f9f7a8d37494785c597b94ebab85cfb38845a16673d04212bd64eb",
+  "dbu_per_um": 10,
+  "manufacturing_grid_dbu": 5,
+  "outline_dbu": {
+    "lower_left": {
+      "x": 0,
+      "y": 0
+    },
+    "upper_right": {
+      "x": 40000,
+      "y": 30000
+    }
+  },
+  "metal_layers": [
+    {
+      "layer": "PlaceholderLower",
+      "purpose": "mock"
+    },
+    {
+      "layer": "PlaceholderUpper",
+      "purpose": "mock"
+    }
+  ],
+  "blocks": [
+    {
+      "block_id": "west",
+      "instances": [
+        "toy-west"
+      ],
+      "bbox_dbu": {
+        "lower_left": {
+          "x": 5000,
+          "y": 7000
+        },
+        "upper_right": {
+          "x": 17500,
+          "y": 23000
+        }
+      },
+      "orientation": "R0"
+    },
+    {
+      "block_id": "east",
+      "instances": [
+        "toy-east"
+      ],
+      "bbox_dbu": {
+        "lower_left": {
+          "x": 22500,
+          "y": 7000
+        },
+        "upper_right": {
+          "x": 35000,
+          "y": 23000
+        }
+      },
+      "orientation": "MY"
+    }
+  ],
+  "rails": [
+    {
+      "rail_id": "top-rail",
+      "role": "supply",
+      "direction": "horizontal",
+      "metal": {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      },
+      "bbox_dbu": {
+        "lower_left": {
+          "x": 0,
+          "y": 26000
+        },
+        "upper_right": {
+          "x": 40000,
+          "y": 29000
+        }
+      }
+    },
+    {
+      "rail_id": "bottom-rail",
+      "role": "ground",
+      "direction": "horizontal",
+      "metal": {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      },
+      "bbox_dbu": {
+        "lower_left": {
+          "x": 0,
+          "y": 1000
+        },
+        "upper_right": {
+          "x": 40000,
+          "y": 4000
+        }
+      }
+    }
+  ],
+  "pins": [
+    {
+      "name": "PlaceholderIn",
+      "block_id": "west",
+      "edge": "left",
+      "point_dbu": {
+        "x": 5000,
+        "y": 15000
+      },
+      "metal": {
+        "layer": "PlaceholderLower",
+        "purpose": "mock"
+      }
+    },
+    {
+      "name": "PlaceholderOut",
+      "block_id": "east",
+      "edge": "right",
+      "point_dbu": {
+        "x": 35000,
+        "y": 15000
+      },
+      "metal": {
+        "layer": "PlaceholderLower",
+        "purpose": "mock"
+      }
+    },
+    {
+      "name": "PlaceholderTap",
+      "edge": "top",
+      "point_dbu": {
+        "x": 20000,
+        "y": 30000
+      },
+      "metal": {
+        "layer": "PlaceholderUpper",
+        "purpose": "mock"
+      }
+    }
+  ],
+  "matching_groups": [
+    {
+      "group_id": "toy-pair",
+      "members": [
+        "toy-west",
+        "toy-east"
+      ],
+      "strategy": "mirror"
+    }
+  ]
+}

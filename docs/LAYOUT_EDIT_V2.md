@@ -35,6 +35,53 @@ For a registered operation use the same `--settings`, `--context`, `--request`
 arguments as [layout v1](LAYOUT_MCP_CLI.md). An inspect or plan against a real
 context requires authorized access. The schema commands above are offline.
 
+## Reproduce the geometry preview without a provider
+
+The [catalog schema](schemas/layout-geometry-catalog-v2.schema.json) describes
+operator input. The [catalog](examples/layout/synthetic-geometry-catalog-v2.json),
+[empty owned snapshot](examples/layout/synthetic-geometry-baseline-v2.json)
+and [plan request](examples/layout/synthetic-geometry-request-v2.json) below
+are a separate fictional example. All numbers and names are placeholders.
+The source, destination, operation ID and digests carry no operator authority.
+Use the package installed from the same source revision as these files.
+
+From the checkout root, the following Python example uses only local files.
+It does not call the registered `plan-v2` command, contact a provider, or
+create a receipt.
+
+```python
+from pathlib import Path
+
+from cadence_mcp_bridge.layout_rules import read_rule_pack
+from cadence_mcp_bridge.layout_v2_engine import forecast_v2
+from cadence_mcp_bridge.layout_v2_models import (
+    GeometryCatalog, LayoutPlanRequestV2, LayoutSnapshotV2,
+)
+
+examples = Path("docs/examples/layout")
+catalog = GeometryCatalog.model_validate_json(
+    (examples / "synthetic-geometry-catalog-v2.json").read_bytes()
+)
+before = LayoutSnapshotV2.model_validate_json(
+    (examples / "synthetic-geometry-baseline-v2.json").read_bytes()
+)
+request = LayoutPlanRequestV2.model_validate_json(
+    (examples / "synthetic-geometry-request-v2.json").read_bytes()
+)
+pack, digest = read_rule_pack(
+    examples / "synthetic-rule-pack-v1.json", catalog.rule_pack_sha256
+)
+catalog.check(pack, digest, request.binding)
+plan, predicted = forecast_v2(before, request, pack, catalog)
+print(predicted.provenance, plan.preview.created, plan.plan_sha256)
+```
+
+Expect `plan_prediction` and three proposed objects. The predicted diff
+contains the via `joint`, instance `placed` and path `track`. The plan digest
+covers the operation ID as well as the proposed edits. Keep synthetic requests
+away from registered endpoints. For a real review, start at the
+[agent workflow](LAYOUT_MCP_CLI.md#agent-workflow) with an authorized inspection.
+
 ## Operator prerequisites
 
 1. Pin an [operator-transcribed pack](LAYOUT_RULE_PACK.md), protected technology

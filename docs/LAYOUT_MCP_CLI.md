@@ -7,7 +7,35 @@ Each accepts one `request` object. Discovery works without native layout setup;
 execution requires an explicitly configured development context and C1's registered provider.
 The legacy launch cannot enable layout writes.
 
-The same operations are available from the installed CLI:
+The [v1 snapshot](contracts/MCP_LAYOUT_EDIT_V1_SNAPSHOT.json) remains the
+default layout contract. The dedicated development launch
+`serve-operator --layout-v2` adds [six v2 declarations](contracts/MCP_LAYOUT_EDIT_V2_SNAPSHOT.json)
+for `place_instance`, `add_path` and `add_via`. Use the suffix `_v2` in MCP
+and `-v2` in the CLI. Choose one registered version for the context before
+starting. See [v2 geometry and prerequisites](LAYOUT_EDIT_V2.md).
+All three new edits remain **VM unverified**.
+
+### Write prerequisites
+
+Before fork, plan, apply or select, check the private operator pack and active
+registration. This also covers v1 requests. Inspect and diff are read-only and
+can still use a valid read context without a rule pack. Tool discovery does
+not establish readiness.
+
+| Rejection | What to report and do next |
+| --- | --- |
+| `layout_rule_pack_registration_required` | Stop. Ask the operator to supply `layout_rule_pack_path`, `layout_rule_pack_sha256` and a matching provider `rule_scope`. |
+| `layout_rule_pack_hash_mismatch` | Stop. Compare the exact reviewed bytes with both pins. Never refresh a digest automatically. |
+| `layout_rule_pack_synthetic_forbidden` | Request a reviewed private transcription. Keep placeholder packs offline. |
+| `layout_rule_pack_invalid_or_unreadable` | Check the private file, schema and access locally. Omit paths and values from shared reports. |
+| Missing technology, layer, PCell, via or minimum width | Report the missing registration or observation. Never infer a value or change operator policy. |
+
+Follow the [operator guide](LAYOUT_RULE_PACK.md) for private transcription,
+review and registration. Inspecting a real provider requires separate authority.
+
+## Registered CLI operations
+
+The installed CLI supports the same six v1 operations.
 
 ```powershell
 cadence-mcp-bridge layout schema
@@ -26,7 +54,7 @@ request itself; MCP wraps that same content in `{"request": ...}`. Local file pa
 are never remote execution inputs. Environment settings may supply the existing
 `CADENCE_MCP_RUNTIME_SETTINGS_PATH` and `CADENCE_MCP_RUNTIME_CONTEXT_ID` instead.
 
-Fork to a new owned revision before planning edits. Plan accepts bounded `move`,
+After floorplan approval, fork a new owned revision before planning edits. Plan accepts bounded `move`,
 `add_rect`, and `add_pin` operations, with decimal text in micrometres. Observed
 DBU/grid/layer-purpose determine validity; unsupported or off-grid edits reject.
 Pin creation supports no optional text label yet: omit `label` or set it to `null`.
@@ -46,6 +74,69 @@ Inspect returns observed layout data. Results retain `executed`, `new_revision`,
 DRC/LVS/PEX `NOT_RUN` or `UNAVAILABLE` is not physical or circuit qualification.
 Fixture tests establish adapter behavior only. Actual VM verification is performed
 by C1 and recorded separately in the integration acceptance evidence.
+
+## Agent workflow
+
+Example request — “Inspect the registered source. Show the matched pair,
+both rails, pins and routing layers as a table. Wait for my approval before
+forking and show the placement diff before routing.”
+
+1. **Inspect.** Identify the source revision, schematic and baseline. Check
+   the registered technology, units, grid, layer-purpose policy, rules and
+   any required schematic CDF observations. Stop on missing prerequisites.
+2. **Present the floorplan.** Validate the [v1 document](schemas/layout-floorplan-v1.schema.json)
+   and show its [review table](examples/layout/synthetic-floorplan-review.md).
+   Obtain explicit user approval for that digest before requesting a fork.
+   Keep the decision and source hashes privately. Any change to the reviewed
+   floorplan or its pins requires fresh review. This is a human checkpoint.
+   A successful local check cannot grant provider permissions.
+3. **Fork.** Preserve the source and create an owned revision at a registered,
+   absent destination. Check the reopened child and retain the fork receipt.
+4. **Plan and apply.** Work in bounded batches. Present the predicted changes
+   and exact plan digest. Compare the intended geometry with the approved
+   floorplan. Apply the approved plan once. Require save, close, reopen,
+   unchanged source and an observed diff matching the preview. Use a new
+   fork for each subsequent edit. Reconcile an uncertain outcome by its
+   original ID before doing anything else.
+5. **DRC.** Require a completed run on that exact revision and review the
+   rule counts and markers. Correct a failure on a fresh fork and repeat
+   verification. Stop on a repeated unsuccessful correction.
+6. **LVS.** Only after clean DRC, compare against the pinned schematic. Review
+   mismatched nets and devices. Any repair changes the revision and requires
+   another DRC check. Halt on repeated failure or missing evidence.
+7. **Report.** Include revision and plan identifiers, observed area and units
+   if available, source preservation, deck and option digests, engine versions,
+   DRC counts, LVS outcome and open problems. Limit any claim to the
+   verified revision and exact checks. Never claim manufacturing signoff.
+
+Steps 5 and 6 currently have [offline parsers and fixed interfaces](LAYOUT_VERIFICATION.md)
+only. Stop at DRC and report unavailable checks as unexecuted. Parsing a file
+cannot change the physical status of a revision. PEX remains unavailable.
+
+### Reproduce a review offline
+
+Run these commands from the checkout with the CLI installed. They use only
+the supplied synthetic files and do not require runtime settings or access
+to an operator environment.
+
+```text
+cadence-mcp-bridge layout schema --action floorplan
+cadence-mcp-bridge layout validate-rules --file docs/examples/layout/synthetic-rule-pack-v1.json
+cadence-mcp-bridge layout validate-floorplan --file docs/examples/layout/synthetic-floorplan-v1.json --rule-pack docs/examples/layout/synthetic-rule-pack-v1.json
+cadence-mcp-bridge layout validate-floorplan --file docs/examples/layout/synthetic-floorplan-v1.json --rule-pack docs/examples/layout/synthetic-rule-pack-v1.json --format markdown
+cadence-mcp-bridge layout parse-report --context-file docs/examples/layout/reports/synthetic-assura-drc.json --file docs/examples/layout/reports/synthetic-assura-drc.txt
+```
+
+The [example floorplan](examples/layout/synthetic-floorplan-v1.json) uses integer
+DBU for the outline, block rectangles, oriented rails and boundary pins. It
+declares all metals and matching groups. Supply and ground are both required.
+The offline check verifies references, bounds, grid, block separation, rail
+direction and width, pin edges, and pack identity. A matching strategy records
+intent. The user still needs to review symmetry and routability. The summary
+contains `READY_FOR_REVIEW`, `execution_authorized: false` and a digest of the
+typed floorplan. Keep that digest separate from the raw rule pack file hash
+and the later edit plan hash. Neither the summary nor the table invokes a tool
+on a registered revision.
 
 ## Qualified instance-terminal connections
 

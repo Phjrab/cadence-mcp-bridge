@@ -13,6 +13,12 @@ from pydantic import BaseModel, ValidationError
 from cadence_mcp_bridge.config import BridgeConfig
 from cadence_mcp_bridge.errors import BridgeError, InvalidInputError
 from cadence_mcp_bridge.layout_engine import LayoutRejected
+from cadence_mcp_bridge.layout_floorplan import (
+    LayoutFloorplan,
+    read_floorplan,
+    review_markdown,
+    review_summary,
+)
 from cadence_mcp_bridge.layout_models import (
     LayoutApplyRequest,
     LayoutDiffRequest,
@@ -58,6 +64,7 @@ V2_MODELS: dict[str, type[BaseModel]] = {
 
 OFFLINE_MODELS: dict[str, type[BaseModel]] = {
     "rule-pack": LayoutRulePack,
+    "floorplan": LayoutFloorplan,
     "geometry-catalog": GeometryCatalog,
     "verification-request": LayoutCheckRequest,
     "report-context": LayoutReportContext,
@@ -74,6 +81,12 @@ def add_layout_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     schema.add_argument(
         "--action", choices=(*LAYOUT_ACTIONS, *V2_MODELS, *OFFLINE_MODELS)
     )
+    floorplan = actions.add_parser(
+        "validate-floorplan", help="Check a review proposal against its pinned local pack only."
+    )
+    floorplan.add_argument("--file", type=Path, required=True)
+    floorplan.add_argument("--rule-pack", type=Path, required=True)
+    floorplan.add_argument("--format", choices=("json", "markdown"), default="json")
     reports = actions.add_parser(
         "parse-report", help="Parse an offline, hash-bound DRC or LVS text subset. No engine runs."
     )
@@ -135,6 +148,18 @@ async def dispatch_v2(layout: LazyLayoutV2, action: str, payload: bytes) -> Base
 
 def layout_cli(arguments: argparse.Namespace) -> int:
     try:
+        if arguments.layout_action == "validate-floorplan":
+            try:
+                plan, pack = read_floorplan(arguments.file, arguments.rule_pack)
+            except LayoutRejected as exc:
+                raise InvalidInputError(
+                    "Invalid layout floorplan or rule pack", details={"reason": exc.reason}
+                ) from None
+            if arguments.format == "markdown":
+                print(review_markdown(plan, pack))
+            else:
+                print(json.dumps(review_summary(plan, pack)))
+            return 0
         if arguments.layout_action == "parse-report":
             try:
                 report = read_layout_report(arguments.context_file, arguments.file)

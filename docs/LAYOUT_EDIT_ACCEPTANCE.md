@@ -37,6 +37,32 @@ Keep private source data, local connection settings and raw OA files outside Git
 | Desktop app invocation | Pending | Actual app | Actual exposed tool | Pending | Pending | APP_NOT_TESTED | SDK result alone does not cover app |
 | DRC / LVS / PEX | Pending | Tool/deck/license not established | None | None | N/A | NOT_RUN | No physical/manufacturing signoff |
 
+## Offline evidence added on 2026-12-15
+
+This table records host-only coverage. The earlier live evidence for
+[one qualified terminal batch](LAYOUT_MCP_CLI.md#qualified-instance-terminal-connections)
+has a separate build and scope. It does not qualify a new operator bundle.
+
+| Build | Command after `python -m pytest -q` | Host result | Live work still required |
+| --- | --- | --- | --- |
+| `6aae121` | `tests/unit/test_layout_rules.py` | PASS. Placeholder input, rule provenance, scope pins and refusal before dispatch | Private pack, live technology and policy binding unverified |
+| `9153276` | `tests/unit/test_layout_v2_engine.py tests/unit/test_layout_v2_worker.py tests/unit/test_layout_v2_mcp.py` | PASS. Exact CDF, geometry, synthetic readback, immutable requests and v1/v2 discovery | PCell, path and via each need one authorized native round trip |
+| `1295514` | `tests/unit/test_layout_reports.py` | PASS. Six invented report subsets and rejection cases | Installed formats, DRC and LVS runs unverified |
+| `78c5830` | `tests/unit/test_layout_floorplan.py` | PASS. Floorplan, table, approval boundary and missing registration | Review a real floorplan before any fork |
+
+For each v2 native check, use a distinct authorized fork, keep the original
+source fingerprint and retain the full request and digest. Compare the plan
+with the independent reopened inventory and observed diff. Check typed PCell
+parameters and transformed bounds, path vertices and width, or the registered
+via and its origin, as appropriate. Repeat only the identical request to test
+receipt replay with zero added writes. A different ID must fail on a sealed
+child. Preserve unknown outcomes and reconcile them read-only.
+
+Only a separately qualified engine may supply physical verification. Start
+with clean and intentional-failure controls for each engine and option set.
+See the [handoff checklist](handoff/LAYOUT_DESIGN_RULES_HANDOFF.md) and
+[offline evidence limits](LAYOUT_VERIFICATION.md).
+
 ## Verification order
 
 During implementation run only affected scenario/unit tests and changed-file lint.

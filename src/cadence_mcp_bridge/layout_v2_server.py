@@ -90,10 +90,13 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         log_level="WARNING",
         instructions=(
             "Use one registered version per context. Inspect the source, technology, "
-            "schematic CDF and rule pack. Present a floorplan for review before forking. "
+            "schematic CDF and rule pack. Stop and identify missing prerequisites. "
+            "Present the floorplan table and obtain user approval before forking. "
             "Plan, confirm the digest, apply once, then review the reopened diff. "
             "Require separate authorized DRC and LVS evidence in that order. "
-            "Report unverified checks and stop on repeated failures. "
+            "Use a fresh fork to fix a violation and stop on repeated failures. "
+            "Report revision ID, deck hashes, options, area and unresolved issues. "
+            "Identify unverified checks. Never infer signoff. "
             "V2 is synthetic-tested only. No physical verification engine is exposed."
         ),
     )

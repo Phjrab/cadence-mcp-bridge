@@ -1,0 +1,67 @@
+{
+  "binding": {
+    "workspace_id": "fixture-work",
+    "design_id": "fixture-design",
+    "revision_id": "child",
+    "parent_revision_id": "parent",
+    "parent_revision_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "source_baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "operation_id": "10000000-0000-4000-8000-000000000002",
+  "expected_baseline_sha256": "2aeb9d0773a5d508fb38d2e3e7377aa768c4c35060538cd386eb03cfc87ea586",
+  "edits": [
+    {
+      "kind": "place_instance",
+      "object_id": "placed",
+      "schematic_instance_id": "fictional-device",
+      "master_id": "toy-master",
+      "parameters": [
+        {
+          "name": "toyCount",
+          "value_type": "int",
+          "value": "33"
+        },
+        {
+          "name": "toySpan",
+          "value_type": "float",
+          "value": "333.5"
+        }
+      ],
+      "origin_um": [
+        "30",
+        "-10"
+      ],
+      "orientation": "R90"
+    },
+    {
+      "kind": "add_path",
+      "object_id": "track",
+      "layer": "PlaceholderLower",
+      "purpose": "mock",
+      "width_um": "124",
+      "points_um": [
+        [
+          "0",
+          "0"
+        ],
+        [
+          "500",
+          "0"
+        ],
+        [
+          "500",
+          "300"
+        ]
+      ]
+    },
+    {
+      "kind": "add_via",
+      "object_id": "joint",
+      "via_id": "toy-link",
+      "origin_um": [
+        "500",
+        "250"
+      ]
+    }
+  ]
+}

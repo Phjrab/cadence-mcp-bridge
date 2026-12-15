@@ -1,0 +1,422 @@
+{
+  "$defs": {
+    "FloorplanBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "bbox_dbu": {
+          "$ref": "#/$defs/LayoutBBox"
+        },
+        "block_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Block Id",
+          "type": "string"
+        },
+        "instances": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Instances",
+          "type": "array"
+        },
+        "orientation": {
+          "enum": [
+            "R0",
+            "R90",
+            "R180",
+            "R270",
+            "MX",
+            "MY",
+            "MXR90",
+            "MYR90"
+          ],
+          "title": "Orientation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "block_id",
+        "instances",
+        "bbox_dbu",
+        "orientation"
+      ],
+      "title": "FloorplanBlock",
+      "type": "object"
+    },
+    "FloorplanPin": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block Id"
+        },
+        "edge": {
+          "enum": [
+            "left",
+            "right",
+            "bottom",
+            "top"
+          ],
+          "title": "Edge",
+          "type": "string"
+        },
+        "metal": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "name": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "point_dbu": {
+          "$ref": "#/$defs/LayoutPoint"
+        }
+      },
+      "required": [
+        "name",
+        "edge",
+        "point_dbu",
+        "metal"
+      ],
+      "title": "FloorplanPin",
+      "type": "object"
+    },
+    "FloorplanRail": {
+      "additionalProperties": false,
+      "properties": {
+        "bbox_dbu": {
+          "$ref": "#/$defs/LayoutBBox"
+        },
+        "direction": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "metal": {
+          "$ref": "#/$defs/LayerPurpose"
+        },
+        "rail_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Rail Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "supply",
+            "ground"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rail_id",
+        "role",
+        "direction",
+        "metal",
+        "bbox_dbu"
+      ],
+      "title": "FloorplanRail",
+      "type": "object"
+    },
+    "LayerPurpose": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Layer",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
+          "title": "Purpose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer",
+        "purpose"
+      ],
+      "title": "LayerPurpose",
+      "type": "object"
+    },
+    "LayoutBBox": {
+      "additionalProperties": false,
+      "properties": {
+        "lower_left": {
+          "$ref": "#/$defs/LayoutPoint"
+        },
+        "upper_right": {
+          "$ref": "#/$defs/LayoutPoint"
+        }
+      },
+      "required": [
+        "lower_left",
+        "upper_right"
+      ],
+      "title": "LayoutBBox",
+      "type": "object"
+    },
+    "LayoutPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 2147483647,
+          "minimum": -2147483647,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "LayoutPoint",
+      "type": "object"
+    },
+    "MatchingGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "group_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Group Id",
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 128,
+          "minItems": 2,
+          "title": "Members",
+          "type": "array"
+        },
+        "strategy": {
+          "enum": [
+            "common_centroid",
+            "interdigitated",
+            "mirror",
+            "paired"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group_id",
+        "members",
+        "strategy"
+      ],
+      "title": "MatchingGroup",
+      "type": "object"
+    },
+    "RevisionBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "design_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Design Id",
+          "type": "string"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Revision Id"
+        },
+        "parent_revision_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Revision Sha256"
+        },
+        "revision_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "source_baseline_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Baseline Sha256",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "design_id",
+        "revision_id",
+        "source_baseline_sha256"
+      ],
+      "title": "RevisionBinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/FloorplanBlock"
+      },
+      "maxItems": 128,
+      "minItems": 1,
+      "title": "Blocks",
+      "type": "array"
+    },
+    "dbu_per_um": {
+      "exclusiveMinimum": 0,
+      "maximum": 1000000000,
+      "title": "Dbu Per Um",
+      "type": "integer"
+    },
+    "manufacturing_grid_dbu": {
+      "exclusiveMinimum": 0,
+      "maximum": 2147483647,
+      "title": "Manufacturing Grid Dbu",
+      "type": "integer"
+    },
+    "matching_groups": {
+      "items": {
+        "$ref": "#/$defs/MatchingGroup"
+      },
+      "maxItems": 128,
+      "title": "Matching Groups",
+      "type": "array"
+    },
+    "metal_layers": {
+      "items": {
+        "$ref": "#/$defs/LayerPurpose"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Metal Layers",
+      "type": "array"
+    },
+    "outline_dbu": {
+      "$ref": "#/$defs/LayoutBBox"
+    },
+    "pdk_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "title": "Pdk Id",
+      "type": "string"
+    },
+    "pins": {
+      "items": {
+        "$ref": "#/$defs/FloorplanPin"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "title": "Pins",
+      "type": "array"
+    },
+    "rails": {
+      "items": {
+        "$ref": "#/$defs/FloorplanRail"
+      },
+      "maxItems": 64,
+      "minItems": 2,
+      "title": "Rails",
+      "type": "array"
+    },
+    "rule_pack_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Rule Pack Sha256",
+      "type": "string"
+    },
+    "schema": {
+      "const": "layout-floorplan-v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "schematic_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Schematic Sha256",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/RevisionBinding"
+    },
+    "source_layout_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Layout Sha256",
+      "type": "string"
+    },
+    "technology_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Technology Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "source",
+    "source_layout_sha256",
+    "schematic_sha256",
+    "pdk_id",
+    "technology_sha256",
+    "rule_pack_sha256",
+    "dbu_per_um",
+    "manufacturing_grid_dbu",
+    "outline_dbu",
+    "metal_layers",
+    "blocks",
+    "rails",
+    "pins",
+    "matching_groups"
+  ],
+  "title": "LayoutFloorplan",
+  "type": "object"
+}
