@@ -167,7 +167,7 @@ measurement engine            |
 
 Model-provided values must never become arbitrary paths, shell fragments, SKILL, or OCEAN.
 The MCP adapter invokes only typed service methods. The Windows SSH backend invokes
-the fixed runner at `/home/buet/cds_work/.cadence_mcp/bin/cadence-runner` through the fixed
+the fixed runner at `<VM_WORK_ROOT>/.cadence_mcp/bin/cadence-runner` through the fixed
 alias `cadence-vm`, with allowlisted subcommands and validated single-token arguments. It uses
 an argv list, `shell=False`, `BatchMode=yes`, and strict host-key checking. There is no public
 raw-command method.
@@ -226,8 +226,8 @@ result responses carry explicit bounds and truncation metadata, and known secret
 before crossing the MCP boundary.
 
 The Windows process may write local runtime metadata only in bounded application locations.
-Remote application writes remain limited to `/home/buet/cds_work/.cadence_mcp`. The user separately
-approved `/home/buet/cds_work/MCP_WorkLib`, preservation of all V1/V2/V3 evidence, and one
+Remote application writes remain limited to `<VM_WORK_ROOT>/.cadence_mcp`. The user separately
+approved `<VM_WORK_ROOT>/<DESIGN_LIBRARY>`, preservation of all V1/V2/V3 evidence, and one
 plan-bound V4 clean validation. Only the new V4 target and its backup were writable during that
 sequence; rollback left the target logically equal to the backup baseline. PDKs, source/shared
 libraries, historical evidence, and CentOS system files remain read-only.

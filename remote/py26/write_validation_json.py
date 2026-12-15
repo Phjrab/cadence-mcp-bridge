@@ -67,12 +67,12 @@ def load_policy(path):
         "library": "MyDesignLib",
         "cell": "Differential_Amplifier_TB2",
         "view": "schematic",
-        "path": "/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic",
+        "path": "@REF_SOURCE_VIEW@",
     }:
         raise ValueError("invalid fixed source")
     if policy["target"] != {
         "library": "MCP_WorkLib",
-        "library_path": "/home/buet/cds_work/MCP_WorkLib",
+        "library_path": "@REF_WORK_LIBRARY@",
         "cell": "Differential_Amplifier_TB2_MCP_TEST_V2",
         "view": "schematic",
     }:
@@ -81,7 +81,7 @@ def load_policy(path):
         "library": "MCP_WorkLib",
         "cell": "Differential_Amplifier_TB2_MCP_TEST",
         "view": "schematic",
-        "path": "/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST/schematic",
+        "path": "@REF_COPY_PREFIX@/schematic",
     }:
         raise ValueError("invalid preserved target")
     if policy["property"] != {

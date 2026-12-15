@@ -29,6 +29,7 @@ def test_receiver_is_pinned_and_cannot_substitute_a_case_or_predecessor(tmp_path
                 schema_version=1,
                 receiver=leaf(receiver),
                 bindings=[leaf(dependency)],
+                design_library="LIB",
                 evidence_root=str(tmp_path),
                 runtime_sha256="a" * 64,
                 model_include="/site/model.scs",

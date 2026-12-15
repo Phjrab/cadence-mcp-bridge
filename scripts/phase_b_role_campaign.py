@@ -20,7 +20,7 @@ import phase_campaign as parent
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "docs/policy/PHASE_B_ROLE_V1.json"
 DELEGATION = ROOT / ".codex/phase-b-role-delegation.json"
-REMOTE_ROOT = "/home/buet/cds_work/.cadence_mcp"
+REMOTE_ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 REMOTE_VERSION = REMOTE_ROOT + "/phase-campaign/role-v1"
 REMOTE_STAGE = REMOTE_VERSION + ".stage"
 HELPER = REMOTE_ROOT + "/py26/ade_profile_introspection.py"
@@ -184,7 +184,7 @@ def _verify_version_files(directory: str, policy: dict[str, Any]) -> None:
         + checks
     )
     manifest_identity = _ssh("stat -c %U:%G:%h " + directory + "/manifest.sha256").strip()
-    if manifest_identity != b"buet:buet:1":
+    if manifest_identity != b"@VM_USER@:@VM_USER@:1":
         raise PhaseBError("BLOCKED_UNCERTAIN_STATE: staging manifest identity changed")
     hashes = _ssh("cd " + directory + " && sha256sum " + " ".join(LOCAL_FILES))
     lines = hashes.decode("ascii", errors="strict").splitlines()
@@ -205,7 +205,7 @@ def _remote_preflight(policy: dict[str, Any]) -> None:
         .decode("utf-8", errors="strict")
         .splitlines()
     )
-    if len(identity) != 6 or identity[:4] != ["buet", "cadence", REMOTE_ROOT, "buet:buet"]:
+    if len(identity) != 6 or identity[:4] != ["@VM_USER@", "cadence", REMOTE_ROOT, "@VM_OWNER@"]:
         raise PhaseBError("BLOCKED_ENVIRONMENT: remote identity or active Virtuoso changed")
     columns = identity[4].split()
     if len(columns) < 4 or columns[0] != "/dev/sda1":
@@ -417,4 +417,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

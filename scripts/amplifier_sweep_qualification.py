@@ -15,8 +15,8 @@ from cadence_mcp_bridge.amplifier_sweeps import DEFINITION_SHA, REGISTRY_SHA
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/amplifier-sweep-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/amplifier-sweep-v1"
-JOBS = "/home/buet/cds_work/.cadence_mcp/amplifier-sweep-v1-jobs"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/amplifier-sweep-v1"
+JOBS = "@VM_WORK_ROOT@/.cadence_mcp/amplifier-sweep-v1-jobs"
 POLICY = ROOT / "docs/policy/AMPLIFIER_SWEEP_V1.json"
 DELEGATION = ROOT / ".codex/amplifier-sweep01-qual-delegation-v1.private.json"
 FILES = ("helper.py", "run.sh", "extract-dc.ocn", "extract-ac.ocn")
@@ -119,6 +119,8 @@ def postflight() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("deploy", "postflight"))
     if parser.parse_args().action == "deploy":

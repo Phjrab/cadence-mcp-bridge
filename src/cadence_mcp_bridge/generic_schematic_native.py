@@ -16,6 +16,7 @@ from cadence_mcp_bridge._readable_wire_skill import ANNOTATIONS, PRELUDE
 from cadence_mcp_bridge.generic_schematic_display import native_geometry, prepare_sheet
 from cadence_mcp_bridge.generic_schematic_glyph import GLYPH, differential_segments
 from cadence_mcp_bridge.generic_schematic_master import ExternalMaster
+from cadence_mcp_bridge.operator_locations import DesignLocation
 from cadence_mcp_bridge.research_circuit import (
     Child,
     Circuit,
@@ -36,9 +37,9 @@ def il(value: object) -> str:
     return format(value, ".12g")
 
 
-def ident(i: Instance) -> tuple[str, str, dict[str, str]]:
+def ident(i: Instance, location: DesignLocation) -> tuple[str, str, dict[str, str]]:
     if isinstance(i, Child):
-        return "SigmaDeltaADC", i.circuit, {}
+        return location.design_library, i.circuit, {}
     if isinstance(i, Mos):
         g = i.geometry
         o = g.generation_observation
@@ -95,8 +96,10 @@ def eng(v: str | Decimal) -> str:
     return format(d.scaleb(-e).normalize(), "f") + scales[e]
 
 
-def compile_native(case: GenericSchematicCase, stage: str, op: str) -> tuple[bytes, str]:
-    return compile_native_cells(case.definition.circuits, stage, op)
+def compile_native(
+    case: GenericSchematicCase, stage: str, op: str, *, location: DesignLocation
+) -> tuple[bytes, str]:
+    return compile_native_cells(case.definition.circuits, stage, op, location=location)
 
 
 def compile_native_cells(
@@ -104,6 +107,7 @@ def compile_native_cells(
     stage: str,
     op: str,
     *,
+    location: DesignLocation,
     external_masters: Sequence[ExternalMaster] = (),
 ) -> tuple[bytes, str]:
     from uuid import UUID
@@ -164,15 +168,22 @@ def compile_native_cells(
         stage_source = stage_source.replace(
             "pbSymbolCheck(cv ports)", "pbSymbolCheck(cv ports) when(glyph gsGlyphCheck(cv glyph))"
         )
+
+    # Substitute only fixed trusted forms before including any caller data.
+    def bind(form: str) -> str:
+        return form.replace('"@DESIGN_LIBRARY@"', il(location.design_library)).replace(
+            '"@DESIGN_PATH@"', il(location.library_path)
+        )
+
     body = [
         m2_inverter._PRELUDE,
         PRELUDE,
         ANNOTATIONS,
         NUMERIC,
-        COMMON,
+        bind(COMMON),
         *([GLYPH] if glyphs else []),
-        stage_source,
-        *([EXTERNAL_CHECK] if attached else []),
+        bind(stage_source),
+        *([bind(EXTERNAL_CHECK)] if attached else []),
         "procedure(gsMain() let((out) pbLibrary() ptNumericProof()",
         *(external_checks[name] for name in sorted(external_checks)),
     ]
@@ -186,7 +197,7 @@ def compile_native_cells(
         c = sheet.cell
         rows = []
         for i in c.instances:
-            lib, master, params = ident(i)
+            lib, master, params = ident(i, location)
             pt = i.placement.origin
             rows.append(
                 [
@@ -227,7 +238,9 @@ def compile_native_cells(
     body.append('printf("' + marker + '\\n") drain(poport) t))')
     body.append(
         "procedure(gsDiscard() let((views) pbLibrary() views=setof(v dbGetOpenCellViews() "
-        'v~>libName=="SigmaDeltaADC" && member(v~>cellName '
+        "v~>libName=="
+        + il(location.design_library)
+        + " && member(v~>cellName "
         + owned
         + ') && member(v~>viewName list("schematic" "symbol")) && v~>mode!="r") '
         "foreach(v views dbPurge(v)) t))"

@@ -4,6 +4,7 @@ param()
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+if ("@VM_WORK_ROOT@".StartsWith("@")) { throw "Use operator-setup render-reference first." }
 
 $packageHash = "96d8f001776eb61da5ef09ba3945d988bf587c716fea95a35ad890aa95ba2431"
 # Stable lineage key shared with the v1 executor; never reset one-use history on migration.
@@ -15,7 +16,7 @@ $packagePath = Join-Path $projectRoot $packageRelativePath
 $authorizationPath = Join-Path $projectRoot $authorizationRelativePath
 $lineagePath = Join-Path $projectRoot "remote/config/runner-lineage.json"
 $sshAlias = "cadence-vm"
-$remoteRoot = "/home/buet/cds_work/.cadence_mcp"
+$remoteRoot = "@VM_WORK_ROOT@/.cadence_mcp"
 $snapshotRoot = "$remoteRoot/deployment-snapshots/wp14-7d93fefb-runner-0.19.0"
 $maximumOutputBytes = 65536
 $maximumWallClockSeconds = 300
@@ -189,7 +190,7 @@ function Assert-SeparateRemoteAuthorization {
         if ($authorization.remote_identity[$key] -isnot [string]) { throw "Invalid scalar identity." }
     }
     if ($authorization.remote_identity.hostname -cne 'cadence' -or
-        $authorization.remote_identity.user -cne 'buet' -or
+        $authorization.remote_identity.user -cne '@VM_USER@' -or
         $authorization.remote_identity.root -cne $remoteRoot -or
         $authorization.remote_identity.verified -isnot [bool] -or
         $authorization.remote_identity.verified -ne $true) { throw "Unverified remote identity." }
@@ -387,7 +388,7 @@ function Get-PreimageCheck([string]$AssetPath) {
     if ($entry.presence -ceq 'absent') {
         return "test ! -e '$destination' && test ! -L '$destination' || exit 42"
     }
-    return "test -f '$destination' && test ! -L '$destination' || exit 42; test `"`$(stat -c '%U:%h:%a' '$destination')`" = 'buet:1:$($entry.mode)'; test `"`$(sha256sum '$destination' | awk '{print `$1}')`" = '$($entry.sha256)'"
+    return "test -f '$destination' && test ! -L '$destination' || exit 42; test `"`$(stat -c '%U:%h:%a' '$destination')`" = '@VM_USER@:1:$($entry.mode)'; test `"`$(sha256sum '$destination' | awk '{print `$1}')`" = '$($entry.sha256)'"
 }
 
 function Send-FixedAsset {
@@ -425,7 +426,7 @@ foreach ($asset in $assets) {
 
 $preflight = [Collections.Generic.List[string]]::new()
 $preflight.Add("set -eu")
-$preflight.Add("test `"`$(hostname)`" = 'cadence' && test `"`$(id -un)`" = 'buet' || exit 42")
+$preflight.Add("test `"`$(hostname)`" = 'cadence' && test `"`$(id -un)`" = '@VM_USER@' || exit 42")
 $preflight.Add("root='$remoteRoot'")
 $preflight.Add("test -d `"`$root`" && test ! -L `"`$root`" || exit 42")
 $preflight.Add("test `"`$(readlink -f `"`$root`")`" = `"`$root`"")

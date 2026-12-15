@@ -3,9 +3,10 @@ param()
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+if ("@VM_WORK_ROOT@".StartsWith("@")) { throw "Use operator-setup render-reference first." }
 
 $sshAlias = "cadence-vm"
-$remoteRoot = "/home/buet/cds_work/.cadence_mcp"
+$remoteRoot = "@VM_WORK_ROOT@/.cadence_mcp"
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $lineagePolicyPath = Join-Path $projectRoot "remote/config/runner-lineage.json"
 $sshOptions = @(

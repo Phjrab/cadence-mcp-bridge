@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-candidate-v2"
 NATIVE = imp.load_source("candidate_native_guard", ROOT + "/phase-campaign/native-ac-tran-v4/helper.py")
 BASE = NATIVE.BASE

@@ -7,7 +7,7 @@ import json
 import os
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-mcp-v2"
 POLICY_SHA = "b534b0ade1d17c75cfa711911feca6b8625f2662dde91c621a60fb1fa43d9a8b"
 N = imp.load_source("native_v2_preserved", ROOT + "/phase-campaign/native-mcp-v1/helper.py")

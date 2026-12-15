@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 JOBS = ROOT + "/sim-mcp-v2-jobs"
 COUNTER = JOBS + "/counter.json"
 MARKERS = ROOT + "/sweep-mcp-v1-reservations"

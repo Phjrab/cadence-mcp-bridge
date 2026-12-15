@@ -21,6 +21,7 @@ from cadence_mcp_bridge.designs import DesignRegistry, RegistryBase
 from cadence_mcp_bridge.environments import Digest, EnvironmentModel, LogicalId, _closed_json
 from cadence_mcp_bridge.errors import ConfigurationError
 from cadence_mcp_bridge.onboarding import ContractSnapshot, _local_path, load_contracts
+from cadence_mcp_bridge.operator_locations import DesignLibrary
 from cadence_mcp_bridge.pdk_adapters import PdkRegistry
 from cadence_mcp_bridge.runtime_info import (
     JournalSelection,
@@ -50,6 +51,7 @@ class ContextBinding(EnvironmentModel):
     ledger_ref: LogicalId
     analysis_journal: Path
     sweep_journal: Path
+    design_library: DesignLibrary | None = None
     native_provider_binding: Path | None = None
     native_provider_sha256: Digest | None = None
     operator_grant: Path | None = None
@@ -255,9 +257,14 @@ def validate_runtime_document(path: Path, data: bytes) -> tuple[ExecutionContext
                 raise RuntimeRejected("absolute_contract_paths_required")
             native_paths = tuple(
                 p
-                for p in (binding.native_provider_binding, binding.operator_grant,
-                          binding.native_specifications, binding.layout_provider_binding,
-                          binding.layout_rule_pack_path, binding.device_op_catalog_path)
+                for p in (
+                    binding.native_provider_binding,
+                    binding.operator_grant,
+                    binding.native_specifications,
+                    binding.layout_provider_binding,
+                    binding.layout_rule_pack_path,
+                    binding.device_op_catalog_path,
+                )
                 if p is not None
             )
             if any(not p.is_absolute() for p in native_paths):
@@ -319,6 +326,9 @@ def validate_runtime_document(path: Path, data: bytes) -> tuple[ExecutionContext
                 raise RuntimeRejected("journal_context_conflict")
             journals.update((analysis, sweep))
             serialized = binding.model_dump(mode="json")
+            # Existing manifests and receipts must keep their original context identity.
+            if binding.design_library is None:
+                del serialized["design_library"]
             if binding.layout_rule_pack_path is None:
                 del serialized["layout_rule_pack_path"]
                 del serialized["layout_rule_pack_sha256"]
@@ -458,9 +468,12 @@ class OperatorService:
             from cadence_mcp_bridge.native_storage import NativeStorageBackend
             from cadence_mcp_bridge.storage import StorageSupervisor
 
-            self.native_storage = StorageSupervisor(NativeStorageBackend(
-                self.native_operations.provider, self.native_operations.current,
-            ))
+            self.native_storage = StorageSupervisor(
+                NativeStorageBackend(
+                    self.native_operations.provider,
+                    self.native_operations.current,
+                )
+            )
         self.designs: RegistryBase = (
             DesignRegistry(schema_version=1, designs=())
             if context is None

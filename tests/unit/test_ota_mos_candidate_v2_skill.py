@@ -12,9 +12,9 @@ from cadence_mcp_bridge._registered_mos_edit_phase import COMMON, SIZING_TRACE_S
 
 
 def _render(template, **extra):
-    values = _FIXED_PINS | {"OWNED": v2.V2_PATH} | extra
+    values = _FIXED_PINS | {"OWNED": v2.V2_PATH.replace("@VM_WORK_ROOT@", "/vm/work")} | extra
     source = render_ota_skill(
-        v2.common_v2(v1.compose_common(COMMON)) + template,
+        (v2.common_v2(v1.compose_common(COMMON)) + template).replace("@VM_WORK_ROOT@", "/vm/work"),
         {f"@{key}@": value for key, value in values.items()},
     )
     _balanced(source.decode("ascii"))

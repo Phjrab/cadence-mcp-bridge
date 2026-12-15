@@ -122,7 +122,10 @@ def _prepare(group: TranRegistryGroup, stage: Path) -> dict[str, Any]:
     path.write_bytes(_canonical(declaration))
     native = stage / "native-reviewed"
     built = bundle(
-        context, path, native, prelayout_geometry=group.prelayout_geometry,
+        context,
+        path,
+        native,
+        prelayout_geometry=group.prelayout_geometry,
         tran_summary=group.tran_summary,
     )
     successor = json.loads((native / "manifest.json").read_bytes())
@@ -133,7 +136,10 @@ def _prepare(group: TranRegistryGroup, stage: Path) -> dict[str, Any]:
     if group.tran_summary and changes:
         if changes != ["rendering.py", "worker.py"]:
             raise ValueError("unexpected summary capability upgrade")
-        prior_assets = source_assets(prelayout_geometry=group.prelayout_geometry)
+        prior_assets = source_assets(
+            workspace_root=context.contracts.environment.paths.workspace_root,
+            prelayout_geometry=group.prelayout_geometry,
+        )
         for key in changes:
             raw = prior_assets[key]
             replaced[key] = {"sha256": _sha(raw), "bytes": len(raw)}

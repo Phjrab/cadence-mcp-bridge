@@ -1,13 +1,14 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
 
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/sim-mcp-v2"
 JOBS="$ROOT/sim-mcp-v2-jobs"
 HELPER="$VERSION/diagnostic.py"
-SPECTRE=/home/buet/cadence/MMSIM121/tools/bin/spectre
-OCEAN=/home/buet/cadence/IC615/tools/dfII/bin/ocean
+SPECTRE=@REF_SPECTRE@
+OCEAN=@REF_OCEAN@
 
 [ "$#" -eq 3 ] || exit 64
 ACTION="$1"
@@ -81,7 +82,7 @@ fi
   stage extracting
   sed "s|@JOB@|$JOB|g" "$VERSION/extract-$ANALYSIS.ocn" > "$JOB/extract.ocn"
   (
-    cd /home/buet/cds_work
+    cd @VM_WORK_ROOT@
     ulimit -f 8192
     timeout 90 "$OCEAN" -nograph -nocdsinit -restore "$JOB/extract.ocn" -log "$JOB/ocean.log" > "$JOB/ocean.stdout" 2> "$JOB/ocean.stderr"
   )

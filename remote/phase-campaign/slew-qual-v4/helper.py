@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/slew-qual-v4"
 RUNTIME = ROOT + "/slew-qual-v3"
 W = imp.load_source("slew_preserved_bandwidth", ROOT + "/phase-campaign/bandwidth-qual-v1/helper.py")

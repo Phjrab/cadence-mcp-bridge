@@ -45,7 +45,7 @@ DEPLOYER_HASH = "3251100bafde66c0df4179d36462de8029c6856b59111629dba627c1b668fdd
 PACKAGE_BASE_MAIN_COMMIT = "59a450c63b040a604e644638ef6e02b0a9544d09"
 REPOSITORY_MAIN_COMMIT = "e60ab270a5e002256f8c5bbf6b81e54f65c10a31"
 SSH_ALIAS = "cadence-vm"
-REMOTE_ROOT = "/home/buet/cds_work/.cadence_mcp"
+REMOTE_ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 MAX_OUTPUT_BYTES = 32768
 MAX_WALL_SECONDS = 60
 ASSETS = (
@@ -333,7 +333,7 @@ def _fixed_remote_command() -> str:
         "set -f",
         "export LC_ALL=C",
         "test \"$(/bin/hostname)\" = 'cadence' || exit 42",
-        "test \"$(/usr/bin/id -un)\" = 'buet' || exit 42",
+        "test \"$(/usr/bin/id -un)\" = '@VM_USER@' || exit 42",
         f"test -d '{REMOTE_ROOT}' && test ! -L '{REMOTE_ROOT}' || exit 42",
         f"test \"$(/usr/bin/readlink -f '{REMOTE_ROOT}')\" = '{REMOTE_ROOT}' || exit 42",
         (
@@ -469,7 +469,7 @@ def _convert_evidence(raw: bytes) -> dict[str, Any]:
     if identity != [
         "WP14_ID",
         "cadence",
-        "buet",
+        "@VM_USER@",
         REMOTE_ROOT,
         REMOTE_ROOT,
         "true",
@@ -510,7 +510,7 @@ def _convert_evidence(raw: bytes) -> dict[str, Any]:
             or not re.fullmatch(r"[0-9a-f]{64}", fields[3])
             or fields[3] == "0" * 64
             or not re.fullmatch(r"[67]00", fields[4])
-            or fields[5:] != ["buet", "regular_file", "1", "false", "true"]
+            or fields[5:] != ["@VM_USER@", "regular_file", "1", "false", "true"]
         ):
             raise CollectorError("Unverified file preimage evidence.")
         preimages.append(
@@ -519,7 +519,7 @@ def _convert_evidence(raw: bytes) -> dict[str, Any]:
                 "presence": "file",
                 "sha256": fields[3],
                 "mode": fields[4],
-                "owner": "buet",
+                "owner": "@VM_USER@",
                 "file_type": "regular_file",
                 "hard_link_count": 1,
                 "is_symlink": False,
@@ -534,7 +534,7 @@ def _convert_evidence(raw: bytes) -> dict[str, Any]:
         "observed_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "remote_identity": {
             "hostname": "cadence",
-            "user": "buet",
+            "user": "@VM_USER@",
             "root": REMOTE_ROOT,
             "resolved_root": REMOTE_ROOT,
             "root_is_directory": True,
@@ -569,6 +569,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         raise SystemExit(main())
     except CollectorError as exc:

@@ -115,7 +115,7 @@ def _evidence(policy: dict[str, Any], old_policy: dict[str, Any]) -> dict[str, A
         + "; test ! -e "
         + BASE
         + "/result.json"
-        + "; test ! -e /home/buet/simulation/WP14_AUTO_PHASE_01_TB2"
+        + "; test ! -e @REF_SIMULATION@"
         + '; test -z "$(ls -A '
         + PSF
         + ')"'
@@ -235,4 +235,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

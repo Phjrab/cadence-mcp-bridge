@@ -1,6 +1,6 @@
 ; Read the existing negative differential DC PSF. No netlist or OA write.
-resultPath = "/home/buet/cds_work/.cadence_mcp/wp14-differential-dc-v1/negative/psf"
-outputPath = "/home/buet/cds_work/.cadence_mcp/wp14-differential-dc-scalars-v1/negative/scalars.txt"
+resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-differential-dc-v1/negative/psf"
+outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-differential-dc-scalars-v1/negative/scalars.txt"
 
 procedure(mcpDcScalar(name)
   let((data vec)

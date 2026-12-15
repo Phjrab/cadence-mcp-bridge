@@ -1,15 +1,16 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
 
 [ "$#" -eq 1 ] || exit 64
 case "$1" in baseline|candidate) MODE="$1" ;; *) exit 64 ;; esac
 
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/dc-v1"
 RUNTIME="$ROOT/wp14-copied-dc-v1"
 HELPER="$VERSION/dc_helper.py"
-SPECTRE=/home/buet/cadence/MMSIM121/tools/bin/spectre
+SPECTRE=@REF_SPECTRE@
 
 [ -x "$SPECTRE" ] && [ -f "$HELPER" ] || exit 69
 command -v flock >/dev/null 2>&1 || exit 69

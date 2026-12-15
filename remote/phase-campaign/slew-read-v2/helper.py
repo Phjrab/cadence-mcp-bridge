@@ -9,7 +9,7 @@ import imp
 import json
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/slew-read-v2"
 M = imp.load_source("slew_read_preserved", ROOT+"/phase-campaign/slew-qual-v4/helper.py")
 

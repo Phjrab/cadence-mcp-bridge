@@ -16,8 +16,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/ade-pvt-prep-v4"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-pvt-prep-v4"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/ade-pvt-prep-v4"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-pvt-prep-v4"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/ade-pvt-prep-v4"
 POLICY = ROOT / "docs/policy/ADE_PVT_PREP_V4.json"
 DELEGATION = ROOT / ".codex/ade-pvt-prep-v4-delegation.json"
 FILES = ("run.sh", "inventory.py")
@@ -344,7 +344,7 @@ def final_postflight() -> dict[str, Any]:
     digest = authority()
     before = checkpoint()
     code = """import os,json,stat,hashlib
-root='/home/buet/cds_work/.cadence_mcp'
+root='@VM_WORK_ROOT@/.cadence_mcp'
 out={}
 for version in (1,2,3,4):
     prefix='ade-pvt-prep-v'+str(version)
@@ -393,8 +393,8 @@ def diagnose() -> dict[str, Any]:
     checkpoint()
     dc.save_new(record("diagnose"), {"state": "reserved", "policy_sha256": digest})
     code = """import imp,json,re
-m=imp.load_source('fixed_pvt_diagnostic','/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-pvt-prep-v3/inventory.py')
-n=imp.load_source('fixed_pvt_native','/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v1/helper.py')
+m=imp.load_source('fixed_pvt_diagnostic','@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-pvt-prep-v3/inventory.py')
+n=imp.load_source('fixed_pvt_native','@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/native-mcp-v1/helper.py')
 b=n.BASE
 before=b.snapshot()
 text=b.read(b.guard().NETLIST,10*1024*1024).decode('latin-1')
@@ -428,8 +428,8 @@ def diagnose_computation() -> dict[str, Any]:
     checkpoint()
     dc.save_new(record("diagnose-computation"), {"state": "reserved", "policy_sha256": digest})
     code = """import imp,json,os
-m=imp.load_source('pvt_computation_diagnostic','/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-pvt-prep-v3/inventory.py')
-n=imp.load_source('pvt_computation_native','/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v1/helper.py')
+m=imp.load_source('pvt_computation_diagnostic','@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-pvt-prep-v3/inventory.py')
+n=imp.load_source('pvt_computation_native','@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/native-mcp-v1/helper.py')
 b=n.BASE
 out={}
 stage='snapshot'
@@ -474,7 +474,7 @@ def recover_prior() -> dict[str, Any]:
     digest = authority()
     checkpoint()
     dc.save_new(record("prior-recovery"), {"state": "reserved", "policy_sha256": digest})
-    raw = native.ssh("cat /home/buet/cds_work/.cadence_mcp/ade-pvt-prep-v1/result.json")
+    raw = native.ssh("cat @VM_WORK_ROOT@/.cadence_mcp/ade-pvt-prep-v1/result.json")
     prior = json.loads((ROOT / ".codex/ade-pvt-prep-v1-result.json").read_bytes())
     if dc.decode_result(raw) != prior:
         raise ValueError("original bounded inventory semantic disagreement")
@@ -493,6 +493,8 @@ def recover_prior() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in (
             "deploy",

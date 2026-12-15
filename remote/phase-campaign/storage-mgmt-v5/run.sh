@@ -1,6 +1,7 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -eu
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/storage-mgmt-v5"
 [ "$#" -eq 2 ] || exit 64
 case "$1" in inventory|cleanup) ;; *) exit 64 ;; esac

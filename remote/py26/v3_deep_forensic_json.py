@@ -12,14 +12,14 @@ import stat
 import sys
 
 VALIDATION_ID = "0b9bf93c-11e9-416f-9e4a-69b1060fbd8e"
-VALIDATION_ROOT = "/home/buet/cds_work/.cadence_mcp/write-validation-v3/" + VALIDATION_ID
-AUDIT_PATH = "/home/buet/cds_work/.cadence_mcp/audit/write-events.jsonl"
-SOURCE_VIEW = "/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic"
+VALIDATION_ROOT = "@VM_WORK_ROOT@/.cadence_mcp/write-validation-v3/" + VALIDATION_ID
+AUDIT_PATH = "@VM_WORK_ROOT@/.cadence_mcp/audit/write-events.jsonl"
+SOURCE_VIEW = "@REF_SOURCE_VIEW@"
 TARGET_VIEW = (
-    "/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic"
+    "@REF_COPY_PREFIX@_V3/schematic"
 )
 BACKUP_VIEW = (
-    "/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic"
+    "@REF_COPY_PREFIX@_V3_BACKUP/schematic"
 )
 EXPECTED_APPROVED_VALUE = '"validated-v1"'
 HEX_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -213,11 +213,11 @@ def original_validation_evidence():
         "audit_record_count": audit_count,
         "runner_job_record": (
             "present"
-            if os.path.isdir("/home/buet/cds_work/.cadence_mcp/jobs/" + VALIDATION_ID)
+            if os.path.isdir("@VM_WORK_ROOT@/.cadence_mcp/jobs/" + VALIDATION_ID)
             else "missing"
         ),
         "runner_job_record_path": (
-            "/home/buet/cds_work/.cadence_mcp/jobs/" + VALIDATION_ID
+            "@VM_WORK_ROOT@/.cadence_mcp/jobs/" + VALIDATION_ID
         ),
         "run_id": VALIDATION_ID,
         "source": "MyDesignLib/Differential_Amplifier_TB2/schematic",

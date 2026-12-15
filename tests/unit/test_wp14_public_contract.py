@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+from reference_fixture import historical_digest
+
 ROOT = Path(__file__).resolve().parents[2]
 APPROVALS = ROOT / "docs/approvals"
 DEPLOY = "WP14_BOUNDED_READ_ONLY_DISCOVERY_DEPLOYMENT_EXECUTION_APPROVAL_PACKAGE"
@@ -63,7 +65,7 @@ def test_fixed_operation_contracts_and_assets_unchanged() -> None:
         package(SINGLE, 2)["fixed_future_operation"] == package(SINGLE, 1)["fixed_future_operation"]
     )
     for entry in package(DEPLOY, 2)["deployment_asset_allowlist"]:
-        assert digest(ROOT / entry["path"]) == entry["normalized_lf_sha256"]
+        assert historical_digest(ROOT / entry["path"]) == entry["normalized_lf_sha256"]
 
 
 def test_hash_dependency_chain_and_historical_commit_are_consistent() -> None:
@@ -74,20 +76,22 @@ def test_hash_dependency_chain_and_historical_commit_are_consistent() -> None:
     assert f'$packageHash = "{deploy_hash}"' in deployer.read_text(encoding="utf-8")
     binding = package(COLLECT, 2)["repository_binding"]
     assert binding["immutable_deployment_package_normalized_lf_sha256"] == deploy_hash
-    assert binding["hardened_deployer_normalized_lf_sha256"] == digest(deployer)
+    assert binding["hardened_deployer_normalized_lf_sha256"] == historical_digest(deployer)
     text = collector.read_text(encoding="utf-8")
     for name, value in (
         ("PACKAGE_HASH", collect_hash),
         ("DEPLOYMENT_PACKAGE_HASH", deploy_hash),
-        ("DEPLOYER_HASH", digest(deployer)),
+        ("DEPLOYER_HASH", historical_digest(deployer)),
     ):
         assert f'{name} = "{value}"' in text
     single = package(SINGLE, 2)
     assert single["immutable_bindings"]["request_package_normalized_lf_sha256"] == collect_hash
-    assert single["immutable_bindings"]["collector_normalized_lf_sha256"] == digest(collector)
+    assert single["immutable_bindings"]["collector_normalized_lf_sha256"] == historical_digest(
+        collector
+    )
     fixed = single["future_activation_record_closed_schema"]["fixed_values"]
     assert fixed["package_normalized_lf_sha256"] == collect_hash
-    assert fixed["collector_normalized_lf_sha256"] == digest(collector)
+    assert fixed["collector_normalized_lf_sha256"] == historical_digest(collector)
     commit = re.search(r'^REPOSITORY_MAIN_COMMIT = "([a-f0-9]+)"', text, re.M)
     assert commit and fixed["repository_main_commit"] == commit[1]
     assert commit[1] == "e60ab270a5e002256f8c5bbf6b81e54f65c10a31"

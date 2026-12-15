@@ -1,5 +1,20 @@
 # Operations
 
+## Resolve the operator workspace before use
+
+Read `paths.workspace_root` and `paths.managed_root` from the selected environment.
+Generic schematic outputs belong to `<VM_WORK_ROOT>/<DESIGN_LIBRARY>`. Resolve the
+library from the operator context or an unambiguous registered seed. If resolution
+fails, stop before submitting and follow the [local binding procedure](INSTALL.md).
+The client must never choose a destination through an MCP request.
+
+The public verification workflow runs
+`python -I -X utf8 scripts/check-operator-locations.py` on tracked files.
+It checks filenames and content for user-specific home paths and the known
+site-specific library name. The exact historical record and individual line
+exceptions are listed in `scripts/operator-location-exceptions.json`. Preserve
+their contents. New documentation and fixtures must use synthetic examples.
+
 ## Read qualified reference DC power
 
 Use the operator v6/v7 registry containing the registered power metric and its
@@ -119,7 +134,7 @@ The existing deployment/lifecycle procedures below retain their own contracts.
 WP-02 deploys only the reviewed files under:
 
 ```text
-/home/buet/cds_work/.cadence_mcp
+<VM_WORK_ROOT>/.cadence_mcp
 ```
 
 Run from Windows PowerShell:
@@ -309,7 +324,7 @@ requires every independent job to succeed.
 
 Validated on 2026-08-28 from the Windows D-drive worktree against `cadence-vm`:
 
-- runner 0.3.0 deployed atomically under `/home/buet/cds_work/.cadence_mcp` and passed remote Bash
+- runner 0.3.0 deployed atomically under `<VM_WORK_ROOT>/.cadence_mcp` and passed remote Bash
   and Python 2.6 syntax checks;
 - `verify-e2e.ps1` reported health success, submit in 0.453 seconds, states
   `queued -> succeeded`, exit code 0, four artifact metadata entries, and job storage mode `0700`;
@@ -363,7 +378,7 @@ restarting the app would terminate the current WP execution.
 
 Validated on 2026-08-28 from the Windows D-drive worktree against `cadence-vm`:
 
-- runner 0.4.0 deployed atomically under `/home/buet/cds_work/.cadence_mcp` and passed remote Bash
+- runner 0.4.0 deployed atomically under `<VM_WORK_ROOT>/.cadence_mcp` and passed remote Bash
   and CentOS Python 2.6 syntax/version checks;
 - Ruff and strict mypy passed; the default suite passed 86 tests with five opt-in integration tests
   skipped, and all five real integration tests passed when enabled;

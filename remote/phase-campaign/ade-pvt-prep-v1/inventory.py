@@ -9,10 +9,10 @@ import re
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-prep-v1"
 RUNTIME = ROOT + "/ade-pvt-prep-v1"
-MODELS = "/home/buet/cadence/gpdk090_v4.6/models/spectre"
+MODELS = "@REF_MODELS@"
 MAIN = MODELS + "/gpdk090.scs"
 MAX_BYTES = 32 * 1024 * 1024
 TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9_.$-]{0,95}$")
@@ -145,7 +145,7 @@ def help_probe():
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         process = subprocess.Popen(['/usr/bin/timeout', '20',
-            '/home/buet/cadence/MMSIM121/tools/bin/spectre', '-h', 'montecarlo'],
+            '@REF_SPECTRE@', '-h', 'montecarlo'],
             stdout=stream, stderr=subprocess.STDOUT)
         code = process.wait()
     if os.stat(path).st_size > 262144:
@@ -186,7 +186,7 @@ def main():
     fd = os.open(RUNTIME + '/api.private.log', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         process = subprocess.Popen(['/usr/bin/timeout', '45',
-            '/home/buet/cadence/IC615/tools/dfII/bin/ocean', '-nograph', '-nocdsinit',
+            '@REF_OCEAN@', '-nograph', '-nocdsinit',
             '-restore', VERSION + '/api.ocn', '-log', RUNTIME + '/ocean.private.log'],
             cwd=RUNTIME, stdout=stream, stderr=subprocess.STDOUT)
         api_code = process.wait()

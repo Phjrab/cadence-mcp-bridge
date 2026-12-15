@@ -10,14 +10,14 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 BASE = ROOT + "/phase-campaign/role-v1/wp14_role_discovery.py"
 RUNTIME_ROOT = ROOT + "/wp14-differential-dc-scalars-v1"
 PSF_HASHES = {"positive": "49184d7d16301779b547af1e5281dfb45804793782bf599b05bb3a730b5393f6",
               "negative": "387501f30447f3b3fd11da3c19ca2f6dbd8da48284e677ce3105af2b15920b2a"}
 INPUTS = {"positive": (0.5000005, 0.4999995),
           "negative": (0.4999995, 0.5000005)}
-TARGET = "/home/buet/cds_work/MCP_WorkLib/WP14_AUTO_PHASE_01_TB2/schematic"
+TARGET = "@REF_PHASE_VIEW@"
 SOURCE_SHA256 = "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714"
 STATE_SHA256 = "085b7dae004fc0f88d23fd1507a3de49285927ec870d6a2d6a12001bbf0c1193"
 MODEL_SHA256 = "029bf5a0767bedf2ca91301035ad2ad6e354663123402545a1a2d73b99986f8f"

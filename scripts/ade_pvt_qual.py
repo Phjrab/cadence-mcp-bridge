@@ -18,8 +18,8 @@ import phase_campaign as campaign
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "ade-pvt-qual-v1"
 LOCAL = ROOT / "remote/phase-campaign" / VERSION
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/" + VERSION
-JOBS = "/home/buet/cds_work/.cadence_mcp/" + VERSION + "-jobs"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/" + VERSION
+JOBS = "@VM_WORK_ROOT@/.cadence_mcp/" + VERSION + "-jobs"
 POLICY = ROOT / "docs/policy/ADE_PVT_QUAL_V1.json"
 DELEGATION = ROOT / ".codex/ade-pvt-qual-v1-delegation.json"
 PLAN = ROOT / ".codex/ade-pvt-qual-v1-plan.json"
@@ -244,6 +244,8 @@ def postflight() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) == 2 and sys.argv[1] in ("deploy", "postflight"):
             result = deploy() if sys.argv[1] == "deploy" else postflight()

@@ -1,20 +1,21 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 VALIDATION_ID=0b9bf93c-11e9-416f-9e4a-69b1060fbd8e
-SOURCE_VIEW=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic
-BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic
+SOURCE_VIEW=@REF_SOURCE_VIEW@
+TARGET_VIEW=@REF_COPY_PREFIX@_V3/schematic
+BACKUP_VIEW=@REF_COPY_PREFIX@_V3_BACKUP/schematic
 POLICY="$CADENCE_MCP_ROOT/config/design-write-policy.json"
 WRITE_HELPER="$CADENCE_MCP_ROOT/py26/write_validation_json.py"
 FORENSIC_HELPER="$CADENCE_MCP_ROOT/py26/v3_deep_forensic_json.py"
 FORENSIC_SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v3-deep-forensic.il"
 EVIDENCE_ROOT="$CADENCE_MCP_ROOT/write-validation-v3/$VALIDATION_ID"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 
 [ "$#" -eq 0 ] || cadence_mcp_fail "invalid V3 deep-forensic invocation" 64
 [ -x "$VIRTUOSO_BIN" ] || cadence_mcp_fail "Virtuoso is unavailable" 69
@@ -60,7 +61,7 @@ stderr_file="$runtime/skill.stderr"
 log_file="$runtime/skill.log"
 report_file="$runtime/v3-deep-forensic-report.json"
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 180 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$FORENSIC_SCRIPT" \
         -log "$log_file" > "$stdout_file" 2> "$stderr_file"
 )

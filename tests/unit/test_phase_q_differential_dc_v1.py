@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,7 +25,7 @@ def test_fixed_policy_and_remote_bytes() -> None:
     assert policy["input_dc_differential_uv"] == [1, -1]
     assert policy["spectre_attempt_count_before"] == 7
     for name, path in dc.LOCAL_FILES.items():
-        assert dc._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -47,8 +48,7 @@ def test_job_local_symmetry_and_one_active_simulator() -> None:
     assert '"dc1 dc' in helper
     assert 'write_file(JOB + "/design-netlist.scs", modified)' in helper
     assert (
-        'worker._read_bounded(JOB + "/design-netlist.scs", 10 * 1024 * 1024)'
-        ' != expected_netlist'
+        'worker._read_bounded(JOB + "/design-netlist.scs", 10 * 1024 * 1024) != expected_netlist'
     ) in helper
     assert "flock -n 9" in runner
     assert runner.count('timeout 120 "$SPECTRE"') == 1

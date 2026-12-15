@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import re
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -10,8 +10,12 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_FORBIDDEN_REMOTE_CHARACTERS = frozenset("\x00\r\n;`$*?<>|&")
-_REMOTE_PATH = re.compile(r"^/[A-Za-z0-9._/-]+$")
+from cadence_mcp_bridge.operator_locations import vm_directory
+
+# Older operator exports always serialized the two *unused* legacy fields.
+# Recognize only that exact pair so it can be discarded. The digest cannot
+# supply a target, and arbitrary legacy overrides still fail validation.
+_RETIRED_CLIENT_PAIR = "685f604d1b07b2c411e37dd43be037584c0b3fdaf4a484bfd67be40ff6c0f8fa"
 
 
 class BridgeConfig(BaseSettings):
@@ -33,11 +37,12 @@ class BridgeConfig(BaseSettings):
     analysis_journal_path: Path | None = None
     sweep_journal_path: Path | None = None
     amplifier_specification_registry_path: Path | None = None
-    reference_storage_manifest_sha256: Annotated[
-        str, Field(pattern=r"^[0-9a-f]{64}$")
-    ] | None = None
-    remote_root: str = "/home/buet/cds_work/.cadence_mcp"
-    runner_path: str = "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner"
+    reference_storage_manifest_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = (
+        None
+    )
+    # Permit local discovery without a target. Transport requires an operator selection.
+    remote_root: str = ""
+    runner_path: str = ""
     connect_timeout_seconds: Annotated[int, Field(ge=1, le=60)] = 10
     operation_timeout_seconds: Annotated[int, Field(ge=1, le=3_600)] = 120
     max_output_bytes: Annotated[int, Field(ge=1_024, le=1_048_576)] = 65_536
@@ -56,15 +61,9 @@ class BridgeConfig(BaseSettings):
     @field_validator("remote_root", "runner_path")
     @classmethod
     def validate_remote_path(cls, value: str) -> str:
-        if not value.startswith("/"):
-            raise ValueError("remote paths must be absolute")
-        if (
-            ".." in value.split("/")
-            or any(char in value for char in _FORBIDDEN_REMOTE_CHARACTERS)
-            or _REMOTE_PATH.fullmatch(value) is None
-        ):
-            raise ValueError("remote path contains a forbidden component")
-        return value.rstrip("/")
+        if not value:
+            return ""
+        return vm_directory(value.rstrip("/"))
 
     @model_validator(mode="after")
     def validate_security_relationships(self) -> Self:
@@ -83,15 +82,20 @@ class BridgeConfig(BaseSettings):
             )
         ):
             raise ValueError("operator context cannot inherit legacy catalog or journal overrides")
-        if self.runtime_mode == "operator" and (
-            self.remote_root != BridgeConfig.model_fields["remote_root"].default
-            or self.runner_path != BridgeConfig.model_fields["runner_path"].default
-        ):
-            raise ValueError("operator transport must resolve from its environment")
+        if self.runtime_mode == "operator" and (self.remote_root or self.runner_path):
+            pair = self.remote_root + "\0" + self.runner_path
+            if hashlib.sha256(pair.encode("ascii")).hexdigest() != _RETIRED_CLIENT_PAIR:
+                raise ValueError("operator transport must resolve from its environment")
+            object.__setattr__(self, "remote_root", "")
+            object.__setattr__(self, "runner_path", "")
         if self.runtime_mode == "operator" and self.reference_storage_manifest_sha256 is not None:
             raise ValueError("reference storage pin requires explicit legacy reference mode")
         expected_prefix = f"{self.remote_root}/bin/"
-        if not self.runner_path.startswith(expected_prefix):
+        if self.remote_root and not self.runner_path:
+            object.__setattr__(self, "runner_path", expected_prefix + "cadence-runner")
+        if self.runner_path and (
+            not self.remote_root or not self.runner_path.startswith(expected_prefix)
+        ):
             raise ValueError("runner_path must be contained in remote_root/bin")
         if self.operation_timeout_seconds < self.connect_timeout_seconds:
             raise ValueError("operation timeout must not be shorter than connect timeout")

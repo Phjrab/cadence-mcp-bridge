@@ -13,13 +13,13 @@ import sys
 import socket
 import pwd
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-qual-v6"
 JOB = ROOT + "/ade-qual-v6"
-STATE = "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
+STATE = "@REF_STATE@"
 COPIED_STATE = JOB + "/state-root/MCP_WorkLib/WP14_AUTO_PHASE_01_TB2/spectre/state1"
 NETDIR = JOB + "/project/WP14_AUTO_PHASE_01_TB2/spectre/schematic/netlist"
-MODEL = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+MODEL = "@REF_MODEL_FILE@"
 COUNTER = ROOT + "/sim-mcp-v2-jobs/counter.json"
 RESERVATION = 128 * 1024 * 1024
 try:
@@ -120,7 +120,7 @@ def state_facts():
 
 
 def environment_preflight():
-    if socket.gethostname() != "cadence" or pwd.getpwuid(os.getuid()).pw_name != "buet":
+    if socket.gethostname() != "cadence" or pwd.getpwuid(os.getuid()).pw_name != "@VM_USER@":
         raise ValueError("remote identity")
     disk = os.statvfs(ROOT)
     free = disk.f_bavail * disk.f_frsize

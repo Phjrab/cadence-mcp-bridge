@@ -9,7 +9,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-ac-tran-v1"
 BASE = imp.load_source("native_dc_guard", ROOT + "/phase-campaign/ade-qual-v6/helper.py")
 DC_VALIDATE = BASE.validate_netlist

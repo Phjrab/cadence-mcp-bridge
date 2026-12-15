@@ -32,7 +32,7 @@ let((source copy same)
   unless(dbClose(source) && dbClose(copy) && same exit(1))
   printf("MCP_ADE_SOURCE_COPY|true\n"))
 envSetVal("asimenv.startup" "projectDir" 'string
-  "/home/buet/cds_work/.cadence_mcp/native-ac-tran-v1-tran/project")
+  "@VM_WORK_ROOT@/.cadence_mcp/native-ac-tran-v1-tran/project")
 envSetVal("asimenv.startup" "simulator" 'string "spectre")
 let((copy win asiSession sevSessionId)
   unless(sevStartSession(?lib "MCP_WorkLib" ?cell "WP14_AUTO_PHASE_01_TB2"
@@ -46,7 +46,7 @@ let((copy win asiSession sevSessionId)
     copy~>cellName=="WP14_AUTO_PHASE_01_TB2" && copy~>viewName=="schematic" exit(1))
   printf("MCP_ADE_SESSION|true\n")
   unless(asiLoadState(asiSession ?name "state1" ?option 'dir
-    ?stateDir "/home/buet/cds_work/.cadence_mcp/native-ac-tran-v1-tran/state-root"
+    ?stateDir "@VM_WORK_ROOT@/.cadence_mcp/native-ac-tran-v1-tran/state-root"
     ?lib "MCP_WorkLib" ?cell "WP14_AUTO_PHASE_01_TB2" ?simulator "spectre") exit(1))
   printf("MCP_ADE_STATE_LOAD|true\n")
   foreach(name asiGetAnalysisNameList(asiSession)

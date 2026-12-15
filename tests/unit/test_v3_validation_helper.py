@@ -107,16 +107,12 @@ def test_finalize_requires_all_protected_fingerprints_and_writes_audit(tmp_path:
     ]
     arguments = [validation_id, str(output)]
     arguments.extend(hashes)
-    arguments.extend(
-        ["f" * 64, "0" * 64, "operator", "buet", str(audit), str(manifest)]
-    )
+    arguments.extend(["f" * 64, "0" * 64, "operator", "operator", str(audit), str(manifest)])
 
     helper.finalize(plan, arguments)
 
     evidence = json.loads(manifest.read_text(encoding="utf-8"))
-    audit_records = [
-        json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()
-    ]
+    audit_records = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
     assert evidence["plan_sha256"] == helper.PLAN_SHA256
     assert evidence["rollback_verified"] is True
     assert evidence["audit_verified"] is True
@@ -150,7 +146,7 @@ def test_finalize_rejects_protected_fingerprint_change(tmp_path: Path) -> None:
             "1" * 64,
             "2" * 64,
             "operator",
-            "buet",
+            "operator",
             str(tmp_path / "audit.jsonl"),
             str(tmp_path / "manifest.json"),
         ]

@@ -9,7 +9,7 @@ import imp
 import json
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/offset-read-v1"
 M = imp.load_source("offset_read_preserved", ROOT+"/phase-campaign/offset-qual-v1/helper.py")
 

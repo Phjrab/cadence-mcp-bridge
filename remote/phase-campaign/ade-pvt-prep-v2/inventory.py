@@ -9,11 +9,11 @@ import re
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-prep-v2"
 RUNTIME = ROOT + "/ade-pvt-prep-v2"
 PRIOR_RESULT_SHA = "e7fd701fc8eee38df94650fe0a5c25be98883b58fdc828ab973ce3ff9ae691bc"
-MODELS = "/home/buet/cadence/gpdk090_v4.6/models/spectre"
+MODELS = "@REF_MODELS@"
 MAIN = MODELS + "/gpdk090.scs"
 MAX_BYTES = 32 * 1024 * 1024
 TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9_.$-]{0,95}$")
@@ -183,7 +183,7 @@ def help_probe():
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         process = subprocess.Popen(['/usr/bin/timeout', '20',
-            '/home/buet/cadence/MMSIM121/tools/bin/spectre', '-h', 'montecarlo'],
+            '@REF_SPECTRE@', '-h', 'montecarlo'],
             stdout=stream, stderr=subprocess.STDOUT)
         code = process.wait()
     if os.stat(path).st_size > 262144:

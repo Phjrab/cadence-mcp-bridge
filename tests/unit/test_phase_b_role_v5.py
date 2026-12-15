@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -22,7 +23,7 @@ def test_v5_policy_pins_bytes_and_v4_dependency() -> None:
     assert policy["operation_ids"] == list(role_v5.OPERATIONS.values())
     for name, path in role_v5.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert role_v5._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
     assert b"\r" not in role_v5._manifest(policy)
 

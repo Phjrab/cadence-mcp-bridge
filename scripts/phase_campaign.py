@@ -21,9 +21,9 @@ DELEGATION = ROOT / ".codex/phase-campaign-delegation.json"
 ELAPSED_POLICY = ROOT / "docs/policy/PHASE_ELAPSED_LIMIT_V2.json"
 ELAPSED_DELEGATION = ROOT / ".codex/phase-elapsed-limit-v2-delegation.json"
 REMOTE_COMMANDS = {
-    "identity": "id -un; hostname; /home/buet/cds_work/.cadence_mcp/bin/cadence-runner version",
+    "identity": "id -un; hostname; @VM_WORK_ROOT@/.cadence_mcp/bin/cadence-runner version",
     "ade_readonly": (
-        "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner "
+        "@VM_WORK_ROOT@/.cadence_mcp/bin/cadence-runner "
         "inspect-ade-profile actual-differential-amplifier-tb2-transient"
     ),
 }
@@ -85,9 +85,9 @@ def _load_authority(
         "campaign_id": "AUTO-PHASE-01",
         "repository": "Phjrab/cadence-mcp-bridge",
         "ssh_alias": "cadence-vm",
-        "remote_user": "buet",
+        "remote_user": "@VM_USER@",
         "remote_host": "cadence",
-        "managed_root": "/home/buet/cds_work/.cadence_mcp",
+        "managed_root": "@VM_WORK_ROOT@/.cadence_mcp",
         "allowed_operations": ["identity", "ade_readonly"],
         "max_elapsed_hours": 8,
         "max_read_attempts_per_operation": MAX_ATTEMPTS,
@@ -236,7 +236,7 @@ def run(operation: str) -> dict[str, Any]:
         raise CampaignError("BLOCKED_UNCERTAIN_STATE: invalid remote output") from exc
     if operation == "identity":
         lines = output.strip().splitlines()
-        if len(lines) < 3 or lines[0] != "buet" or lines[1] != "cadence":
+        if len(lines) < 3 or lines[0] != "@VM_USER@" or lines[1] != "cadence":
             raise CampaignError("BLOCKED_UNCERTAIN_STATE: remote identity mismatch")
     else:
         try:
@@ -286,4 +286,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,7 +25,7 @@ def test_policy_pins_completed_midpoint_and_no_simulation() -> None:
     assert policy["spectre_attempt_count"] == 4
     assert policy["new_simulation"] is False
     for name, path in scalar.LOCAL_FILES.items():
-        assert scalar._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

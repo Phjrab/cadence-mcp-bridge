@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -26,7 +27,7 @@ def test_policy_pins_both_completed_runs_and_remote_bytes() -> None:
     assert policy["spectre_attempt_count"] == 9
     assert policy["new_simulation"] is False
     for name, path in reader.LOCAL_FILES.items():
-        assert reader._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -59,10 +60,13 @@ def _parser(mode: str):
     return namespace["parse_scalars"]
 
 
-@pytest.mark.parametrize("mode,vp,vm", [
-    ("positive", 0.5000005, 0.4999995),
-    ("negative", 0.4999995, 0.5000005),
-])
+@pytest.mark.parametrize(
+    "mode,vp,vm",
+    [
+        ("positive", 0.5000005, 0.4999995),
+        ("negative", 0.4999995, 0.5000005),
+    ],
+)
 def test_parser_checks_differential_dc_input(mode: str, vp: float, vm: float) -> None:
     parse = _parser(mode)
     lines = [

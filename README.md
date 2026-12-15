@@ -117,6 +117,10 @@ repair permissions or run EDA tools.
 
 ## First setup
 
+For the development branch, see [workspace and library setup](docs/INSTALL.md)
+for `<VM_WORK_ROOT>` and `<DESIGN_LIBRARY>`, including how to migrate an
+existing configuration while preserving its journals.
+
 Follow `my-operator-setup/README.md` in order. Run the relevant subcommand with `--help`
 for its required inputs. The exported templates contain fictional values.
 

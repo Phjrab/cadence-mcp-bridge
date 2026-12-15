@@ -237,10 +237,10 @@ placed in audit records, or returned through MCP.
 The remotely writable application area is:
 
 ```text
-/home/buet/cds_work/.cadence_mcp
+<VM_WORK_ROOT>/.cadence_mcp
 ```
 
-The user separately approved `/home/buet/cds_work/MCP_WorkLib` for one exact copy-based validation.
+The user separately approved `<VM_WORK_ROOT>/<DESIGN_LIBRARY>` for one exact copy-based validation.
 The Cadence installation, PDKs, shared libraries, source design data, CentOS system files, and all
 other paths remain read-only and outside the runner contract.
 
@@ -307,7 +307,7 @@ literal `operator`. Any other value is rejected before job creation.
 The runner appends one JSON object per line to:
 
 ```text
-/home/buet/cds_work/.cadence_mcp/audit/events.jsonl
+<VM_WORK_ROOT>/.cadence_mcp/audit/events.jsonl
 ```
 
 The audit schema contains exactly `timestamp`, `event`, `actor`, `origin`, `job_id`, and `profile`.

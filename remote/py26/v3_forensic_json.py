@@ -11,7 +11,7 @@ import sys
 VALIDATION_ID = "0b9bf93c-11e9-416f-9e4a-69b1060fbd8e"
 PLAN_SHA256 = "3362e4fc13874d4f16c78506c24ae6ebd64c882718fe57e9cb2bb60619890c87"
 EVIDENCE_ROOT = (
-    "/home/buet/cds_work/.cadence_mcp/write-validation-v3/"
+    "@VM_WORK_ROOT@/.cadence_mcp/write-validation-v3/"
     + VALIDATION_ID
     + "/forensic-v1"
 )

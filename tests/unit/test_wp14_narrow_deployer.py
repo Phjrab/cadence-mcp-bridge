@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from reference_fixture import historical_digest, render
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOYER = ROOT / "scripts" / "deploy-wp14-narrow.ps1"
@@ -70,7 +71,7 @@ def test_immutable_package_and_all_exact_assets_are_bound() -> None:
     for asset in package["deployment_asset_allowlist"]:
         path = ROOT / asset["path"]
         assert path.is_file()
-        assert normalized_hash(path) == asset["normalized_lf_sha256"]
+        assert historical_digest(path) == asset["normalized_lf_sha256"]
         assert deployer.count(asset["normalized_lf_sha256"]) == 1
         assert asset["remote_mode"] in {"0600", "0700"}
     for binding in package["bound_contracts"]:
@@ -154,7 +155,18 @@ def isolated_deployer(tmp_path: Path) -> Path:
     shutil.copyfile(ROOT / "tests/fixtures/wp14_fake_process.py", fixture / "fake.py")
     # Fixture-only source rewriting, not a production test switch or arbitrary executable hook.
     script = fixture / DEPLOYER.relative_to(ROOT)
-    text = script.read_text(encoding="utf-8")
+    text = render(script.read_bytes()).decode("utf-8")
+    # Only copies inside this disposable fake process tree get fixture digests.
+    for asset in package["deployment_asset_allowlist"]:
+        private = fixture / asset["path"]
+        private.write_bytes(render(private.read_bytes()))
+        updated = normalized_hash(private)
+        text = text.replace(asset["normalized_lf_sha256"], updated)
+        asset["normalized_lf_sha256"] = updated
+    copy = fixture / PACKAGE.relative_to(ROOT)
+    copy.write_text(json.dumps(package), encoding="utf-8")
+    # The preserved predecessor claim remains bound to the original package.
+    text = text.replace(PACKAGE_HASH, normalized_hash(copy), 1)
     original = (
         "$process.StartInfo.FileName = Join-Path ([Environment]::GetFolderPath('Windows')) "
         '"System32\\OpenSSH\\$Kind.exe"'
@@ -194,7 +206,7 @@ def authorize_fixture(fixture: Path, **overrides: object) -> None:
         "schema_version": 2,
         "record_kind": "explicit_remote_preflight_and_deployment_authorization",
         "status": "APPROVED",
-        "package_normalized_lf_sha256": PACKAGE_HASH,
+        "package_normalized_lf_sha256": normalized_hash(fixture / PACKAGE.relative_to(ROOT)),
         "deployer_normalized_lf_sha256": normalized_hash(fixture / DEPLOYER.relative_to(ROOT)),
         "remote_preflight_authorized": True,
         "remote_deployment_authorized": True,
@@ -207,8 +219,8 @@ def authorize_fixture(fixture: Path, **overrides: object) -> None:
         "evidence_sha256": hashlib.sha256(b"synthetic evidence only").hexdigest(),
         "remote_identity": {
             "hostname": "cadence",
-            "user": "buet",
-            "root": "/home/buet/cds_work/.cadence_mcp",
+            "user": "operator",
+            "root": "/vm/work/.cadence_mcp",
             "verified": True,
         },
         "preimages": [
@@ -337,13 +349,11 @@ def test_authorized_flow_uses_only_exact_fake_assets_and_correct_formats(
         ["preflight", "snapshot"] + ["upload", "install"] * 11 + ["verify"]
     )
     assert_generated_formats(calls)
-    package = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    package = json.loads((isolated_deployer / PACKAGE.relative_to(ROOT)).read_bytes())
     uploads = [call for call in calls if call["kind"] == "scp"]
     for upload, asset in zip(uploads, package["deployment_asset_allowlist"], strict=True):
         relative = asset["path"].removeprefix("remote/")
-        assert upload["destination"] == (
-            f"cadence-vm:/home/buet/cds_work/.cadence_mcp/{relative}.wp14-v1-new"
-        )
+        assert upload["destination"] == (f"cadence-vm:/vm/work/.cadence_mcp/{relative}.wp14-v1-new")
         assert upload["sha256"] == asset["normalized_lf_sha256"]
     installs = [call["command"] for call in calls if call["stage"] == "install"]
     for command, asset in zip(installs, package["deployment_asset_allowlist"], strict=True):
@@ -733,7 +743,7 @@ def test_legitimate_absent_new_assets_remain_explicit(isolated_deployer: Path) -
     path.write_text(json.dumps(record), encoding="utf-8")
     result = run_fixture(isolated_deployer)
     assert result["success"] is True, result["error"]
-    destination = "/home/buet/cds_work/.cadence_mcp/lib/run-wp14-role-discovery.sh"
+    destination = "/vm/work/.cadence_mcp/lib/run-wp14-role-discovery.sh"
     assert (
         f"test ! -e '{destination}' && test ! -L '{destination}'" in result["calls"][0]["command"]
     )
