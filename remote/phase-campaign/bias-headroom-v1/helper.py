@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Finite four-pair native headroom campaign; preserves all older evidence."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json

@@ -217,6 +217,31 @@ def verify(workspace: Path) -> dict[str, object]:
     before = inventory(workspace)
     cli(export, "BLOCKED", rejected="setup_output_exists")
     assert inventory(workspace) == before
+    assert "design_library" not in binding
+    bound = workspace / "bound-runtime.json"
+    migrate = [
+        "operator-setup",
+        "bind-design-library",
+        *context,
+        "--design-library",
+        "LIB",
+        "--output",
+        str(bound),
+    ]
+    migrated = cli(migrate, "LOCAL_RUNTIME_EXPORTED")
+    assert migrated["runtime_sha256"] == digest(bound)
+    assert migrated["context_sha256"] != verified["context_sha256"]
+    assert migrated["resource_domain_sha256"] == verified["resource_domain_sha256"]
+    assert json.loads(bound.read_bytes()) == {
+        **document,
+        "contexts": [{**binding, "design_library": "LIB"}],
+    }
+    assert inventory(workspace) == {**before, bound.name: digest(bound)}
+    bound_context = ["--settings", str(bound), "--context", context_id]
+    checked_copy = cli(["operator-setup", "check", *bound_context], "LOCAL_CONTEXT_VALID")
+    assert checked_copy["context_sha256"] == migrated["context_sha256"]
+    cli(migrate, "BLOCKED", rejected="setup_output_exists")
+    assert inventory(workspace) == {**before, bound.name: digest(bound)}
     fresh_journals = (retained / "new-analysis.sqlite3", retained / "new-sweep.sqlite3")
     fresh_runtime = workspace / "fresh-local-runtime.json"
     fresh_export = export.copy()
@@ -226,7 +251,8 @@ def verify(workspace: Path) -> dict[str, object]:
         ("--output", fresh_runtime),
     ):
         fresh_export[fresh_export.index(option) + 1] = str(path)
-    cli(fresh_export, "LOCAL_RUNTIME_EXPORTED")
+    cli([*fresh_export, "--design-library", "LIB"], "LOCAL_RUNTIME_EXPORTED")
+    assert json.loads(fresh_runtime.read_bytes())["contexts"][0]["design_library"] == "LIB"
     fresh_context = ["--settings", str(fresh_runtime), "--context", context_id]
     cli(["operator-setup", "check", *fresh_context], "LOCAL_CONTEXT_VALID")
     cli(
@@ -267,6 +293,7 @@ def verify(workspace: Path) -> dict[str, object]:
         "client_formats": ["codex", "mcp-json"],
         "preserved_files": len(protected),
         "fresh_existing_guides": True,
+        "design_library_migration_verified": True,
         "absent_journals_not_created": True,
         "exclusive_outputs_verified": True,
         "stale_binding_rejected": True,

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import exec_synthetic_helper
 
 from cadence_mcp_bridge import _storage_worker as w
 
@@ -30,7 +31,7 @@ def fixture_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
     helper = importlib.util.module_from_spec(helper_spec)
     old_path = list(sys.path)
     try:
-        helper_spec.loader.exec_module(helper)
+        exec_synthetic_helper(helper)
     finally:
         sys.path[:] = old_path
     (tmp_path / w.SPOOL).mkdir()

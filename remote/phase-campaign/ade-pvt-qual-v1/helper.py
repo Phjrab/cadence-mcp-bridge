@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Finite native corner qualification, Python 2.6; no caller scripts or paths."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json

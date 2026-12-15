@@ -2,6 +2,8 @@
 """Python 2.6-compatible verifier for fixed read-only V3 property forensics."""
 
 from __future__ import print_function
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import json
 import os

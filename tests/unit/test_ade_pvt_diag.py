@@ -10,7 +10,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
-from reference_fixture import assert_historical_policy
+from reference_fixture import assert_historical_policy, fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,7 +20,7 @@ operator = importlib.import_module("ade_pvt_diag")
 def helper() -> Any:
     module: Any = ModuleType("diag_test")
     module.P = SimpleNamespace(BASE=SimpleNamespace(), JOBS="synthetic")
-    source = (operator.LOCAL / "helper.py").read_text(encoding="utf-8")
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "").replace(
         'P = imp.load_source("diag_pvt_guard", ROOT + "/phase-campaign/ade-pvt-qual-v1/helper.py")',
         "",

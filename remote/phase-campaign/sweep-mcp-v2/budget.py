@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 cumulative Spectre reservation for owned fixture sweep jobs."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import hashlib
 import json

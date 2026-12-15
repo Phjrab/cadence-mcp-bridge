@@ -8,6 +8,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from reference_fixture import exec_synthetic_helper
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER_PATH = PROJECT_ROOT / "remote" / "py26" / "wp14_role_discovery.py"
@@ -25,7 +26,7 @@ def load_helper() -> ModuleType:
     spec = importlib.util.spec_from_file_location("wp14_role_discovery", HELPER_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    exec_synthetic_helper(module)
     return module
 
 

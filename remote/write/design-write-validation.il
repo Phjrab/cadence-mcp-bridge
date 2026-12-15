@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 sourceLib = "MyDesignLib"
 sourceCell = "Differential_Amplifier_TB2"
 sourceView = "schematic"

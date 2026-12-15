@@ -3,6 +3,8 @@
 No delete, consent, caller paths or arbitrary sizes. Partial writes stay preserved.
 """
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import errno
 import hashlib
 import os

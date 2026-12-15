@@ -9,6 +9,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from reference_fixture import helper_copy
 
 from cadence_mcp_bridge.config import BridgeConfig
 from cadence_mcp_bridge.errors import InvalidInputError
@@ -127,7 +128,15 @@ def test_log_tail_helper_reports_truncation_metadata(tmp_path: Path) -> None:
     job_id = str(uuid4())
 
     completed_process = subprocess.run(
-        [sys.executable, str(HELPER), "log-tail", str(log), job_id, "stdout", "1"],
+        [
+            sys.executable,
+            str(helper_copy(HELPER, tmp_path)),
+            "log-tail",
+            str(log),
+            job_id,
+            "stdout",
+            "1",
+        ],
         capture_output=True,
         check=True,
         text=True,
@@ -146,7 +155,7 @@ def test_audit_jsonl_contains_only_safe_attribution_fields(tmp_path: Path) -> No
     subprocess.run(
         [
             sys.executable,
-            str(HELPER),
+            str(helper_copy(HELPER, tmp_path)),
             "audit",
             str(audit),
             "job_submitted",

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Fixed Python 2.6 AC grid study; preserved native input, separate owned jobs."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json

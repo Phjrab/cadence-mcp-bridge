@@ -17,11 +17,15 @@ from cadence_mcp_bridge.environments import EnvironmentModel, EnvironmentProfile
 from cadence_mcp_bridge.onboarding import OnboardingRejected, _local_path
 from cadence_mcp_bridge.operator_locations import vm_directory, vm_user
 
-_INVENTORY = "765768463f2e5b178d800a608307d006325e6865a53bfee9b85af76d817a8a7f"
+_INVENTORY = "8e550ab3aaa506b670ab9d3811ebcd7a9dfcf205c5b52dfb88f88ad4ea0c7a51"
 _SLOT = re.compile(rb"@(?:VM|REF)_[A-Z_]+@")
 # The unexpanded command entry points are deliberately inert. Drop these
 # precise guards only on reviewed templates inside the private projection.
 _GUARDS = (
+    b'if "@VM_WORK_ROOT@".startswith("@"):\n'
+    b'    raise RuntimeError("Operator locations missing. '
+    b'Use operator-setup render-reference.")\n',
+    b'error("Operator locations missing. Use operator-setup render-reference.\\n")\n',
     b'    if "@VM_WORK_ROOT@".startswith("@"):\n'
     b'        raise SystemExit("Operator locations missing. '
     b'Use operator-setup render-reference.")\n',

@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 import pytest
 from mcp import Client
 from pydantic import ValidationError
+from reference_fixture import fixture_bytes
 
 from cadence_mcp_bridge.actual_diagnostics import COPY_SHA256, NETLIST_SHA256, SOURCE_SHA256
 from cadence_mcp_bridge.config import BridgeConfig
@@ -42,7 +43,7 @@ def remote_module(version: str = "native-mcp-v1", file: str = "helper.py") -> An
 
     module = ModuleType(version)
     module.__dict__["imp"] = SimpleNamespace(load_source=load_source)
-    source = (ROOT / "remote/phase-campaign" / version / file).read_text(encoding="utf-8")
+    source = fixture_bytes(ROOT / "remote/phase-campaign" / version / file).decode()
     exec(
         compile(
             source.replace("import imp", "# injected imp").replace(

@@ -2,6 +2,8 @@
 """Python 2.6 guard for two fixed DC jobs from the copied current OA netlist."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json

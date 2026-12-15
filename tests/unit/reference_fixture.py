@@ -65,6 +65,27 @@ def assert_historical_policy(
     assert policy == {**current, "files": original}
 
 
+def fixture_bytes(script: Path) -> bytes:
+    """Only use synthetic locations, including when helpers are loaded by a test directly."""
+    raw = script.read_bytes().replace(b"\r\n", b"\n")
+    entry = inventory()[script.relative_to(ROOT).as_posix()]
+    assert hashlib.sha256(raw).hexdigest() == entry["template"]
+    return render(raw)
+
+
+def exec_synthetic_helper(module: ModuleType) -> None:
+    assert module.__file__
+    source = Path(module.__file__)
+    exec(compile(fixture_bytes(source), str(source), "exec", dont_inherit=True), module.__dict__)
+
+
+def helper_copy(script: Path, directory: Path) -> Path:
+    target = directory / script.name
+    with target.open("xb") as stream:
+        stream.write(fixture_bytes(script))
+    return target
+
+
 def load_fixture(
     script: Path, path: Path, replacements: dict[str, str] | None = None
 ) -> ModuleType:

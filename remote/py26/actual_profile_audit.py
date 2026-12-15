@@ -2,6 +2,8 @@
 """Python 2.6-compatible fixed, read-only actual-profile baseline audit."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import hashlib
 import json

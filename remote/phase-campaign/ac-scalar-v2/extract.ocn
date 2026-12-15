@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; One read of the existing AC PSF, with bounded stage evidence on failure.
 resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-ac-v1/psf"
 outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-ac-scalars-v2/scalars.txt"

@@ -2,6 +2,8 @@
 """Bounded private parser for current read-only WP-14 OA facts."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import re
