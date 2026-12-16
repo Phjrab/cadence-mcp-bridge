@@ -15,6 +15,17 @@ the status of a submitted job after a lost response.
 | **2.2.0** | Release candidate, awaiting publication approval. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
 
+## How it fits together
+
+```
+AI client (MCP) ──stdio──> Windows host: cadence-mcp-bridge ──SSH──> your CentOS VM: Virtuoso / Spectre / PDK
+                           typed tools, plans, receipts             owned work copies, resource ledger
+```
+
+- **Who it is for:** analog designers who already have a licensed Cadence installation on a VM and want an AI agent to run simulations for them without handing over a shell.
+- **What you need:** a Windows host with Python 3.12 and OpenSSH, your own Cadence VM and PDK, and an MCP client. Nothing proprietary ships with this package.
+- **What the agent sees:** only the circuits, analyses and result signals you registered, within the resource limits you granted. Every run leaves a run ID, input hashes and a receipt you can audit later.
+
 ## What it does
 
 - **Register your circuit.** Your schematic, ADE L state, PDK models and result signals are
