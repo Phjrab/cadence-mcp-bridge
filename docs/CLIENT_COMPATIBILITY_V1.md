@@ -1,5 +1,54 @@
 # CLIENT-COMPAT-01: MCP clients, protocol and qualification
 
+## Actual Claude Code CLI qualification, 2026-12-16
+
+Claude Code CLI 2.1.347 (Windows, native install) was registered with
+`claude mcp add -s local`, copying the command, arguments and all 15
+environment variables of the existing Codex `cadence-mcp-bridge` entry
+(bridge 1.0.0, `serve`). The stored entry equals the Codex entry field by field.
+It lives only in the operator's local Claude config for that checkout; no
+`.mcp.json`, project scope, Claude Desktop registration, remote MCP or HTTP
+exposure was created. The same analysis/sweep journals were used; no journal or
+ledger was created, moved or reset. Codex was closed during the run.
+See [run report](validation/claude-code-cli/20261216T0337Z/REPORT.md).
+
+Verified in this scope:
+
+- local registration, `claude mcp list` / `get` Connected, tool calls from both
+  headless (`claude -p`) and interactive sessions;
+  re-running the same add is refused (`already exists`), so no duplicate
+- all 85 server tool names visible unchanged; the 26 Codex read names are a
+  subset; no schema rejected (including `$ref`/`anyOf` in `cadence_submit_profile`)
+- read calls: runtime v2, health, design list/describe/PDK status, analysis and
+  measurement lists, measurement and specification catalogs; byte-equal results
+  after a new CLI/server process
+- permissions: the 26 Codex read names in `permissions.allow`, 17 submit/prepare/
+  cancel/execute names in `permissions.ask`; headless calls to ask-listed tools
+  are denied even with `--allowedTools`, and the interactive confirmation prompt
+  appears for `cadence_submit_profile`
+- one approved new execution of `fixture-rc-transient`/`nominal` with its reviewed
+  default variables: submit, status, result (succeeded, exit 0, 6 artifacts),
+  same-ID status/result re-request and re-query after a new CLI process, all
+  byte-equal; no additional job from re-reads
+
+Observed differences from Codex: Claude Code has no per-server tool filter, so
+all 85 tools are exposed (Codex: 26); MCP tools load on demand through tool
+search; the startup limit is 30 s (Codex 20 s) and the tool-call limit defaults
+to about 28 h (Codex 180 s). Bridge calls stay bounded by the 120 s SSH operation
+limit and the submit/status/result pattern; setting `MCP_TOOL_TIMEOUT=180000`
+matches Codex.
+
+Not verified: reads of existing analysis results (this journal holds none),
+`cadence_storage_summary` (remote runner refused, exit 69),
+`cadence_layout_inspect` (not in bridge 1.0.0; no Codex baseline), the operator
+`serve-operator` path and `operator-setup export-client` (unsupported by 1.0.0;
+`client-config` rejected the available profile), cancel/crash lifecycle,
+graceful shutdown/EOF, shared-ledger accounting for the run, Claude Desktop chat
+surface and Claude Desktop registration. One earlier submit with empty
+variables was rejected as `invalid_input` before any job was created.
+`CLAUDE_REAL_CLIENT_UNVERIFIED` is narrowed for the Claude Code CLI scope above,
+not cleared.
+
 ## Actual Codex protocol investigation, 2026-10-07
 
 [CLIENT-LIFECYCLE-QUAL-01](CLIENT_LIFECYCLE_QUAL_01.md) captured actual app
