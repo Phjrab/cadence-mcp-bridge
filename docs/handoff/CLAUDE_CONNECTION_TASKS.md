@@ -1,4 +1,4 @@
-# Claude 연결 작업 목록
+﻿# Claude 연결 작업 목록
 
 2026-12-04 작성. 나중에 Claude에게 "`docs/handoff/CLAUDE_CONNECTION_TASKS.md`의 작업 C-01부터 진행해줘"라고 요청하면 바로 이어서 할 수 있도록 정리한 목록이다. 이 문서는 계획이며, 실행 승인이나 자원 배정이 아니다. 실제 VM 실행, 설계 쓰기, 예산 사용은 지금까지와 같이 그때마다 사용자의 승인을 받는다.
 
@@ -41,6 +41,19 @@ C-01~C-07은 VM 실행이 필요 없다. C-09만 새 Spectre 실행 1회가 필�
 
 ## 기록
 
+2026-12-16 기록은 Claude Code CLI 기준이다. Claude Desktop 등록(C-03)은 하지 않았다. 근거는 [실행 보고서](../validation/claude-code-cli/20261216T0337Z/REPORT.md)와 [CLIENT_COMPATIBILITY_V1](../CLIENT_COMPATIBILITY_V1.md) 2026-12-16 절이다.
+
 | 날짜 | ID | 결과 | 근거 |
 |---|---|---|---|
-| | | | |
+| 2026-12-16 | C-01 | 결정: Claude Code CLI + local 범위 등록. 개인 경로가 든 설정이 사용자 PC의 Claude 설정에만 남고 저장소(`.mcp.json`)나 Desktop 설정에 들어가지 않는다. | 사용자 선택 |
+| 2026-12-16 | C-02 | 통과(대체 방법). Codex 항목은 bridge 1.0.0 `serve`라 `operator-setup export-client`가 없고, `client-config --format mcp-json`은 사용 가능한 프로필로 `onboarding_contract_invalid`. Codex 항목의 command·args·환경변수 15개를 그대로 `claude mcp add -s local`로 옮겼고 필드별로 같음. `mcp list`/`get` Connected, 재등록은 `already exists`로 거부되어 중복 없음. | 보고서 C-02 |
+| 2026-12-16 | C-03 | 하지 않음(이번 범위 밖) | — |
+| 2026-12-16 | C-04 | 통과. 85개 이름 그대로, Codex 26개 모두 포함, 스키마 거부 0. Claude Code는 서버별 도구 필터가 없어 85개 전부 노출되고, MCP 도구는 도구 검색으로 불러온 뒤 호출된다. | 보고서 C-04 |
+| 2026-12-16 | C-05 | 통과. 읽기 26개는 `permissions.allow`, 제출·준비·취소·실행 17개는 `permissions.ask`. headless에서는 `--allowedTools`가 있어도 거부되고, 대화형에서는 확인 창이 뜬다. annotation 기반 자동 생성과 일치 테스트는 미구현. | 보고서 C-05 |
+| 2026-12-16 | C-06 | 측정. `mcp list`(서버 시작 포함) 7.5초, 읽기 10여 회 실행 21.6초. Claude Code 기본값은 시작 30초, 호출 약 28시간이라 Codex(20초/180초)와 다르다. 서버는 SSH 작업당 120초로 끊기고 MCP 도구에 장시간 폴링 루프가 없어 제출→상태→결과 패턴을 지킨다. Codex와 맞추려면 `MCP_TOOL_TIMEOUT=180000`. | 보고서 C-06 |
+| 2026-12-16 | C-07 | 운영 규칙: 같은 저널에 쓰기 작업은 한 클라이언트만. 이번 검증은 Codex를 닫은 상태에서 진행. 서버 쪽 잠금 강제와 동시 접속 충돌 테스트는 미검증. | 보고서 C-07 |
+| 2026-12-16 | C-08 | 부분 통과. runtime, health, 설계·분석·측정 목록과 카탈로그, PDK 상태, 새 CLI 프로세스 후 같은 결과(해시 일치). 기존 결과 읽기는 이 저널에 결과가 없어 미검증. `cadence_storage_summary`는 원격 러너 거부(exit 69). 채팅 화면은 해당 없음(CLI). | 보고서 C-08 |
+| 2026-12-16 | C-09 | 통과. 승인된 1회: `fixture-rc-transient`/`nominal`, 검토된 기본값 변수. 제출→상태→결과(succeeded, exit 0, 산출물 6개)→같은 ID 재조회→새 CLI 프로세스 후 재조회, 모두 해시 일치. 새 실행 1회, 재조회로 인한 추가 실행 0. 앞선 빈 변수 제출 1회는 `invalid_input`으로 작업이 생기지 않음. 원장 증가량은 확인하지 않음. | 보고서 C-09 |
+| 2026-12-16 | C-10 | 미검증. bridge 1.0.0에 `cadence_layout_inspect`가 없고 Codex 쪽 비교 결과도 없다. | 보고서 C-10 |
+| 2026-12-16 | C-11 | 이 저장소 루트에 `CLAUDE.md` 추가. 비공개 실험 저장소는 이번 범위 밖. | 이 PR |
+| 2026-12-16 | C-12 | `CLIENT_COMPATIBILITY_V1.md`에 날짜별 절 추가. `CLAUDE_REAL_CLIENT_UNVERIFIED`는 Claude Code CLI 범위만큼 좁히고 해제하지 않음. | 이 PR |
