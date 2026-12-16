@@ -1,4 +1,4 @@
-﻿# CLIENT-COMPAT-01: MCP clients, protocol and qualification
+# CLIENT-COMPAT-01: MCP clients, protocol and qualification
 
 ## Actual Claude Code CLI qualification, 2026-12-16
 
