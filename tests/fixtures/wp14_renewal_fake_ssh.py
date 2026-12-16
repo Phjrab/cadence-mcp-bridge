@@ -20,7 +20,7 @@ ASSETS = (
     "config/runner-lineage.json",
     "profiles/actual-differential-amplifier-tb2-transient/profile.json",
 )
-REMOTE_ROOT = "/home/buet/cds_work/.cadence_mcp"
+REMOTE_ROOT = "/vm/work/.cadence_mcp"
 
 scenario = os.environ["WP14_RENEWAL_SCENARIO"]
 call_file = Path(os.environ["WP14_RENEWAL_CALL_FILE"])
@@ -67,7 +67,7 @@ if scenario == "invalid-utf8":
     sys.exit(0)
 
 hostname = "other" if scenario == "wrong-host" else "cadence"
-user = "other" if scenario == "wrong-user" else "buet"
+user = "other" if scenario == "wrong-user" else "operator"
 root = "/unexpected" if scenario == "wrong-root" else REMOTE_ROOT
 root_symlink = "true" if scenario == "root-symlink" else "false"
 lines = [f"WP14_ID\t{hostname}\t{user}\t{root}\t{root}\ttrue\t{root_symlink}\ttrue"]
@@ -79,7 +79,7 @@ for index, relative in enumerate(ASSETS):
         continue
     digest = hashlib.sha256(relative.encode()).hexdigest()
     mode = "700" if index < 7 else "600"
-    owner = "buet"
+    owner = "operator"
     kind = "regular_file"
     links = "1"
     symlink = "false"

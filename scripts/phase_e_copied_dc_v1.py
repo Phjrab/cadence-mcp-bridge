@@ -145,7 +145,7 @@ def _preflight(policy: dict[str, Any], base_policy: dict[str, Any]) -> None:
     ):
         raise CopiedDcV1Error("BLOCKED_UNCERTAIN_STATE: DC protected baseline changed")
     v1._ssh(
-        "set -e; test -f /home/buet/cds_work/.cadence_mcp/wp14-copied-netlist-v1/"
+        "set -e; test -f @VM_WORK_ROOT@/.cadence_mcp/wp14-copied-netlist-v1/"
         "project/WP14_AUTO_PHASE_01_TB2/spectre/schematic/netlist/netlist"
         "; test ! -L " + REMOTE_ROOT + "/run.lock"
         "; if ps -eo comm | grep -Eq '^(spectre|ocean|virtuoso)$'; then exit 69; fi"
@@ -355,4 +355,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

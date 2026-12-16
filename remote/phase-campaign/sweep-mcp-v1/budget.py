@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 cumulative Spectre reservation for owned fixture sweep jobs."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import json
 import os
@@ -8,7 +10,7 @@ import re
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 JOBS = ROOT + "/sim-mcp-v2-jobs"
 COUNTER = JOBS + "/counter.json"
 MARKERS = ROOT + "/sweep-mcp-v1-reservations"

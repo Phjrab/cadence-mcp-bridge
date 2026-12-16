@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Fixed one-axis finite-grid qualification; no original netlister/state writes."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import imp
 import json
 import math
@@ -8,7 +10,7 @@ import os
 import subprocess
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/bias-range-qual-v1"
 RUNTIME = ROOT + "/bias-range-qual-v1"
 L = imp.load_source("bias_preserved_offset", ROOT+"/phase-campaign/offset-qual-v1/helper.py")

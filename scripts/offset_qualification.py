@@ -14,8 +14,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/offset-qual-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/offset-qual-v1"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/offset-qual-v1"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/offset-qual-v1"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/offset-qual-v1"
 POLICY = ROOT / "docs/policy/ANALOG_OFFSET_QUAL_V1.json"
 DELEGATION = ROOT / ".codex/offset01-qual-delegation-v1.private.json"
 CASES = ("zero", "minus1", "plus1", "minus05", "plus05")
@@ -158,6 +158,8 @@ def postflight() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("deploy", *CASES, "result", "postflight"))
     action = parser.parse_args().action

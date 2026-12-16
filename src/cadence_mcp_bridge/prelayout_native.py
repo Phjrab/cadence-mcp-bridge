@@ -329,6 +329,8 @@ def prepare_prelayout_edit_program(
     registration: PrelayoutNativeRegistration,
     plan: PrelayoutNativePlan,
     binding: PrelayoutOwnedBinding,
+    *,
+    managed_root: str,
 ) -> tuple[PrelayoutEditProgram, bytes, bytes]:
     """Build source plus the fixed Python 2.6 callback verifier, with no execution.
 
@@ -349,7 +351,9 @@ def prepare_prelayout_edit_program(
     if callback_sha != _WLM_CALLBACK_SHA256:
         raise ValueError("the reviewed W/L/m callback asset has changed")
     op = binding.operation_id
-    work = f"/home/buet/cds_work/.cadence_mcp/native-mcp-v1-jobs/{op}/{op}/work"
+    from cadence_mcp_bridge.operator_locations import vm_directory
+
+    work = f"{vm_directory(managed_root)}/native-mcp-v1-jobs/{op}/{op}/work"
     programs: list[str] = []
     cases: list[str] = []
     for index, edit in enumerate(plan.edits):

@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 """One-shot exact reconstruction of the accidentally extended extraction script."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import hashlib
 import json
 import os
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 OLD = ROOT + "/ade-qual-v6"
 EVIDENCE = ROOT + "/bias-headroom-repair-v1"
 TARGET = OLD + "/extract.ocn"

@@ -20,6 +20,7 @@ from cadence_mcp_bridge.generic_schematic_workflow import (
     stage_request,
 )
 from cadence_mcp_bridge.operator_confirmation import _ssh
+from cadence_mcp_bridge.operator_locations import DesignLocation
 from cadence_mcp_bridge.operator_transport import run_fixed
 from cadence_mcp_bridge.prelayout_operator import ContextPin
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
@@ -47,6 +48,12 @@ class OperatorRelease(VariableModel):
     reservation_count: int = Field(ge=0)
     reserved_bytes: int = Field(ge=0)
 
+    def location(self) -> DesignLocation:
+        ctx = self.context.resolve()
+        if ctx.binding.runner_sha256 != self.runtime_sha256:
+            raise ValueError("native runtime changed")
+        return DesignLocation.from_context(ctx, self.seed_cell)
+
 
 def _blob(value: object) -> bytes:
     return json.dumps(
@@ -73,6 +80,7 @@ def _perform(
     views: dict[str, str],
     action: str,
     case: GenericSchematicCase,
+    location: DesignLocation,
 ) -> bytes:
     doc = case.definition
     data = dict(
@@ -97,10 +105,12 @@ def _perform(
         saved_views=views,
         seed=release.seed_dir,
         seed_pin=release.seed_sha256,
-        seed_design=["SigmaDeltaADC", release.seed_cell, "schematic"],
+        workspace_root=location.workspace_root,
+        design_library=location.design_library,
+        seed_design=[location.design_library, release.seed_cell, "schematic"],
     )
     if native_stage in ("save", "reopen"):
-        program, marker = compile_native(case, native_stage, stage_id)
+        program, marker = compile_native(case, native_stage, stage_id, location=location)
         data.update(
             marker=marker,
             payload=base64.b64encode(program).decode("ascii"),
@@ -135,6 +145,8 @@ def _perform(
     ctx = release.context.resolve()
     if ctx.binding.runner_sha256 != release.runtime_sha256:
         raise ValueError("native runtime changed")
+    if DesignLocation.from_context(ctx, release.seed_cell) != location:
+        raise ValueError("operator design location changed")
     with resource_lock(ctx):
         rc, raw, err = run_fixed(
             _ssh(ctx.contracts.environment) + ["-"],
@@ -206,6 +218,10 @@ def operator_reply(envelope: dict[str, Any], release: OperatorRelease) -> dict[s
             path=path.relative_to(root).as_posix(), sha256=hashlib.sha256(raw).hexdigest()
         )
 
+    location = release.location()
+    if envelope.get("design_library", location.design_library) != location.design_library:
+        raise ValueError("site and registered design library disagree")
+
     modes = [stage] if stage != "netlist" else [a.kind for a in case.definition.analyses]
     for index, mode in enumerate(modes):
         sid = q["operation_id"] if stage == mode else str(uuid5(UUID(q["operation_id"]), mode))
@@ -245,6 +261,7 @@ def operator_reply(envelope: dict[str, Any], release: OperatorRelease) -> dict[s
                 views=views,
                 action="status" if claimed else action,
                 case=case,
+                location=location,
             )
         record = json.loads(native)
         status = record["status"]

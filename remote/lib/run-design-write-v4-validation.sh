@@ -1,9 +1,10 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 PLAN="$CADENCE_MCP_ROOT/config/design-write-v4-plan.json"
 HELPER="$CADENCE_MCP_ROOT/py26/v4_validation_json.py"
@@ -12,16 +13,16 @@ SOURCE_POLICY="$CADENCE_MCP_ROOT/config/design-write-policy.json"
 SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v4-validation.il"
 VALIDATION_ROOT="$CADENCE_MCP_ROOT/write-validation-v4"
 AUDIT_LOG="$CADENCE_MCP_AUDIT_ROOT/v4-validation-events.jsonl"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-SOURCE_VIEW=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-V1_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST/schematic
-V2_TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2/schematic
-V2_BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP/schematic
-V3_TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic
-V3_BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic
-V4_TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V4/schematic
-V4_BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V4_BACKUP/schematic
-PDK_VIEW=/home/buet/cadence/gpdk090_v4.6/libs.oa22/gpdk090
+VIRTUOSO_BIN=@REF_VIRTUOSO@
+SOURCE_VIEW=@REF_SOURCE_VIEW@
+V1_VIEW=@REF_COPY_PREFIX@/schematic
+V2_TARGET_VIEW=@REF_COPY_PREFIX@_V2/schematic
+V2_BACKUP_VIEW=@REF_COPY_PREFIX@_V2_BACKUP/schematic
+V3_TARGET_VIEW=@REF_COPY_PREFIX@_V3/schematic
+V3_BACKUP_VIEW=@REF_COPY_PREFIX@_V3_BACKUP/schematic
+V4_TARGET_VIEW=@REF_COPY_PREFIX@_V4/schematic
+V4_BACKUP_VIEW=@REF_COPY_PREFIX@_V4_BACKUP/schematic
+PDK_VIEW=@REF_TECH_LIBRARY@
 
 [ "$#" -eq 2 ] || cadence_mcp_fail "invalid V4 validation invocation" 64
 run_id=$1
@@ -83,7 +84,7 @@ stderr_file="$runtime/skill.stderr"
 log_file="$runtime/skill.log"
 manifest="$runtime/validation-manifest.json"
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 300 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$SCRIPT" -log "$log_file" \
         > "$stdout_file" 2> "$stderr_file"
 )

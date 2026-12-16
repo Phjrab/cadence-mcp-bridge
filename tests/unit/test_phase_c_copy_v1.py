@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import SYNTHETIC, historical_digest, render
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,10 +21,11 @@ def test_copy_policy_pins_v7_and_exact_lf_files() -> None:
     assert policy["parent_policy_sha256"] == copy_v1._sha(copy_v1.v1._canonical(old))
     assert policy["v7_files"] == old["files"]
     assert policy["operation_ids"] == list(copy_v1.OPERATIONS.values())
-    assert policy["target_cell"] == copy_v1.TARGET_CELL
+    expected = Path(SYNTHETIC.phase_view).parents[1] / Path(policy["target_cell"]).name
+    assert render(copy_v1.TARGET_CELL.encode()).decode() == expected.as_posix()
     for name, path in copy_v1.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert copy_v1._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

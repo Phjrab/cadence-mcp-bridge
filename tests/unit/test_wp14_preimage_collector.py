@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from reference_fixture import historical_digest, render
 
 ROOT = Path(__file__).resolve().parents[2]
 COLLECTOR = ROOT / "scripts/collect-wp14-remote-preimages.py"
@@ -77,7 +78,9 @@ def isolated_collector(tmp_path: Path) -> Path:
         shutil.copyfile(ROOT / relative, destination)
     shutil.copyfile(ROOT / "tests/fixtures/wp14_preimage_fake_process.py", fixture / "fake.py")
     script = fixture / COLLECTOR.relative_to(ROOT)
-    text = script.read_text(encoding="utf-8")
+    text = render(script.read_bytes()).decode("utf-8")
+    deployer = Path("scripts/deploy-wp14-narrow.ps1")
+    text = text.replace(historical_digest(ROOT / deployer), normalized_hash(fixture / deployer))
     prefix = "SSH_PREFIX = [str(_windows_ssh_path())]"
     assert text.count(prefix) == 1
     text = text.replace(prefix, f"SSH_PREFIX = [{sys.executable!r}, {str(fixture / 'fake.py')!r}]")
@@ -181,7 +184,8 @@ def test_success_is_one_call_and_closed_evidence(isolated_collector: Path) -> No
     assert evidence["remote_identity"]["verified"] is True
     assert len(evidence["preimages"]) == 11 and evidence["blockers"] == []
     assert all(
-        item["owner"] == "buet" and item["hard_link_count"] == 1 for item in evidence["preimages"]
+        item["owner"] == "operator" and item["hard_link_count"] == 1
+        for item in evidence["preimages"]
     )
     command = result["calls"][0]["command"]
     assert "sha256sum" in command and "readlink -f" in command and "stat -c" in command

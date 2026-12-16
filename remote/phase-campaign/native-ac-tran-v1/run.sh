@@ -1,16 +1,17 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/native-ac-tran-v1"
 [ "$#" -eq 2 ] || exit 64
 case "$2" in ac|tran) ;; *) exit 64 ;; esac
 ANALYSIS="$2"
 JOB="$ROOT/native-ac-tran-v1-$ANALYSIS"
 HELPER="$VERSION/helper.py"
-OCEAN=/home/buet/cadence/IC615/tools/dfII/bin/ocean
-VIRTUOSO=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-SPECTRE=/home/buet/cadence/MMSIM121/tools/bin/spectre
+OCEAN=@REF_OCEAN@
+VIRTUOSO=@REF_VIRTUOSO@
+SPECTRE=@REF_SPECTRE@
 [ "$#" -eq 2 ] || exit 64
 case "$1" in netlist|simulate|status) ;; *) exit 64 ;; esac
 cd "$VERSION"
@@ -32,7 +33,7 @@ fi
     test ! -e "$JOB" && test ! -L "$JOB" || exit 69
     /usr/bin/python "$HELPER" prepare "$ANALYSIS"
     (
-      cd /home/buet/cds_work
+      cd @VM_WORK_ROOT@
       ulimit -f 8192
       DISPLAY=:0 /usr/bin/xdpyinfo >/dev/null 2>&1
       timeout 180 "$VIRTUOSO" -display :0 -nocdsinit -replay "$VERSION/netlist-$ANALYSIS.ocn" \
@@ -61,7 +62,7 @@ fi
     /usr/bin/python "$HELPER" stage "$ANALYSIS" extracting
     /usr/bin/python "$HELPER" extraction "$ANALYSIS"
     (
-      cd /home/buet/cds_work
+      cd @VM_WORK_ROOT@
       ulimit -f 8192
       timeout 90 "$OCEAN" -nograph -nocdsinit -restore "$JOB/extract.ocn" \
         -log "$JOB/extract.log" > "$JOB/extract.stdout" 2> "$JOB/extract.stderr"

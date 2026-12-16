@@ -1,6 +1,7 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; Read the existing midpoint DC PSF. No netlist, simulation, or OA write.
-resultPath = "/home/buet/cds_work/.cadence_mcp/wp14-dc-midpoint-v1/psf"
-outputPath = "/home/buet/cds_work/.cadence_mcp/wp14-dc-midpoint-scalars-v1/scalars.txt"
+resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-dc-midpoint-v1/psf"
+outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-dc-midpoint-scalars-v1/scalars.txt"
 
 procedure(mcpDcScalar(name)
   let((data vec)

@@ -33,7 +33,7 @@ package = json.loads(
     ).read_text()
 )
 for item in package["asset_preimage_allowlist"]:
-    assert "/home/buet/cds_work/.cadence_mcp/" + item["remote_relative_path"] in command
+    assert "/vm/work/.cadence_mcp/" + item["remote_relative_path"] in command
 for forbidden in ("virtuoso", "spectre", "ocean", "dbOpenCellView", "cadence-runner' version"):
     assert forbidden not in command
 with (root / "calls.jsonl").open("a", encoding="utf-8") as stream:
@@ -59,8 +59,8 @@ if scenario == "invalid-utf8":
     sys.exit(0)
 
 hostname = "other" if scenario == "wrong-host" else "cadence"
-user = "other" if scenario == "wrong-user" else "buet"
-remote_root = "/unexpected" if scenario == "wrong-root" else "/home/buet/cds_work/.cadence_mcp"
+user = "other" if scenario == "wrong-user" else "operator"
+remote_root = "/unexpected" if scenario == "wrong-root" else "/vm/work/.cadence_mcp"
 root_symlink = "true" if scenario == "root-symlink" else "false"
 lines = [f"WP14_ID\t{hostname}\t{user}\t{remote_root}\t{remote_root}\ttrue\t{root_symlink}\ttrue"]
 for index, item in enumerate(package["asset_preimage_allowlist"]):
@@ -72,7 +72,7 @@ for index, item in enumerate(package["asset_preimage_allowlist"]):
     digest = hashlib.sha256(item["path"].encode()).hexdigest()
     mode, owner, kind, links, symlink, contained = (
         ("700" if index < 7 else "600"),
-        "buet",
+        "operator",
         "regular_file",
         "1",
         "false",

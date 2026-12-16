@@ -1,5 +1,6 @@
-resultPath = "/home/buet/cds_work/.cadence_mcp/wp14-ac-sweep-two-point-v1/baseline/psf"
-outputPath = "/home/buet/cds_work/.cadence_mcp/wp14-ac-two-point-scalars-v1/baseline/scalars.txt"
+error("Operator locations missing. Use operator-setup render-reference.\n")
+resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-ac-sweep-two-point-v1/baseline/psf"
+outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-ac-two-point-scalars-v1/baseline/scalars.txt"
 
 let((port wave xVec yVec sample index signal freq lastIndex length)
   port = outfile(outputPath)

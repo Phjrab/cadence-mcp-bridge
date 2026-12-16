@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 adapter for qualified native guards and closed MCP projections."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json
@@ -10,7 +12,7 @@ import subprocess
 import sys
 import time
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-mcp-v1"
 JOBS = ROOT + "/native-mcp-v1-jobs"
 CAND = imp.load_source("native_mcp_candidate", ROOT + "/phase-campaign/native-candidate-v2/helper.py")

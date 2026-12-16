@@ -25,7 +25,7 @@ TOPICS = ("stb", "iprobe", "diffstbprobe")
 # All raw circuit/help text is saved privately and excluded from normal output.
 REMOTE_CODE = r"""
 import imp,json,subprocess,os,fcntl
-R="/home/buet/cds_work/.cadence_mcp"
+R="@VM_WORK_ROOT@/.cadence_mcp"
 lock=R+"/run.lock"
 if os.path.realpath(lock)!=lock or not os.path.isfile(lock):raise ValueError("EDA lock identity")
 fd=os.open(lock,os.O_RDWR|os.O_NOFOLLOW)
@@ -51,7 +51,7 @@ text=B.read(B.NETDIR+"/input.scs",65536)
 circuit=B.read(B.NETDIR+"/netlist",65536).decode("latin-1")
 if B.sha(text)!=m.INPUT_SHA:raise ValueError("pinned input")
 helps={}
-exe="/home/buet/cadence/MMSIM121/tools/bin/spectre"
+exe="@REF_SPECTRE@"
 for topic in ("stb","iprobe","diffstbprobe"):
     p=subprocess.Popen(["timeout","20",exe,"-h",topic],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     out,err=p.communicate()
@@ -294,6 +294,8 @@ def inspect() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     if sys.argv[1:] != ["inspect"]:
         raise SystemExit("usage: phase_margin_qualification.py inspect")
     print(json.dumps(inspect(), sort_keys=True))

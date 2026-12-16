@@ -11,7 +11,7 @@ from cadence_mcp_bridge import _ota_mos_candidate_runtime as original
 from cadence_mcp_bridge import _ota_mos_candidate_v2_runtime as v2
 
 OP = "cc20a49f-d79b-4d3c-80f5-224c015d36a0"
-JOB = "/home/buet/jobs/" + OP
+JOB = "/vm/jobs/" + OP
 SELECTED = JOB + "/" + OP
 DIGEST = "a" * 64
 AC = dict(analysis="ac", start_hz="1", stop_hz="1000000000", points_per_decade=16)

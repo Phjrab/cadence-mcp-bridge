@@ -2,15 +2,17 @@
 """Fixed one-shot copy gate and protected-tree verification for WP-14."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import os
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 BASE = ROOT + "/phase-campaign/role-v1/wp14_role_discovery.py"
 RUNTIME = ROOT + "/wp14-copy-current-oa-v1"
-WORKLIB = "/home/buet/cds_work/MCP_WorkLib"
+WORKLIB = "@REF_WORK_LIBRARY@"
 TARGET_CELL = WORKLIB + "/WP14_AUTO_PHASE_01_TB2"
 TARGET_VIEW = TARGET_CELL + "/schematic"
 MARKER = "MCP_WP14_COPY|true|35|14|8|true|true|true"

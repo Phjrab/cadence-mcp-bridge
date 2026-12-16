@@ -10,6 +10,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy, render
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -18,7 +19,7 @@ operator = importlib.import_module("ade_qual")
 
 @pytest.fixture
 def helper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    source = (operator.LOCAL / "helper.py").read_text(encoding="ascii")
+    source = render((operator.LOCAL / "helper.py").read_bytes()).decode("ascii")
     module: Any = ModuleType("ade_test")
     source = source.replace("import imp\n", "").replace("import pwd\n", "")
     exec(compile(source, "helper.py", "exec"), module.__dict__)
@@ -221,7 +222,8 @@ def test_status_does_not_reuse_netlist_success(
 def test_policy_bytes_and_readonly_native_contract() -> None:
     policy = json.loads(operator.POLICY.read_text())
     parent = json.loads(operator.campaign.POLICY.read_text())
-    assert policy == operator.expected_policy(operator.digest(operator.campaign._canonical(parent)))
+    current = operator.expected_policy(operator.digest(operator.campaign._canonical(parent)))
+    assert_historical_policy(policy, current, operator.LOCAL)
     for name in operator.FILES:
         assert b"\r" not in (operator.LOCAL / name).read_bytes()
     ocean = (operator.LOCAL / "netlist.ocn").read_text()
@@ -330,7 +332,7 @@ def test_remote_preflight_rejects_identity_and_disk_floor(
     )
     monkeypatch.setattr(helper.os, "getuid", lambda: 1, raising=False)
     helper.pwd = SimpleNamespace(
-        getpwuid=lambda uid: SimpleNamespace(pw_name="other" if fault == "user" else "buet")
+        getpwuid=lambda uid: SimpleNamespace(pw_name="other" if fault == "user" else "operator")
     )
     monkeypatch.setattr(
         helper.os,

@@ -1,15 +1,16 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
-SOURCE_VIEW=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-PRESERVED_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST/schematic
-TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2/schematic
-BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP/schematic
-PDK_VIEW=/home/buet/cadence/gpdk090_v4.6/libs.oa22/gpdk090
+SOURCE_VIEW=@REF_SOURCE_VIEW@
+PRESERVED_VIEW=@REF_COPY_PREFIX@/schematic
+TARGET_VIEW=@REF_COPY_PREFIX@_V2/schematic
+BACKUP_VIEW=@REF_COPY_PREFIX@_V2_BACKUP/schematic
+PDK_VIEW=@REF_TECH_LIBRARY@
 POLICY="$CADENCE_MCP_ROOT/config/design-write-policy.json"
 WRITE_HELPER="$CADENCE_MCP_ROOT/py26/write_validation_json.py"
 RECOVERY_HELPER="$CADENCE_MCP_ROOT/py26/v2_recovery_json.py"
@@ -17,7 +18,7 @@ FORENSIC_SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v2-forensic.il"
 PROPERTY_DIFF_SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v2-property-diff.il"
 ROLLBACK_SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v2-rollback.il"
 EVIDENCE_ROOT="$CADENCE_MCP_ROOT/write-validation/e55c7e81-cf20-4d5e-b2d9-67dae0ddcd1b"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 
 [ "$#" -eq 1 ] || cadence_mcp_fail "invalid V2 recovery invocation" 64
 mode=$1
@@ -74,7 +75,7 @@ case "$mode" in
     rollback) script=$ROLLBACK_SCRIPT ;;
 esac
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 180 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$script" -log "$log_file" \
         > "$stdout_file" 2> "$stderr_file"
 )

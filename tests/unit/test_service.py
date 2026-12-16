@@ -114,7 +114,7 @@ def health_report() -> HealthReport:
     return HealthReport(
         ssh="ok",
         remote_host="cadence",
-        remote_user="buet",
+        remote_user="operator",
         remote_root_accessible=True,
         virtuoso=ToolAvailability(available=True, version="IC6.1.5.500.15"),
         spectre=ToolAvailability(available=True, version="12.1.0.347.isr3"),
@@ -371,9 +371,7 @@ async def test_service_rejects_unknown_profile_and_corner() -> None:
             "actual-differential-amplifier-tb2-transient", "NN", RcTransientVariables()
         )
     with pytest.raises(InvalidInputError, match="requires"):
-        await service.submit_profile(
-            "fixture-rc-transient", "nominal", NoProfileVariables()
-        )
+        await service.submit_profile("fixture-rc-transient", "nominal", NoProfileVariables())
 
 
 @pytest.mark.asyncio
@@ -381,9 +379,7 @@ async def test_service_returns_fixed_write_plan_and_validates_with_generated_id(
     service = CadenceService(FakeBackend())
 
     plan = await service.design_write_plan()
-    result = await service.execute_design_write_validation(
-        "APPROVE_MCP_WRITE_VALIDATED_V2"
-    )
+    result = await service.execute_design_write_validation("APPROVE_MCP_WRITE_VALIDATED_V2")
 
     assert plan.ready is True
     assert result.plan_sha256 == plan.plan_sha256

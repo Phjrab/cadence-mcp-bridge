@@ -3,9 +3,10 @@ param()
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+if ("@VM_WORK_ROOT@".StartsWith("@")) { throw "Use operator-setup render-reference first." }
 
 $sshAlias = "cadence-vm"
-$runner = "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner"
+$runner = "@VM_WORK_ROOT@/.cadence_mcp/bin/cadence-runner"
 $sshOptions = @(
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=yes",

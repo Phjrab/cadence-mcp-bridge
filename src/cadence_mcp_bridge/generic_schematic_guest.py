@@ -13,7 +13,13 @@ import json
 GUEST = r"""
 # Fixed stock guest for the generic schematic receiver (Cadence workstation CPython 2.6).
 rt,registry=load_native(dict(runner=p["runtime"],registered_route_count=p["route_count"],provider_sha256=p["provider_sha256"]))
-root=work+"/SigmaDeltaADC";targets=dict(SigmaDeltaADC=root)
+library=p["design_library"]
+assert re.match(r"^[a-zA-Z][a-zA-Z0-9_]{0,63}\Z",library)
+assert library.lower() not in ("mcp_grel_work","basic","analoglib","cdsdeftechlib")
+assert p["seed_design"][0]==library
+assert p["workspace_root"]==work==rt.profile["paths"]["workspace_root"]
+assert rt.profile["paths"]["managed_root"]==work+"/.cadence_mcp"
+root=work+"/"+library;targets={library:root}
 ident=registry["identity_manifest_sha256"]
 case=p["cells"];stage=p["stage"];op=p["op"];lease=p["native_op"]
 assert os.path.realpath(root)==root and 2<=len(case)<=12 and len(set(case))==len(case)
@@ -43,7 +49,7 @@ def phase():
             if os.path.isfile(stage_dir+"/receipt.json"):return private_file(stage_dir+"/receipt.json",1048576)
             return canonical(dict(status="unknown",detail="native intent exists without terminal evidence"))
         if p["action"]=="status":return canonical(dict(status="absent"))
-        ordinary=library_report();assert ordinary["resolved_targets"]=={"SigmaDeltaADC":[root]}
+        ordinary=library_report();assert ordinary["resolved_targets"]=={library:[root]}
         assert all(proc["name"]=="virtuoso" for proc in processes())
         fs=os.statvfs(root);assert fs.f_bavail*fs.f_frsize>rt.profile["limits"]["disk_floor_bytes"]+4194304
         competitors=dict((n,rt.eda.size(root+"/"+n)[2]) for n in sorted(os.listdir(root)) if os.path.isdir(root+"/"+n) and not n in case)
@@ -53,11 +59,11 @@ def phase():
         try:
             inc,=[r for r in registry["routes"] if r["analysis_id"]==p["model_route"]]
             rt.gate.model_binding(inc);rt.gate.library_binding(inc)
-            libs=[(r["name"],r["path"]) for r in inc["libraries"] if r["name"]!="SigmaDeltaADC"]
+            libs=[(r["name"],r["path"]) for r in inc["libraries"] if r["name"]!=library]
             if stage in ("save","reopen"):
                 run=stage_dir;tool=rt.profile["tools"]["virtuoso"]
                 assert rt.modules["probe"].digest_file(os.path.realpath(tool["path"]))==tool["sha256"]
-                localwrite(run+"/cds.lib","".join("DEFINE %s %s\n"%(k,v) for k,v in libs+[("SigmaDeltaADC",root)]))
+                localwrite(run+"/cds.lib","".join("DEFINE %s %s\n"%(k,v) for k,v in libs+[(library,root)]))
                 source=decode64(p["payload"]);assert sha(source)==p["program"] and len(source)<=786432
                 localwrite(run+"/main.il",source)
                 temp=type("NativeRead",(object,),{})();temp.job=temp.work=run
@@ -87,7 +93,7 @@ def phase():
                 rt.copying.copy_owned(root+"/"+bench,job+"/library/"+anchor,stash[bench]["tree_sha256"])
                 statepath=job+"/state-root/MCP_GREL_Work/"+anchor+"/spectre/state1"
                 seed_copy(seed,statepath,seedpin,tuple(p["seed_design"]),("MCP_GREL_Work",anchor,"schematic"),job+"/project")
-                localwrite(job+"/work/cds.lib","".join("DEFINE %s %s\n"%(k,v) for k,v in libs+[("SigmaDeltaADC",job+"/observed"),("MCP_GREL_Work",job+"/library")]))
+                localwrite(job+"/work/cds.lib","".join("DEFINE %s %s\n"%(k,v) for k,v in libs+[(library,job+"/observed"),("MCP_GREL_Work",job+"/library")]))
                 prog=rt.modules["rendering"].netlist(os.path.dirname(job),"schematic","state1",[],p["inputs"],p["request_pin"],lease)
                 localwrite(job+"/work/netlist.ocn",prog)
                 tool=rt.profile["tools"]["ocean"];assert rt.modules["probe"].digest_file(os.path.realpath(tool["path"]))==tool["sha256"]

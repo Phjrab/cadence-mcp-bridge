@@ -50,7 +50,7 @@ class ExternalMaster(VariableModel):
 EXTERNAL_CHECK = """
 procedure(gsExternal(name box pins)
  let((cv term real expected)
-  cv=m2Require(dbOpenCellViewByType("SigmaDeltaADC" name "symbol" "" "r"))
+  cv=m2Require(dbOpenCellViewByType("@DESIGN_LIBRARY@" name "symbol" "" "r"))
   m2Require(cv~>mode=="r" && cv~>cellName==name)
   real=cv~>bBox
   foreach(pair list(list(lowerLeft(real) car(box)) list(upperRight(real) cadr(box)))

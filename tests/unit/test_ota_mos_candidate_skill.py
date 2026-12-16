@@ -13,8 +13,8 @@ _FIXED_PINS = {
     "OP": "730a1469-9c78-4521-8f83-287f39f57613",
     "LIB": "Ota17Candidate20261126",
     "SOURCEALIAS": "Ota17Base20261126",
-    "SOURCE": "/home/buet/cds_work/Ota17BaseOutputs20261126_v1/Ota17Base20261126",
-    "OWNED": "/home/buet/cds_work/Ota17CandidateOutputs20261126_v1/Ota17Candidate20261126",
+    "SOURCE": "/vm/work/Base",
+    "OWNED": "/vm/work/Copy",
     "OTA_INVENTORY": "list("
     + " ".join(
         f'list("M{index}" "nmos1v" list(list("D" "out") list("G" "inp") '

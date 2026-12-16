@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from reference_fixture import historical_digest
+
 from cadence_mcp_bridge.profiles import ACTUAL_PROFILE, FIXTURE_PROFILE
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -11,9 +13,7 @@ RUNNER = PROJECT_ROOT / "remote" / "bin" / "cadence-runner"
 COMMON = PROJECT_ROOT / "remote" / "lib" / "runner-common.sh"
 DEPLOY = PROJECT_ROOT / "scripts" / "deploy-remote.ps1"
 RESULT_HELPER = PROJECT_ROOT / "remote" / "py26" / "result_json.py"
-ACTUAL_PROFILE_AUDIT_HELPER = (
-    PROJECT_ROOT / "remote" / "py26" / "actual_profile_audit.py"
-)
+ACTUAL_PROFILE_AUDIT_HELPER = PROJECT_ROOT / "remote" / "py26" / "actual_profile_audit.py"
 DISCOVERY_HELPER = PROJECT_ROOT / "remote" / "py26" / "discovery_json.py"
 DISCOVERY_ALLOWLIST = PROJECT_ROOT / "remote" / "config" / "discovery-allowlist.json"
 WRITE_POLICY = PROJECT_ROOT / "remote" / "config" / "design-write-policy.json"
@@ -33,28 +33,17 @@ V3_FORENSIC_HELPER = PROJECT_ROOT / "remote" / "py26" / "v3_forensic_json.py"
 V3_FORENSIC_WORKER = PROJECT_ROOT / "remote" / "lib" / "run-design-write-v3-forensic.sh"
 V3_FORENSIC_SCRIPT = PROJECT_ROOT / "remote" / "write" / "design-write-v3-property-diff.il"
 V3_DEEP_FORENSIC_HELPER = PROJECT_ROOT / "remote" / "py26" / "v3_deep_forensic_json.py"
-V3_DEEP_FORENSIC_WORKER = (
-    PROJECT_ROOT / "remote" / "lib" / "run-design-write-v3-deep-forensic.sh"
-)
-V3_DEEP_FORENSIC_SCRIPT = (
-    PROJECT_ROOT / "remote" / "write" / "design-write-v3-deep-forensic.il"
-)
+V3_DEEP_FORENSIC_WORKER = PROJECT_ROOT / "remote" / "lib" / "run-design-write-v3-deep-forensic.sh"
+V3_DEEP_FORENSIC_SCRIPT = PROJECT_ROOT / "remote" / "write" / "design-write-v3-deep-forensic.il"
 V3_RECOVERY_PLAN = (
     PROJECT_ROOT / "remote" / "config" / "design-write-v3-conditional-recovery-plan.json"
 )
 V3_EXACT_ROLLBACK_PLAN = (
-    PROJECT_ROOT
-    / "remote"
-    / "config"
-    / "design-write-v3-exact-conditional-rollback-plan.json"
+    PROJECT_ROOT / "remote" / "config" / "design-write-v3-exact-conditional-rollback-plan.json"
 )
 V3_EXACT_ROLLBACK_HELPER = PROJECT_ROOT / "remote" / "py26" / "v3_exact_rollback_json.py"
-V3_EXACT_ROLLBACK_WORKER = (
-    PROJECT_ROOT / "remote" / "lib" / "run-design-write-v3-exact-rollback.sh"
-)
-V3_EXACT_ROLLBACK_SCRIPT = (
-    PROJECT_ROOT / "remote" / "write" / "design-write-v3-exact-rollback.il"
-)
+V3_EXACT_ROLLBACK_WORKER = PROJECT_ROOT / "remote" / "lib" / "run-design-write-v3-exact-rollback.sh"
+V3_EXACT_ROLLBACK_SCRIPT = PROJECT_ROOT / "remote" / "write" / "design-write-v3-exact-rollback.il"
 V4_PLAN = PROJECT_ROOT / "remote" / "config" / "design-write-v4-plan.json"
 V4_HELPER = PROJECT_ROOT / "remote" / "py26" / "v4_validation_json.py"
 V4_WORKER = PROJECT_ROOT / "remote" / "lib" / "run-design-write-v4-validation.sh"
@@ -104,9 +93,9 @@ def test_runner_uses_fixed_remote_and_cadence_paths() -> None:
     runner = RUNNER.read_text(encoding="utf-8")
     common = COMMON.read_text(encoding="utf-8")
 
-    assert "CADENCE_MCP_ROOT=/home/buet/cds_work/.cadence_mcp" in common
+    assert "CADENCE_MCP_ROOT=@VM_WORK_ROOT@/.cadence_mcp" in common
     assert "CADENCE_MCP_JOB_ID_PATTERN" in common
-    assert "/home/buet/cadence/MMSIM121/tools/bin/spectre" in runner
+    assert "@REF_SPECTRE@" in runner
     assert "setsid" in runner
     assert 'kill -TERM -- "-$pgid"' in runner
     assert "RUNNER_VERSION=0.19.0" in runner
@@ -118,7 +107,7 @@ def test_deploy_script_has_no_remote_path_parameter() -> None:
     source = DEPLOY.read_text(encoding="utf-8")
 
     assert "param()" in source
-    assert '$remoteRoot = "/home/buet/cds_work/.cadence_mcp"' in source
+    assert '$remoteRoot = "@VM_WORK_ROOT@/.cadence_mcp"' in source
     assert "StrictHostKeyChecking=yes" in source
     assert "BatchMode=yes" in source
 
@@ -126,7 +115,7 @@ def test_deploy_script_has_no_remote_path_parameter() -> None:
 def test_result_storage_uses_fixed_jobs_root_for_containment() -> None:
     source = RESULT_HELPER.read_text(encoding="utf-8")
 
-    assert 'jobs_root = os.path.realpath("/home/buet/cds_work/.cadence_mcp/jobs")' in source
+    assert 'jobs_root = os.path.realpath("@VM_WORK_ROOT@/.cadence_mcp/jobs")' in source
     assert "os.path.dirname(real_job_dir) == jobs_root" in source
 
 
@@ -213,10 +202,10 @@ def test_design_write_contract_is_single_target_copy_only_and_rollback_backed() 
         "library": "MyDesignLib",
         "cell": "Differential_Amplifier_TB2",
         "view": "schematic",
-        "path": "/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic",
+        "path": "@REF_SOURCE_VIEW@",
     }
     assert policy["target"]["library"] == "MCP_WorkLib"
-    assert policy["target"]["library_path"] == "/home/buet/cds_work/MCP_WorkLib"
+    assert policy["target"]["library_path"] == "@REF_WORK_LIBRARY@"
     assert policy["target"]["cell"] == "Differential_Amplifier_TB2_MCP_TEST_V2"
     assert policy["backup_cell"] == "Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP"
     assert policy["preserved_target"]["cell"] == "Differential_Amplifier_TB2_MCP_TEST"
@@ -269,7 +258,7 @@ def test_v2_recovery_is_fixed_read_only_then_exact_backup_restore() -> None:
     assert "active Virtuoso process blocks V2 recovery" in worker
     assert "source-check" in worker
     assert "fingerprint_tree" in worker
-    assert "/home/buet/cadence/gpdk090_v4.6/libs.oa22/gpdk090" in worker
+    assert "@REF_TECH_LIBRARY@" in worker
     assert "pdk_before" in worker and "pdk_after" in worker
     assert "MCP_V2_FORENSIC|true|35|14|8|8|9|validated-v1" in forensic
     assert "dbOpenCellViewByType" in forensic
@@ -338,12 +327,12 @@ def test_v3_validation_is_fixed_confirmation_gated_and_rollback_backed() -> None
     assert "protected V1 artifact blocks V3 validation" in worker
     assert "protected V2 artifact blocks V3 validation" in worker
     for path in (
-        "Differential_Amplifier_TB2_MCP_TEST/schematic",
-        "Differential_Amplifier_TB2_MCP_TEST_V2/schematic",
-        "Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP/schematic",
-        "Differential_Amplifier_TB2_MCP_TEST_V3/schematic",
-        "Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic",
-        "/home/buet/cadence/gpdk090_v4.6/libs.oa22/gpdk090",
+        "@REF_COPY_PREFIX@/schematic",
+        "@REF_COPY_PREFIX@_V2/schematic",
+        "@REF_COPY_PREFIX@_V2_BACKUP/schematic",
+        "@REF_COPY_PREFIX@_V3/schematic",
+        "@REF_COPY_PREFIX@_V3_BACKUP/schematic",
+        "@REF_TECH_LIBRARY@",
     ):
         assert path in worker
     assert "source_before" in worker and "source_after" in worker
@@ -383,8 +372,8 @@ def test_v4_validation_is_plan_bound_fixed_and_rollback_backed() -> None:
     assert "design-write-v4-plan-check" in runner
     assert "design-write-v4-validate" in runner
     assert "active Virtuoso process blocks V4 validation" in worker
-    assert "Differential_Amplifier_TB2_MCP_TEST_V4/schematic" in worker
-    assert "Differential_Amplifier_TB2_MCP_TEST_V4_BACKUP/schematic" in worker
+    assert "@REF_COPY_PREFIX@_V4/schematic" in worker
+    assert "@REF_COPY_PREFIX@_V4_BACKUP/schematic" in worker
     assert "source_before" in worker and "source_after" in worker
     assert "v3_target_before" in worker and "v3_target_after" in worker
     assert "v3_backup_before" in worker and "v3_backup_after" in worker
@@ -430,7 +419,7 @@ def test_v3_forensic_is_fixed_read_only_and_value_redacted() -> None:
         "pdk_after",
     ):
         assert token in worker
-    assert 'dbOpenCellViewByType' in skill
+    assert "dbOpenCellViewByType" in skill
     assert '"r"' in skill
     assert "MCP_V3_FORENSIC_DIFF" in skill
     assert "approvedEqual" in skill
@@ -503,7 +492,7 @@ def test_v3_deep_forensic_is_fixed_three_object_read_only_and_exact() -> None:
         "gpdk090_v4.6/libs.oa22",
     ):
         assert forbidden_scope not in worker
-    assert 'dbOpenCellViewByType' in skill and '"r"' in skill
+    assert "dbOpenCellViewByType" in skill and '"r"' in skill
     assert "MCP_V3_DEEP_PROPERTY" in skill
     assert "%L" in skill
     assert "list(35 14 8)" in skill
@@ -529,7 +518,7 @@ def test_v3_exact_conditional_rollback_plan_is_immutable_and_confirmation_bound(
     raw = V3_EXACT_ROLLBACK_PLAN.read_bytes()
     plan = json.loads(raw)
 
-    assert hashlib.sha256(raw).hexdigest() == (
+    assert historical_digest(V3_EXACT_ROLLBACK_PLAN) == (
         "eb057da2a866b92be5e1474bc3d06aba05f6ae49b5001465dd65ed9921afc911"
     )
     assert plan["forensic_classification"] == "SAFE_ROLLBACK_CANDIDATE"

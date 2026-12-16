@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 fixed preserved-result power extraction; never simulates."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import imp
 import json
 import math
@@ -8,7 +10,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/analog-power-v1"
 RUNTIME = ROOT + "/analog-power-v1"
 JOB_ID = "f154d798-0f7f-47d6-9323-6b046394eef6"

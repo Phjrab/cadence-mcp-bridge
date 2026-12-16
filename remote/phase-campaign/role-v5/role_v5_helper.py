@@ -2,11 +2,13 @@
 """Classify fixed role marker shapes without retaining private OA output."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 BASE = ROOT + "/phase-campaign/role-v1/wp14_role_discovery.py"
 RUNTIME = ROOT + "/wp14-marker-diagnostic-v5"
 KNOWN_ERRORS = (

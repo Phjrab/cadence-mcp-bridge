@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Closed compiled grid children; shared ledger, no original writes."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 import imp
 import json
 import os
@@ -9,7 +11,7 @@ import subprocess
 import sys
 import time
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/amplifier-sweep-v1"
 JOBS = ROOT + "/amplifier-sweep-v1-jobs"
 Q = imp.load_source("amplifier_preserved_bias",ROOT+"/phase-campaign/bias-range-qual-v1/helper.py")

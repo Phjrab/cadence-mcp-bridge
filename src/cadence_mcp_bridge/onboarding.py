@@ -243,7 +243,9 @@ def _export_client_config(
     ):
         raise OnboardingRejected("output_or_journal_invalid")
     # Freeze defaults explicitly, excluding inherited terminal CADENCE_MCP_* overrides.
-    config = BridgeConfig(**{k: f.default for k, f in BridgeConfig.model_fields.items()})
+    defaults = {k: f.default for k, f in BridgeConfig.model_fields.items()}
+    defaults["remote_root"] = snapshot.environment.paths.managed_root
+    config = BridgeConfig(**defaults)
     settings = config.model_dump(mode="json")
     settings.update(
         design_registry_path=str(design_path),

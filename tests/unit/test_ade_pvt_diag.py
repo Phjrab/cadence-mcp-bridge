@@ -10,6 +10,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy, fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -19,7 +20,7 @@ operator = importlib.import_module("ade_pvt_diag")
 def helper() -> Any:
     module: Any = ModuleType("diag_test")
     module.P = SimpleNamespace(BASE=SimpleNamespace(), JOBS="synthetic")
-    source = (operator.LOCAL / "helper.py").read_text(encoding="utf-8")
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "").replace(
         'P = imp.load_source("diag_pvt_guard", ROOT + "/phase-campaign/ade-pvt-qual-v1/helper.py")',
         "",
@@ -196,6 +197,17 @@ def test_authority_requires_private_explicit_delegation(
     monkeypatch.setattr(operator, "REFERENCE", checkpoint)
     monkeypatch.setattr(operator.campaign, "_load_authority", lambda: "parent")
     monkeypatch.setattr(operator.qual, "authority", lambda: (None, "prior"))
+    prior_path = operator.ROOT / "docs/policy/ADE_PVT_DIAG_V1.json"
+    directory = operator.ROOT / "remote/phase-campaign/ade-pvt-diag-v1"
+    prior = json.loads(prior_path.read_text())
+    assert operator.dc.digest(operator.campaign._canonical(prior)) == operator.PRIOR_POLICY_SHA
+    files = {k: operator.dc.digest((directory / k).read_bytes()) for k in prior["files"]}
+    fixture = {**prior, "files": files}
+    assert_historical_policy(prior, fixture, directory)
+    monkeypatch.setattr(
+        operator, "PRIOR_POLICY_SHA", operator.dc.digest(operator.campaign._canonical(fixture))
+    )
+
     policy = operator.expected_policy("parent")
     digest = operator.dc.digest(operator.campaign._canonical(policy))
     delegation = {
@@ -219,8 +231,8 @@ def test_authority_requires_private_explicit_delegation(
         policy["files"]["helper.py"] = "drift"
 
     def read(path: Path) -> Any:
-        if path == operator.ROOT / "docs/policy/ADE_PVT_DIAG_V1.json":
-            return json.loads(path.read_text())
+        if path == prior_path:
+            return fixture
         return (
             json.loads(path.read_text())
             if path == checkpoint

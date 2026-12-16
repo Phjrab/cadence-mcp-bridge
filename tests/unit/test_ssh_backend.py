@@ -24,14 +24,21 @@ from cadence_mcp_bridge.ssh_backend import OpenSshBackend
 SSH_EXE = r"C:\Windows\System32\OpenSSH\ssh.exe"
 
 
-@pytest.mark.parametrize("action,args", [
-    ("shell", ()), ("reserve", ("tran", "0.32", "a" * 64)),
-    ("reserve", ("dc", "0.3195", "a" * 64)),
-    ("reserve", ("dc", "0.32", "$(cmd)")), ("result", ("/tmp/x",)),
-])
+@pytest.mark.parametrize(
+    "action,args",
+    [
+        ("shell", ()),
+        ("reserve", ("tran", "0.32", "a" * 64)),
+        ("reserve", ("dc", "0.3195", "a" * 64)),
+        ("reserve", ("dc", "0.32", "$(cmd)")),
+        ("result", ("/tmp/x",)),
+    ],
+)
 async def test_amplifier_fixed_transport_refuses_injection_before_ssh(
-    backend: OpenSshBackend, monkeypatch: pytest.MonkeyPatch,
-    action: Any, args: tuple[str, ...],
+    backend: OpenSshBackend,
+    monkeypatch: pytest.MonkeyPatch,
+    action: Any,
+    args: tuple[str, ...],
 ) -> None:
     invoked = Mock(side_effect=AssertionError("transport must not run"))
     monkeypatch.setattr(backend, "_invoke_at_path", invoked)
@@ -41,7 +48,8 @@ async def test_amplifier_fixed_transport_refuses_injection_before_ssh(
 
 
 async def test_amplifier_transport_same_identity_and_strict_ssh(
-    backend: OpenSshBackend, monkeypatch: pytest.MonkeyPatch,
+    backend: OpenSshBackend,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     job = uuid5(uuid4(), "child")
     reply = json.dumps({"job_id": str(job), "reserved": True}).encode()
@@ -60,7 +68,7 @@ async def test_amplifier_transport_same_identity_and_strict_ssh(
 @pytest.fixture
 def backend(monkeypatch: pytest.MonkeyPatch) -> OpenSshBackend:
     monkeypatch.setattr("cadence_mcp_bridge.ssh_backend.shutil.which", lambda _: SSH_EXE)
-    return OpenSshBackend(BridgeConfig())
+    return OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
 
 
 def completed(stdout: bytes = b"", stderr: bytes = b"", returncode: int = 0) -> Any:
@@ -117,7 +125,7 @@ async def test_health_uses_fixed_argv_without_a_shell(
     payload = {
         "ssh": "ok",
         "remote_host": "cadence-host",
-        "remote_user": "buet",
+        "remote_user": "operator",
         "remote_root_accessible": True,
         "virtuoso": {"available": True, "version": "IC6.1.5"},
         "spectre": {"available": True, "version": "12.1"},
@@ -147,7 +155,7 @@ async def test_health_uses_fixed_argv_without_a_shell(
         "-o",
         "ServerAliveCountMax=2",
         "cadence-vm",
-        "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner",
+        "/vm/work/.cadence_mcp/bin/cadence-runner",
         "health",
     ]
     assert run.call_args.kwargs == {
@@ -581,4 +589,4 @@ def test_missing_ssh_executable_is_backend_unavailable(monkeypatch: pytest.Monke
     monkeypatch.setattr("cadence_mcp_bridge.ssh_backend.shutil.which", lambda _: None)
 
     with pytest.raises(BackendUnavailableError):
-        OpenSshBackend(BridgeConfig())
+        OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))

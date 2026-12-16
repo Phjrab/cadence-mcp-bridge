@@ -1,19 +1,20 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 WRITE_ROOT="$CADENCE_MCP_ROOT/write-validation"
 POLICY="$CADENCE_MCP_ROOT/config/design-write-policy.json"
 HELPER="$CADENCE_MCP_ROOT/py26/write_validation_json.py"
 SCRIPT="$CADENCE_MCP_ROOT/write/design-write-validation.il"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-SOURCE_VIEW=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2/schematic
-BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP/schematic
-PRESERVED_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST/schematic
+VIRTUOSO_BIN=@REF_VIRTUOSO@
+SOURCE_VIEW=@REF_SOURCE_VIEW@
+TARGET_VIEW=@REF_COPY_PREFIX@_V2/schematic
+BACKUP_VIEW=@REF_COPY_PREFIX@_V2_BACKUP/schematic
+PRESERVED_VIEW=@REF_COPY_PREFIX@/schematic
 AUDIT_LOG="$CADENCE_MCP_AUDIT_ROOT/write-events.jsonl"
 
 [ "$#" -eq 2 ] || cadence_mcp_fail "invalid write validation invocation" 64
@@ -57,7 +58,7 @@ stdout_file="$validation_dir/skill.stdout"
 stderr_file="$validation_dir/skill.stderr"
 log_file="$validation_dir/skill.log"
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 90 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$SCRIPT" -log "$log_file" \
         > "$stdout_file" 2> "$stderr_file"
 )

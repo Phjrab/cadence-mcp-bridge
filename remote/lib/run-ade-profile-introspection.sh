@@ -1,15 +1,16 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -eu
 umask 077
 
 [ "$#" -eq 0 ] || exit 64
 
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 RUNTIME="$ROOT/ade-profile-introspection"
 HELPER="$ROOT/py26/ade_profile_introspection.py"
 SKILL="$ROOT/discovery/ade-profile-introspection.il"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 BEFORE="$RUNTIME/before.json"
 RESULT="$RUNTIME/result.json"
 
@@ -24,7 +25,7 @@ chmod 600 "$BEFORE.tmp"
 mv -f "$BEFORE.tmp" "$BEFORE"
 
 (
-    cd /home/buet/cds_work
+    cd @VM_WORK_ROOT@
     ulimit -f 2048
     timeout 90 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$SKILL" \
         -log /dev/null > "$RUNTIME/skill.stdout" 2> "$RUNTIME/skill.stderr"

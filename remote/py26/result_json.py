@@ -1,6 +1,8 @@
 #!/usr/bin/python
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import json
 import os
@@ -104,7 +106,7 @@ def command_status(arguments):
 
 def command_result(arguments):
     job_dir = arguments[0]
-    jobs_root = os.path.realpath("/home/buet/cds_work/.cadence_mcp/jobs")
+    jobs_root = os.path.realpath("@VM_WORK_ROOT@/.cadence_mcp/jobs")
     real_job_dir = os.path.realpath(job_dir)
     contained = os.path.dirname(real_job_dir) == jobs_root
     directory_mode = "{0:04o}".format(stat.S_IMODE(os.stat(real_job_dir).st_mode))
@@ -248,7 +250,7 @@ def command_retention(arguments):
     jobs_root = arguments[0]
     retention_days = int(arguments[1])
     real_root = os.path.realpath(jobs_root)
-    expected_root = "/home/buet/cds_work/.cadence_mcp/jobs"
+    expected_root = "@VM_WORK_ROOT@/.cadence_mcp/jobs"
     if real_root != expected_root or retention_days != 30:
         raise ValueError("invalid retention boundary")
     cutoff = time.time() - (retention_days * 86400)

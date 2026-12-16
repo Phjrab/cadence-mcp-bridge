@@ -1,4 +1,5 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
 
@@ -6,13 +7,13 @@ umask 077
 case "$1" in positive|negative) ;; *) exit 64 ;; esac
 MODE="$1"
 
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/differential-dc-scalars-v1"
 RUNTIME_ROOT="$ROOT/wp14-differential-dc-scalars-v1"
 RUNTIME="$RUNTIME_ROOT/$MODE"
 HELPER="$VERSION/scalar_helper.py"
 SCRIPT="$VERSION/extract-$MODE.ocn"
-OCEAN=/home/buet/cadence/IC615/tools/dfII/bin/ocean
+OCEAN=@REF_OCEAN@
 
 [ -x "$OCEAN" ] && [ -f "$HELPER" ] && [ -f "$SCRIPT" ] || exit 69
 command -v flock >/dev/null 2>&1 || exit 69
@@ -33,7 +34,7 @@ mkdir -m 700 "$RUNTIME"
 
   set +e
   (
-    cd /home/buet/cds_work
+    cd @VM_WORK_ROOT@
     ulimit -f 8192
     timeout 90 "$OCEAN" -nograph -nocdsinit -restore "$SCRIPT" \
       -log "$RUNTIME/ocean.log" > "$RUNTIME/stdout.log" 2> "$RUNTIME/stderr.log"

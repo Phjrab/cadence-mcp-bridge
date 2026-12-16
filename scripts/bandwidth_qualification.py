@@ -15,8 +15,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/bandwidth-qual-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/bandwidth-qual-v1"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/bandwidth-qual-v1"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/bandwidth-qual-v1"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/bandwidth-qual-v1"
 POLICY = ROOT / "docs/policy/BANDWIDTH_QUAL_V1.json"
 DELEGATION = ROOT / ".codex/bandwidth-qual-delegation-v1.private.json"
 FILES = ("helper.py", "run.sh", "extract.ocn")
@@ -158,7 +158,7 @@ def postflight() -> dict[str, Any]:
     authority()
     code = r"""
 import imp,json,os,subprocess
-root="/home/buet/cds_work/.cadence_mcp"
+root="@VM_WORK_ROOT@/.cadence_mcp"
 for version in ("bandwidth-qual-v1", "fs-sizing-screen-02-v2", "native-mcp-v3",
                 "native-mcp-v2", "native-mcp-v1", "native-candidate-v2",
                 "native-ac-tran-v4", "native-ac-tran-v3", "ade-qual-v6", "sim-mcp-v2", "role-v1"):
@@ -233,6 +233,8 @@ print(json.dumps({"protected_unchanged":True,"counter":current,"phase_attempts":
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("deploy", "run50", "run100", "result"))
     selected = parser.parse_args().action

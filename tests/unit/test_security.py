@@ -9,6 +9,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from reference_fixture import helper_copy
 
 from cadence_mcp_bridge.config import BridgeConfig
 from cadence_mcp_bridge.errors import InvalidInputError
@@ -26,7 +27,7 @@ SSH_EXE = r"C:\Windows\System32\OpenSSH\ssh.exe"
 @pytest.fixture
 def backend(monkeypatch: pytest.MonkeyPatch) -> OpenSshBackend:
     monkeypatch.setattr("cadence_mcp_bridge.ssh_backend.shutil.which", lambda _: SSH_EXE)
-    return OpenSshBackend(BridgeConfig())
+    return OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
 
 
 def completed(stdout: bytes = b"", stderr: bytes = b"", returncode: int = 0) -> Any:
@@ -127,7 +128,15 @@ def test_log_tail_helper_reports_truncation_metadata(tmp_path: Path) -> None:
     job_id = str(uuid4())
 
     completed_process = subprocess.run(
-        [sys.executable, str(HELPER), "log-tail", str(log), job_id, "stdout", "1"],
+        [
+            sys.executable,
+            str(helper_copy(HELPER, tmp_path)),
+            "log-tail",
+            str(log),
+            job_id,
+            "stdout",
+            "1",
+        ],
         capture_output=True,
         check=True,
         text=True,
@@ -146,7 +155,7 @@ def test_audit_jsonl_contains_only_safe_attribution_fields(tmp_path: Path) -> No
     subprocess.run(
         [
             sys.executable,
-            str(HELPER),
+            str(helper_copy(HELPER, tmp_path)),
             "audit",
             str(audit),
             "job_submitted",
@@ -177,7 +186,7 @@ def test_cleanup_is_fixed_root_dry_run_without_delete_primitive() -> None:
     script = CLEANUP.read_text(encoding="utf-8")
 
     assert "cleanup-dry-run" in runner
-    assert 'expected_root = "/home/buet/cds_work/.cadence_mcp/jobs"' in helper
+    assert 'expected_root = "@VM_WORK_ROOT@/.cadence_mcp/jobs"' in helper
     assert '"dry_run": True' in helper
     assert "os.path.islink(path)" in helper
     assert 'state not in ("succeeded", "failed", "cancelled", "unknown")' in helper
@@ -201,13 +210,13 @@ def test_partial_write_and_power_loss_recovery_use_atomic_final_files() -> None:
     common = COMMON.read_text(encoding="utf-8")
     runner = RUNNER.read_text(encoding="utf-8")
 
-    assert '.status.$$.tmp' in common
-    assert '.result.$$.tmp' in common
+    assert ".status.$$.tmp" in common
+    assert ".result.$$.tmp" in common
     assert 'mv -f "$temporary" "$job_dir/status.json"' in common
     assert 'mv -f "$temporary" "$job_dir/result.json"' in common
-    assert '.request.$$.tmp' in runner
+    assert ".request.$$.tmp" in runner
     assert 'mv -f "$request_temporary" "$job_dir/request.json"' in runner
-    assert 'job state recovered from result' in runner
+    assert "job state recovered from result" in runner
 
 
 def test_concurrency_is_fixed_at_one_and_submit_origin_is_closed() -> None:

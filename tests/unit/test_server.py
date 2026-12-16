@@ -126,7 +126,7 @@ class FakeBackend:
         return HealthReport(
             ssh="ok",
             remote_host="cadence",
-            remote_user="buet",
+            remote_user="operator",
             remote_root_accessible=True,
             virtuoso=ToolAvailability(available=True, version="IC6.1.5.500.15"),
             spectre=ToolAvailability(available=True, version="12.1.0.347.isr3"),

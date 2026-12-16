@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy, fixture_bytes
 from test_native_ac_tran import helper as load_native_fixture
 from test_native_ac_tran import native_input
 
@@ -24,7 +25,7 @@ def candidate() -> Any:
     module: Any = ModuleType("candidate_test")
     load: Any = load_native_fixture
     module.NATIVE = load.__wrapped__()
-    source = (operator.LOCAL / "helper.py").read_text()
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "")
     source = source.replace(
         'NATIVE = imp.load_source("candidate_native_guard", ROOT + '
@@ -200,9 +201,8 @@ def test_deployment_unknown_cannot_replay(tmp_path: Path, monkeypatch: pytest.Mo
 def test_fixed_policy_and_template_boundaries() -> None:
     parent = operator.campaign._read_json(operator.campaign.POLICY)
     policy = json.loads(operator.POLICY.read_text())
-    assert policy == operator.expected_policy(
-        operator.dc.digest(operator.campaign._canonical(parent))
-    )
+    current = operator.expected_policy(operator.dc.digest(operator.campaign._canonical(parent)))
+    assert_historical_policy(policy, current, operator.LOCAL)
     assert policy["corrections_used"] == 1
     assert policy["prior_native_change_corrections_preserved"] == "3_of_3"
     for name in operator.FILES:

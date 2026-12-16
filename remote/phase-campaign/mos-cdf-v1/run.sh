@@ -1,15 +1,16 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 set -euo pipefail
 umask 077
 
 [ "$#" -eq 0 ] || exit 64
 
-ROOT=/home/buet/cds_work/.cadence_mcp
+ROOT=@VM_WORK_ROOT@/.cadence_mcp
 VERSION="$ROOT/phase-campaign/mos-cdf-v1"
 RUNTIME="$ROOT/wp14-mos-cdf-v1"
 HELPER="$VERSION/cdf_helper.py"
 SCRIPT="$VERSION/mos-cdf-v1.il"
-VIRTUOSO=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO=@REF_VIRTUOSO@
 
 [ -x "$VIRTUOSO" ] && [ -f "$HELPER" ] && [ -f "$SCRIPT" ] || exit 69
 command -v flock >/dev/null 2>&1 || exit 69
@@ -36,7 +37,7 @@ mkdir -m 700 "$RUNTIME"
 
   set +e
   (
-    cd /home/buet/cds_work
+    cd @VM_WORK_ROOT@
     ulimit -f 2048
     timeout 90 "$VIRTUOSO" -nograph -nocdsinit -restore "$SCRIPT" \
       -log /dev/null 2>/dev/null

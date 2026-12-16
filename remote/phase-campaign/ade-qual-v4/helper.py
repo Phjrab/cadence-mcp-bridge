@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Python 2.6 fixed ADE state qualification; raw evidence remains job-owned."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import hashlib
 import imp
@@ -11,13 +13,13 @@ import re
 import shutil
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-qual-v4"
 JOB = ROOT + "/ade-qual-v4"
-STATE = "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
+STATE = "@REF_STATE@"
 COPIED_STATE = JOB + "/state-root/MCP_WorkLib/WP14_AUTO_PHASE_01_TB2/spectre/state1"
 NETDIR = JOB + "/project/WP14_AUTO_PHASE_01_TB2/spectre/schematic/netlist"
-MODEL = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+MODEL = "@REF_MODEL_FILE@"
 COUNTER = ROOT + "/sim-mcp-v2-jobs/counter.json"
 RESERVATION = 128 * 1024 * 1024
 try:

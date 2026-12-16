@@ -61,6 +61,7 @@ from cadence_mcp_bridge.native_diagnostics import (
     NativeDiagnosticStatus,
 )
 from cadence_mcp_bridge.offset_study import OffsetExtraction
+from cadence_mcp_bridge.operator_locations import work_from_managed
 from cadence_mcp_bridge.power_measurements import REFERENCE_OPERATION, PowerExtraction
 from cadence_mcp_bridge.profiles import ACTUAL_PROFILE_ID, FIXTURE_PROFILE_ID
 from cadence_mcp_bridge.sanitization import sanitize_text
@@ -169,6 +170,15 @@ class OpenSshBackend:
             raise BackendUnavailableError("Windows OpenSSH ssh.exe is unavailable")
         self._ssh_executable = executable
 
+    def _registered_root(self) -> bool:
+        if not self._config.remote_root:
+            raise ConfigurationError("CADENCE_MCP_REMOTE_ROOT required for legacy transport")
+        try:
+            work_from_managed(self._config.remote_root)
+        except ValueError:
+            return False
+        return True
+
     async def storage_snapshot(self) -> StorageSnapshot:
         output = await self._storage_request("inventory", {})
         return self._validate(StorageSnapshot, json.loads(output))
@@ -180,7 +190,7 @@ class OpenSshBackend:
     async def _storage_request(
         self, action: Literal["inventory", "cleanup"], request: dict[str, Any]
     ) -> str:
-        if self._config.remote_root != "/home/buet/cds_work/.cadence_mcp":
+        if not self._registered_root():
             raise InvalidInputError("storage requires the reviewed managed root")
         raw = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
             "ascii"
@@ -194,13 +204,22 @@ class OpenSshBackend:
             runner = self._config.remote_root + "/phase-campaign/storage-mgmt-v6/run.sh"
             return await asyncio.to_thread(self._invoke_at_path, runner, action, raw.hex())
         directory = self._config.remote_root + "/phase-campaign/storage-mgmt-v7/runtime/" + pin
-        current_pin, payloads = reference_storage_bundle()
+        current_pin, payloads = reference_storage_bundle(self._config.remote_root)
         if current_pin != pin:
             raise ConfigurationError("STORAGE_RUNTIME_UPDATE_REQUIRED: package-bound pin differs")
         entry = reference_storage_entry(payloads)
         return await asyncio.to_thread(
-            self._invoke_at_path, "/usr/bin/python", "-E", "-s", "-B", "-c",
-            shlex.quote(entry), directory, pin, action, raw.hex(),
+            self._invoke_at_path,
+            "/usr/bin/python",
+            "-E",
+            "-s",
+            "-B",
+            "-c",
+            shlex.quote(entry),
+            directory,
+            pin,
+            action,
+            raw.hex(),
         )
 
     async def health(self) -> HealthReport:
@@ -392,7 +411,7 @@ class OpenSshBackend:
     async def _invoke_sweep_budget(
         self, action: Literal["reserve", "lookup", "effective"], job_id: UUID
     ) -> dict[str, Any]:
-        if self._config.remote_root != "/home/buet/cds_work/.cadence_mcp":
+        if not self._registered_root():
             raise InvalidInputError("sweep budget requires the reviewed managed root")
         runner = f"{self._config.remote_root}/phase-campaign/sweep-mcp-v2/run.sh"
         output = await asyncio.to_thread(self._invoke_at_path, runner, action, self._job_id(job_id))
@@ -428,7 +447,7 @@ class OpenSshBackend:
     ) -> dict[str, Any]:
         if action not in ("submit", "status", "result") or analysis not in ("dc", "ac"):
             raise InvalidInputError("unsupported actual diagnostic operation")
-        if self._config.remote_root != "/home/buet/cds_work/.cadence_mcp":
+        if not self._registered_root():
             raise InvalidInputError("actual diagnostics require the reviewed managed root")
         runner = f"{self._config.remote_root}/phase-campaign/sim-mcp-v2/run.sh"
         output = await asyncio.to_thread(
@@ -463,7 +482,7 @@ class OpenSshBackend:
     async def _invoke_native_json(self, action: str, job_id: UUID, analysis: str) -> dict[str, Any]:
         if action not in ("submit", "status", "result") or analysis not in ("dc", "ac", "tran"):
             raise InvalidInputError("unsupported native diagnostic operation")
-        if self._config.remote_root != "/home/buet/cds_work/.cadence_mcp":
+        if not self._registered_root():
             raise InvalidInputError("native diagnostics require the reviewed managed root")
         runner = f"{self._config.remote_root}/phase-campaign/native-mcp-v3/run.sh"
         output = await asyncio.to_thread(
@@ -478,8 +497,7 @@ class OpenSshBackend:
         return payload
 
     async def power_extraction_result(self, operation_id: str) -> PowerExtraction:
-        if (operation_id != REFERENCE_OPERATION
-                or self._config.remote_root != "/home/buet/cds_work/.cadence_mcp"):
+        if operation_id != REFERENCE_OPERATION or not self._registered_root():
             raise InvalidInputError("No reviewed power extraction for this operation or root")
         runner = self._config.remote_root + "/phase-campaign/analog-power-v2/run.sh"
         try:
@@ -496,8 +514,7 @@ class OpenSshBackend:
     async def bandwidth_refinement_result(self, operation_id: str) -> RefinementExtraction:
         from cadence_mcp_bridge.bandwidth_study import REFERENCE_OPERATION as BANDWIDTH_OPERATION
 
-        if (operation_id != BANDWIDTH_OPERATION
-                or self._config.remote_root != "/home/buet/cds_work/.cadence_mcp"):
+        if operation_id != BANDWIDTH_OPERATION or not self._registered_root():
             raise InvalidInputError("No reviewed bandwidth study for this operation or root")
         runner = self._config.remote_root + "/phase-campaign/bandwidth-qual-v1/run.sh"
         try:
@@ -512,10 +529,7 @@ class OpenSshBackend:
     async def offset_study_result(self, operation_id: str) -> OffsetExtraction:
         from cadence_mcp_bridge.offset_study import REFERENCE_OPERATION as OFFSET_OPERATION
 
-        if (
-            operation_id != OFFSET_OPERATION
-            or self._config.remote_root != "/home/buet/cds_work/.cadence_mcp"
-        ):
+        if operation_id != OFFSET_OPERATION or not self._registered_root():
             raise InvalidInputError("No reviewed offset study for this operation or root")
         runner = self._config.remote_root + "/phase-campaign/offset-read-v1/run.sh"
         try:
@@ -530,10 +544,7 @@ class OpenSshBackend:
     async def slew_step_result(self, operation_id: str) -> StepExtraction:
         from cadence_mcp_bridge.slew_study import REFERENCE_OPERATION as STEP_OPERATION
 
-        if (
-            operation_id != STEP_OPERATION
-            or self._config.remote_root != "/home/buet/cds_work/.cadence_mcp"
-        ):
+        if operation_id != STEP_OPERATION or not self._registered_root():
             raise InvalidInputError("No reviewed step study for this operation or root")
         runner = self._config.remote_root + "/phase-campaign/slew-read-v2/run.sh"
         try:
@@ -546,17 +557,22 @@ class OpenSshBackend:
             raise RemoteFailureError("Step study failed closed validation") from None
 
     async def _amplifier_call(
-        self, action: Literal["reserve", "lookup", "submit", "status", "result", "effective"],
-        child: UUID, *arguments: str,
+        self,
+        action: Literal["reserve", "lookup", "submit", "status", "result", "effective"],
+        child: UUID,
+        *arguments: str,
     ) -> dict[str, Any]:
-        if (not isinstance(child, UUID) or child.version != 5
-            or self._config.remote_root != "/home/buet/cds_work/.cadence_mcp"):
+        if not isinstance(child, UUID) or child.version != 5 or not self._registered_root():
             raise InvalidInputError("Closed amplifier deterministic child/root required")
         if action not in ("reserve", "lookup", "submit", "status", "result", "effective"):
             raise InvalidInputError("Closed amplifier action required")
         if action == "reserve":
-            if (len(arguments) != 3 or arguments[0] not in ("dc", "ac")
-                or arguments[1] not in GRID or re.fullmatch(r"[0-9a-f]{64}", arguments[2]) is None):
+            if (
+                len(arguments) != 3
+                or arguments[0] not in ("dc", "ac")
+                or arguments[1] not in GRID
+                or re.fullmatch(r"[0-9a-f]{64}", arguments[2]) is None
+            ):
                 raise InvalidInputError("Closed amplifier point/admission required")
         elif arguments:
             raise InvalidInputError("Amplifier reads accept deterministic ID only")
@@ -574,17 +590,18 @@ class OpenSshBackend:
         except ValueError:
             raise RemoteFailureError("Amplifier operation returned invalid bounded data") from None
 
-    async def amplifier_reserve(
-        self, child: UUID, mode: Mode, value: str, plan_hash: str
-    ) -> None:
+    async def amplifier_reserve(self, child: UUID, mode: Mode, value: str, plan_hash: str) -> None:
         data = await self._amplifier_call("reserve", child, mode, value, plan_hash)
         if data != {"job_id": str(child), "reserved": True}:
             raise RemoteFailureError("Amplifier reservation identity mismatch")
 
     async def amplifier_lookup_reservation(self, child: UUID) -> bool:
         data = await self._amplifier_call("lookup", child)
-        if (set(data) != {"job_id", "reserved"} or data["job_id"] != str(child)
-            or type(data["reserved"]) is not bool):
+        if (
+            set(data) != {"job_id", "reserved"}
+            or data["job_id"] != str(child)
+            or type(data["reserved"]) is not bool
+        ):
             raise RemoteFailureError("Amplifier reservation lookup identity mismatch")
         return data["reserved"]
 
@@ -615,10 +632,15 @@ class OpenSshBackend:
 
     async def amplifier_effective_values(self, child: UUID) -> dict[str, str]:
         data = await self._amplifier_call("effective", child)
-        if (set(data) != {"job_id", "values"} or data["job_id"] != str(child)
-            or type(data["values"]) is not dict or set(data["values"]) != {"vbiasn","vbiasp","vdd"}
+        if (
+            set(data) != {"job_id", "values"}
+            or data["job_id"] != str(child)
+            or type(data["values"]) is not dict
+            or set(data["values"]) != {"vbiasn", "vbiasp", "vdd"}
             or data["values"]["vbiasn"] not in GRID
-            or data["values"]["vbiasp"] != "0.702" or data["values"]["vdd"] != "1"):
+            or data["values"]["vbiasp"] != "0.702"
+            or data["values"]["vdd"] != "1"
+        ):
             raise RemoteFailureError("Amplifier effective input validation")
         return cast(dict[str, str], data["values"])
 
@@ -638,6 +660,8 @@ class OpenSshBackend:
     def _invoke_at_path(self, runner_path: str, command: str, *arguments: str) -> str:
         if isinstance(self._config, OperatorTransport):
             raise ConfigurationError("RUNNER_SETUP_REQUIRED: operator runner is not attested")
+        if not self._config.remote_root or not self._config.runner_path:
+            raise ConfigurationError("CADENCE_MCP_REMOTE_ROOT required for legacy transport")
         argv = [
             self._ssh_executable,
             "-o",

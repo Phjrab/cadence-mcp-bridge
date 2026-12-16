@@ -14,7 +14,7 @@ from storage_deploy import authority as storage_authority
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / ".codex"
 LOCAL = ROOT / "remote/phase-campaign/storage-real-qual-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/storage-real-qual-v1"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/storage-real-qual-v1"
 POLICY = ROOT / "docs/policy/STORAGE_REAL_QUAL_V1.json"
 DELEGATION = PRIVATE / "storage-real01-delegation-v1.private.json"
 FILES = {"helper.py": LOCAL / "helper.py", "run.sh": LOCAL / "run.sh",
@@ -83,6 +83,8 @@ def run(action: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("deploy", "prepare", "inspect"))
     args = parser.parse_args()

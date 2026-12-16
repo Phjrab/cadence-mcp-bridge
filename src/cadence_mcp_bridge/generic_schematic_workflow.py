@@ -23,7 +23,7 @@ from cadence_mcp_bridge.generic_schematic_evidence import (
     validate_rule_selectors,
     verify_generic_netlist,
 )
-from cadence_mcp_bridge.generic_schematic_readback import verify_readback
+from cadence_mcp_bridge.generic_schematic_readback import retained_library, verify_readback
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.research_circuit import (
     Mos,
@@ -188,6 +188,8 @@ def _verify(
     case: GenericSchematicCase,
     history: dict[str, StageReceipt],
     metrics: list[dict[str, Any]],
+    *,
+    from_journal: bool,
 ) -> None:
     files = receipt.artifacts
     stage = receipt.stage
@@ -210,9 +212,16 @@ def _verify(
         ):
             raise ValueError("reopened or netlisted OA revision differs from saved revision")
         if stage == "reopen":
-            verify_readback(
-                case.definition, receipt.operation_id, files["readback"].read(site.evidence_root)
+            # Only previously verified receipts from this exact site and operation
+            # may supply their historical library. New responses need the operator
+            # binding even for a status-only call.
+            raw = files["readback"].read(site.evidence_root)
+            library = (
+                retained_library(case.definition, raw)
+                if from_journal
+                else getattr(site, "design_library", None)
             )
+            verify_readback(case.definition, receipt.operation_id, raw, design_library=library)
         if stage == "netlist":
             for analysis in kinds:
                 _verify_deck(site, case, analysis, files[analysis])
@@ -392,7 +401,9 @@ def execute(
         elapsed[stage] = perf_counter() - tick
         if status != "succeeded":
             break
-        _verify(response, site, case, history, metrics)
+        _verify(
+            response, site, case, history, metrics, from_journal=bool(prior and prior[1])
+        )
         if not prior or not prior[1]:
             raw = response.model_dump_json()
             with store.connection(create=True) as db:

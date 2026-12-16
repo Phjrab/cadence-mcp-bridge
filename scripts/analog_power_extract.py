@@ -15,8 +15,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/analog-power-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/analog-power-v1"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/analog-power-v1"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/analog-power-v1"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/analog-power-v1"
 POLICY = ROOT / "docs/policy/ANALOG_POWER_V1.json"
 DELEGATION = ROOT / ".codex/analog-power-delegation-v1.private.json"
 FILES = ("helper.py", "run.sh", "extract.ocn")
@@ -166,7 +166,7 @@ def deploy_read_adapter() -> None:
         ROOT / ".codex/analog-power-read-deploy-v2.private.json",
         {"state": "reserved", "policy_sha256": digest},
     )
-    remote = "/home/buet/cds_work/.cadence_mcp/phase-campaign/analog-power-v2"
+    remote = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/analog-power-v2"
     stage = remote + ".stage"
     tx.ssh(
         "test ! -e "
@@ -232,4 +232,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     main()

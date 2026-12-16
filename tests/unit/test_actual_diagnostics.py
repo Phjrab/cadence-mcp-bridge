@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from reference_fixture import fixture_bytes
 
 from cadence_mcp_bridge.actual_diagnostics import (
     COPY_SHA256,
@@ -22,9 +23,9 @@ from cadence_mcp_bridge.actual_diagnostics import (
 
 
 def remote_reader() -> ModuleType:
-    source = (
+    source = fixture_bytes(
         Path(__file__).resolve().parents[2] / "remote/phase-campaign/sim-mcp-v2/diagnostic.py"
-    ).read_text(encoding="utf-8")
+    ).decode("utf-8")
     module = ModuleType("sim_mcp_v2_reader")
     module.__dict__["__name__"] = "sim_mcp_v2_reader"
     # Python 2.6's imp module was removed on the host Python; the parser

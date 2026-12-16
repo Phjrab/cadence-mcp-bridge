@@ -18,7 +18,7 @@ DELEGATION = ROOT / ".codex/sweep-mcp-v1-delegation.json"
 JOURNAL = ROOT / ".codex/sweep-mcp-v1-deploy.json"
 LOCAL = ROOT / "remote/phase-campaign/sweep-mcp-v1"
 FILES = ("run.sh", "budget.py")
-REMOTE = "/home/buet/cds_work/.cadence_mcp"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = REMOTE + "/phase-campaign/sweep-mcp-v1"
 STAGE = VERSION + ".stage"
 MARKERS = REMOTE + "/sweep-mcp-v1-reservations"
@@ -154,6 +154,8 @@ def deploy() -> None:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if sys.argv[1:] == ["deploy"]:
             deploy()

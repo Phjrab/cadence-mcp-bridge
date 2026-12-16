@@ -1,16 +1,21 @@
-import importlib.util
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from reference_fixture import historical_digest, load_fixture
 
 
-@pytest.mark.parametrize("case", ["valid", "malformed", "arguments"])
-def test_fixed_diagnostic_with_fake_transport(monkeypatch, capsys, case):
+@pytest.mark.parametrize("case", ["valid", "malformed", "arguments", "drift"])
+def test_fixed_diagnostic_with_fake_transport(monkeypatch, capsys, case, tmp_path):
     path = Path(__file__).resolve().parents[2] / "scripts/diagnose-wp14-preflight.py"
-    spec = importlib.util.spec_from_file_location("diagnostic", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    collector = path.with_name("collect-wp14-remote-preimages.py")
+    stub = tmp_path / collector.name
+    stub.write_bytes(b"# synthetic transport")
+    pins = {historical_digest(collector): hashlib.sha256(stub.read_bytes()).hexdigest()}
+    module = load_fixture(path, tmp_path / path.name, pins)
+    if case == "drift":
+        stub.write_bytes(b"# changed")
     calls = []
 
     def fake(command, expiry):
@@ -41,6 +46,6 @@ def test_fixed_diagnostic_with_fake_transport(monkeypatch, capsys, case):
         module.sys, "argv", ["diagnostic"] + (["bad"] if case == "arguments" else [])
     )
     result = module.main()
-    assert result == {"valid": 0, "malformed": 1, "arguments": 2}[case]
-    assert len(calls) == (0 if case == "arguments" else 1)
+    assert result == {"valid": 0, "malformed": 1, "arguments": 2, "drift": 2}[case]
+    assert len(calls) == (0 if case in {"arguments", "drift"} else 1)
     assert "unexpected raw result" not in capsys.readouterr().out

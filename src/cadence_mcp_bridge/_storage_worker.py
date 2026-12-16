@@ -33,7 +33,7 @@ import stat
 import subprocess
 import time
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 CONTROL = "storage-mgmt-v1"
 SPOOL = "storage-disposable-v1"
 GROUPS = (
@@ -566,7 +566,7 @@ def fresh_ledger(io, root, counter, lock_held=True):
                 exact(manifest, keys)
                 if (
                     manifest["kind"] != "REFERENCE_STORAGE_RUNTIME"
-                    or manifest["managed_root"] != "/home/buet/cds_work/.cadence_mcp"
+                    or manifest["managed_root"] != "@VM_WORK_ROOT@/.cadence_mcp"
                     or type(manifest["files"]) is not dict
                     or set(manifest["files"]) != set(("storage.py", "reservations.py"))
                 ):

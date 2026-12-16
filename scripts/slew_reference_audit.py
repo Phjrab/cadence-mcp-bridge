@@ -20,7 +20,7 @@ POLICY = ROOT / "docs/policy/ANALOG_SLEW_AUDIT_V2.json"
 DELEGATION = ROOT / ".codex/slew01-audit-delegation-v2.private.json"
 REMOTE_CODE = r"""
 import imp,json,os,fcntl,subprocess
-R="/home/buet/cds_work/.cadence_mcp"
+R="@VM_WORK_ROOT@/.cadence_mcp"
 lock=R+"/run.lock"
 if os.path.realpath(lock)!=lock or not os.path.isfile(lock):raise ValueError("lock identity")
 fd=os.open(lock,os.O_RDWR|os.O_NOFOLLOW)
@@ -47,7 +47,7 @@ if (result["input_sha256"]!=
 text=m.B.read(m.B.NETDIR+"/input.scs",16384).decode("latin-1")
 helps={}
 for topic in ("tran","vsource"):
- p=subprocess.Popen(["timeout","20","/home/buet/cadence/MMSIM121/tools/bin/spectre","-h",topic],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+ p=subprocess.Popen(["timeout","20","@REF_SPECTRE@","-h",topic],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
  out,err=p.communicate()
  if len(out)+len(err)>32768:raise ValueError("help bound")
  helps[topic]={"returncode":p.returncode,"stdout":out.decode("latin-1"),"stderr":err.decode("latin-1")}
@@ -112,4 +112,6 @@ def inspect() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     print(json.dumps(inspect(), sort_keys=True))

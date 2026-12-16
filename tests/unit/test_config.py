@@ -7,11 +7,11 @@ from cadence_mcp_bridge.config import BridgeConfig
 
 
 def test_secure_defaults() -> None:
-    config = BridgeConfig()
+    config = BridgeConfig(remote_root="/vm/work/.cadence_mcp")
 
     assert config.ssh_alias == "cadence-vm"
-    assert config.remote_root == "/home/buet/cds_work/.cadence_mcp"
-    assert config.runner_path == "/home/buet/cds_work/.cadence_mcp/bin/cadence-runner"
+    assert config.remote_root == "/vm/work/.cadence_mcp"
+    assert config.runner_path == "/vm/work/.cadence_mcp/bin/cadence-runner"
     assert config.default_concurrency == 1
     assert config.max_output_bytes == 65_536
     assert config.poll_interval_seconds == 1.0
@@ -26,7 +26,7 @@ def test_secure_defaults() -> None:
         ("remote_root", "../tmp"),
         ("remote_root", "/tmp/x;id"),
         ("remote_root", "/tmp/path with spaces"),
-        ("runner_path", "/home/buet/cds_work/.cadence_mcp/../runner"),
+        ("runner_path", "/vm/work/.cadence_mcp/../runner"),
         ("default_concurrency", 2),
     ],
 )
@@ -37,7 +37,7 @@ def test_rejects_unsafe_configuration(field: str, value: object) -> None:
 
 def test_runner_must_be_inside_remote_bin() -> None:
     with pytest.raises(ValidationError, match="contained"):
-        BridgeConfig(runner_path="/home/buet/cds_work/.cadence_mcp/runner")
+        BridgeConfig(runner_path="/vm/work/.cadence_mcp/runner")
 
 
 def test_operation_timeout_covers_connect_timeout() -> None:

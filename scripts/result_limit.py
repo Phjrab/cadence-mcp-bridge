@@ -19,7 +19,7 @@ PRIVATE = ROOT / ".codex"
 DELEGATION = PRIVATE / "result-limit-v4-delegation.private.json"
 JOURNAL = PRIVATE / "result-limit-v4-deploy.private.json"
 VERSIONS = {"native-mcp-v3": native.FILES, "sweep-mcp-v2": ("run.sh", "budget.py")}
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/"
 
 
 def activation() -> dict[str, Any]:
@@ -155,7 +155,7 @@ def verify() -> dict[str, Any]:
     """Read-only Python 2.6 guard boundaries; never call reserve or simulator."""
     authority()
     code = (
-        'import imp,json; r="/home/buet/cds_work/.cadence_mcp/phase-campaign/"; '
+        'import imp,json; r="@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/"; '
         'n=imp.load_source("native_limit",r+"native-mcp-v3/helper.py"); '
         's=imp.load_source("sweep_limit",r+"sweep-mcp-v2/budget.py"); '
         "checks=[]\n"
@@ -184,6 +184,8 @@ def verify() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if sys.argv[1:] not in (["deploy"], ["verify"]):
             raise ValueError("fixed deployment action required")

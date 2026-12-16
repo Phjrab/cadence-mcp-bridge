@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -27,7 +28,7 @@ def test_policy_pins_completed_scalars_and_frequency_range() -> None:
     assert policy["points_per_decade"] == 10
     assert policy["spectre_attempt_count_before"] == 6
     for name, path in wide.LOCAL_FILES.items():
-        assert wide._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

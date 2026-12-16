@@ -372,7 +372,7 @@ def test_fractional_mtime_inventory_uses_cross_python_stable_json(tmp_path, monk
     [
         ("/opt/cadence/IC6", "/opt/cadence/IC6x", "/opt/cadence"),
         ("/opt/cadence/IC6x", "/opt/cadence/IC6", "/opt/cadence"),
-        ("/home/user/cadence/IC615", "/home/user/cadence/MMSIM121", "/home/user/cadence"),
+        ("/vm/user/cadence/IC615", "/vm/user/cadence/MMSIM121", "/vm/user/cadence"),
         ("/opt/ic/install", "/opt/ms/install", "/opt"),
     ],
 )
@@ -522,7 +522,7 @@ def test_oversized_mutation_request_rejects_before_inventory_or_lock(monkeypatch
         repair.mutate(request, rollback)
 
 
-@pytest.mark.parametrize("unsafe", [None, "/srv/shared", "/home/student", "/"])
+@pytest.mark.parametrize("unsafe", [None, "/srv/shared", "/vm/student", "/"])
 def test_unlisted_ancestors_checked_to_root_without_mutation(monkeypatch, unsafe):
     from types import SimpleNamespace
 
@@ -550,10 +550,10 @@ def test_unlisted_ancestors_checked_to_root_without_mutation(monkeypatch, unsafe
     monkeypatch.setattr(repair.os, "O_NONBLOCK", 0, raising=False)
     monkeypatch.setattr(repair.os, "O_DIRECTORY", 0, raising=False)
     monkeypatch.setattr(repair.subprocess, "Popen", denied)
-    roots = ["/srv/shared/cadence", "/home/student/workspace"]
+    roots = ["/srv/shared/cadence", "/vm/student/workspace"]
     if unsafe is None:
         repair.verify_unlisted_ancestors(roots)
-        assert set(observed) == {"/", "/srv", "/srv/shared", "/home", "/home/student"}
+        assert set(observed) == {"/", "/srv", "/srv/shared", "/vm", "/vm/student"}
         assert not set(roots).intersection(observed)
     else:
         with pytest.raises(ValueError, match="unlisted_ancestor_trust"):

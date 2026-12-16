@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Finite native corner qualification, Python 2.6; no caller scripts or paths."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json
@@ -8,7 +10,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-qual-v1"
 JOBS = ROOT + "/ade-pvt-qual-v1-jobs"
 N = imp.load_source("pvt_native", ROOT + "/phase-campaign/native-mcp-v1/helper.py")

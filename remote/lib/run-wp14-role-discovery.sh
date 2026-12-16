@@ -1,15 +1,16 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 set -o pipefail
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 RUNTIME="$CADENCE_MCP_ROOT/wp14-role-discovery"
 HELPER="$CADENCE_MCP_ROOT/py26/wp14_role_discovery.py"
 SCRIPT="$CADENCE_MCP_ROOT/discovery/wp14-role-discovery.il"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 
 [ "$#" -eq 0 ] || cadence_mcp_fail "fixed WP-14 discovery accepts no arguments" 64
 [ -x "$VIRTUOSO_BIN" ] || cadence_mcp_fail "Virtuoso is unavailable" 69
@@ -35,7 +36,7 @@ if ! "$CADENCE_MCP_PYTHON" "$HELPER" gate > "$result_temporary"; then
 fi
 
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 30 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$SCRIPT" \
         -log /dev/null 2> /dev/null
 ) | "$CADENCE_MCP_PYTHON" "$HELPER" complete > "$result_temporary" \

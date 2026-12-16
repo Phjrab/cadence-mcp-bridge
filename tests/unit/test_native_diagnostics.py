@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 import pytest
 from mcp import Client
 from pydantic import ValidationError
+from reference_fixture import fixture_bytes
 
 from cadence_mcp_bridge.actual_diagnostics import COPY_SHA256, NETLIST_SHA256, SOURCE_SHA256
 from cadence_mcp_bridge.config import BridgeConfig
@@ -42,7 +43,7 @@ def remote_module(version: str = "native-mcp-v1", file: str = "helper.py") -> An
 
     module = ModuleType(version)
     module.__dict__["imp"] = SimpleNamespace(load_source=load_source)
-    source = (ROOT / "remote/phase-campaign" / version / file).read_text(encoding="utf-8")
+    source = fixture_bytes(ROOT / "remote/phase-campaign" / version / file).decode()
     exec(
         compile(
             source.replace("import imp", "# injected imp").replace(
@@ -388,7 +389,7 @@ async def test_mcp_native_schema_and_validation() -> None:
 
 @pytest.mark.asyncio
 async def test_backend_narrow_native_transport(monkeypatch: pytest.MonkeyPatch) -> None:
-    backend = OpenSshBackend(BridgeConfig())
+    backend = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
     calls: list[tuple[str, ...]] = []
 
     def invoke(*args: str) -> str:
@@ -400,7 +401,7 @@ async def test_backend_narrow_native_transport(monkeypatch: pytest.MonkeyPatch) 
     await backend._invoke_native_json("status", job_id, "tran")
     assert calls == [
         (
-            "/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v3/run.sh",
+            "/vm/work/.cadence_mcp/phase-campaign/native-mcp-v3/run.sh",
             "status",
             str(job_id),
             "tran",

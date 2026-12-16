@@ -12,6 +12,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import fixture_bytes
 from test_native_ac_tran import native_input
 from test_native_candidate import candidate as candidate_fixture
 from test_native_candidate import variables
@@ -34,7 +35,7 @@ def helper() -> Any:
         RECORD="",
         ANALYSIS="dc",
     )
-    source = (operator.LOCAL / "helper.py").read_text(encoding="utf-8")
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "").replace(
         'N = imp.load_source("pvt_native", ROOT + "/phase-campaign/native-mcp-v1/helper.py")', ""
     )

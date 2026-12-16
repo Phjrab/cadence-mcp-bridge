@@ -56,6 +56,7 @@ def campaign(tmp_path):
             runtime_sha256="1" * 64,
             receiver=leaf(receiver).model_dump(mode="json"),
             bindings=[leaf(receiver).model_dump(mode="json")],
+            design_library="LIB",
             model_include="/models/gpdk.scs",
         ),
     )

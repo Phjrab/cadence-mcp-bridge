@@ -7,6 +7,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from reference_fixture import exec_synthetic_helper
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "remote" / "py26" / "ade_profile_introspection.py"
@@ -21,7 +22,7 @@ def load_helper() -> ModuleType:
     spec = importlib.util.spec_from_file_location("ade_profile_introspection", HELPER)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    exec_synthetic_helper(module)
     return module
 
 

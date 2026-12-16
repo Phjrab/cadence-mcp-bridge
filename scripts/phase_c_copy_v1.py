@@ -30,7 +30,7 @@ REMOTE_ROOT = v1.REMOTE_ROOT
 REMOTE_VERSION = REMOTE_ROOT + "/phase-campaign/copy-v1"
 REMOTE_STAGE = REMOTE_VERSION + ".stage"
 RUNTIME = REMOTE_ROOT + "/wp14-copy-current-oa-v1"
-WORKLIB = "/home/buet/cds_work/MCP_WorkLib"
+WORKLIB = "@REF_WORK_LIBRARY@"
 TARGET_CELL = WORKLIB + "/WP14_AUTO_PHASE_01_TB2"
 LOCAL_FILES = {
     "run.sh": ROOT / "remote/phase-campaign/copy-v1/run.sh",
@@ -179,9 +179,9 @@ def _preflight(policy: dict[str, Any], old_policy: dict[str, Any]) -> None:
         + WORKLIB
         + '; test "$(stat -c %U:%G '
         + WORKLIB
-        + ")\" = buet:buet; grep -Fqx 'DEFINE MCP_WorkLib "
+        + ")\" = @VM_USER@:@VM_USER@; grep -Fqx 'DEFINE MCP_WorkLib "
         + WORKLIB
-        + "' /home/buet/cds_work/cds.lib; test ! -e "
+        + "' @VM_WORK_ROOT@/cds.lib; test ! -e "
         + TARGET_CELL
         + "; test ! -L "
         + TARGET_CELL
@@ -319,4 +319,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

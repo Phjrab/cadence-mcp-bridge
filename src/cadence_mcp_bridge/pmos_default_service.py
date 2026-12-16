@@ -74,6 +74,16 @@ _RECONCILABLE_PHASE = "d5305ff42c5b8d688a59b2979781020885bd6d56dd9ce8826edcbb7d0
 _RECONCILABLE_STDERR = "90497817df2382ce4bb453b3615e0128adbbe3ef559a6952b8c31d374e6025d2"
 
 
+def _phase_asset(context: ExecutionContext) -> bytes:
+    from cadence_mcp_bridge.operator_locations import vm_directory, vm_user
+
+    profile = context.contracts.environment
+    template = files("cadence_mcp_bridge").joinpath("_pmos_default_phase.py").read_bytes()
+    return template.replace(
+        b"@VM_WORK_ROOT@", vm_directory(profile.paths.workspace_root).encode("ascii")
+    ).replace(b"@VM_USER@", vm_user(profile.host.user).encode("ascii"))
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -483,7 +493,7 @@ class _RegisteredDefaultChange:
             _sha(Path(__file__).read_bytes()) == scope.service_sha256,
             "pmos_default_change_service_digest",
         )
-        phase = package.joinpath("_pmos_default_phase.py").read_bytes()
+        phase = _phase_asset(self.context)
         skill = package.joinpath("_pmos_default_reopen.ocn").read_bytes()
         _require(
             (_sha(phase), _sha(skill)) == (scope.phase_sha256, scope.skill_sha256),

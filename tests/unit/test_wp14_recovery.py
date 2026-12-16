@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import test_wp14_narrow_deployer as base
+from reference_fixture import historical_digest
 
 RECOVERY = base.ROOT / "scripts/deploy-wp14-recovery.ps1"
 PLAN = Path("docs/WP14_POST_CLOSE_RECOVERY_PLAN_V1.md")
@@ -125,7 +126,7 @@ def test_fixed_production_boundaries() -> None:
         original[original.index("function Invoke-BoundedTransport") :]
         == new[new.index("function Invoke-BoundedTransport") :]
     )
-    assert base.normalized_hash(base.DEPLOYER) == (
+    assert historical_digest(base.DEPLOYER) == (
         "3251100bafde66c0df4179d36462de8029c6856b59111629dba627c1b668fddc"
     )
     assert "System32\\OpenSSH\\$Kind.exe" in new

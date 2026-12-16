@@ -163,7 +163,7 @@ procedure(otaDiscardFailedEdit()
   when(views
    unless(and(length(views)==1
     ddGetObj("Ota17Candidate20261126")~>readPath==
-     "/home/buet/cds_work/Ota17CandidateOutputs20261126_v2/Ota17Candidate20261126")
+     "@VM_WORK_ROOT@/Ota17CandidateOutputs20261126_v2/Ota17Candidate20261126")
     error("OTA17_DISCARD_IDENTITY"))
    dbPurge(car(views)))
   when(setof(ownedCv dbGetOpenCellViews()
@@ -192,7 +192,7 @@ let((runStarted bodyLoaded retargetResult discardResult)
    drain(poport) exit(69)))
 """
 
-V2_PATH = "/home/buet/cds_work/Ota17CandidateOutputs20261126_v2/Ota17Candidate20261126"
+V2_PATH = "@VM_WORK_ROOT@/Ota17CandidateOutputs20261126_v2/Ota17Candidate20261126"
 _META_PREFIX = b"OTA17_RT_META|"
 _META_COUNT = re.compile(b"[0-9]{1,10}\\Z")
 _META_TIME = re.compile(

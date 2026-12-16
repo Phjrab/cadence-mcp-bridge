@@ -2,6 +2,8 @@
 """Python 2.6 guard for two fixed DC jobs from the copied current OA netlist."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json
@@ -9,13 +11,13 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 BASE = ROOT + "/phase-campaign/role-v1/wp14_role_discovery.py"
 NETLIST = ROOT + "/wp14-copied-netlist-v1/project/WP14_AUTO_PHASE_01_TB2/spectre/schematic/netlist/netlist"
 PROJECT = ROOT + "/wp14-copied-netlist-v1/project"
 RUNTIME = ROOT + "/wp14-copied-dc-v1"
-TARGET = "/home/buet/cds_work/MCP_WorkLib/WP14_AUTO_PHASE_01_TB2/schematic"
-MODEL = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+TARGET = "@REF_PHASE_VIEW@"
+MODEL = "@REF_MODEL_FILE@"
 SOURCE_SHA256 = "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714"
 STATE_SHA256 = "085b7dae004fc0f88d23fd1507a3de49285927ec870d6a2d6a12001bbf0c1193"
 MODEL_SHA256 = "029bf5a0767bedf2ca91301035ad2ad6e354663123402545a1a2d73b99986f8f"

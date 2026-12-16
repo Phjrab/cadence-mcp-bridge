@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -22,7 +23,7 @@ def test_v2_policy_pins_v1_claim_and_exact_files() -> None:
     assert policy["baseline_claim"] == dc_v2.previous.OPERATIONS["baseline"]
     assert policy["spectre_attempt_count_before_resume"] == 1
     for name, path in dc_v2.LOCAL_FILES.items():
-        assert dc_v2._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

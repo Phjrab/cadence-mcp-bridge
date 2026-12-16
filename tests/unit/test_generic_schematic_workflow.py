@@ -15,6 +15,7 @@ from cadence_mcp_bridge.generic_schematic_readback import expected_rows
 
 
 class FixtureSite:
+    design_library = "LIB"
     identity_sha256 = "1" * 64
     model_include = "fixture.scs"
 
@@ -50,7 +51,10 @@ class FixtureSite:
                     json.dumps(request["case"])
                 ).definition
                 rows = [
-                    "|".join((*key, *value)) for key, value in expected_rows(definition).items()
+                    "|".join((*key, *value))
+                    for key, value in expected_rows(
+                        definition, design_library=self.design_library
+                    ).items()
                 ]
                 if self.mode == "wrong_net":
                     idx = next(i for i, r in enumerate(rows) if r.startswith("TERMINAL|"))
@@ -162,6 +166,46 @@ def test_original_artifacts_reverified_on_cached_read(experiment):
         workflow.execute(case, site, store, lookup_only=True)
 
 
+def test_verified_cache_does_not_load_retired_operator_files(experiment, monkeypatch):
+    case, site, store = experiment
+    first = workflow.execute(case, site, store)
+    assert first["complete"]
+
+    def unavailable(*args):
+        raise AssertionError("replay tried to open retired operator bindings")
+
+    monkeypatch.setattr(FixtureSite, "design_library", property(unavailable))
+    monkeypatch.setattr(site, "exchange", unavailable)
+    for lookup_only in (True, False):
+        replay = workflow.execute(case, site, store, lookup_only=lookup_only)
+        assert replay["complete"] and replay["cost"]["site_calls"] == 0
+        assert first["measurement_sha256"] == replay["measurement_sha256"]
+
+    # A changed child library is still a changed artifact, even on replay.
+    readback = site.evidence_root / "detached.json"
+    raw = readback.read_bytes()
+    assert b"|LIB|" in raw
+    readback.write_bytes(raw.replace(b"|LIB|", b"|OTHER|"))
+    with pytest.raises(ValueError):
+        workflow.execute(case, site, store, lookup_only=True)
+
+
+def test_first_acquisition_never_uses_the_observed_library_as_authority(experiment, monkeypatch):
+    case, site, store = experiment
+    original = site.exchange
+
+    def wrong_library(action, request):
+        result = original(action, request)
+        if action == "run" and request["stage"] == "reopen":
+            site.design_library = "Other"
+        return result
+
+    monkeypatch.setattr(site, "exchange", wrong_library)
+    with pytest.raises(ValueError, match="native OA"):
+        workflow.execute(case, site, store)
+    assert site.runs == ["save", "reopen"]
+
+
 def test_wrong_native_terminal_stops_before_netlist(experiment):
     case, site, store = experiment
     site.mode = "wrong_net"
@@ -171,7 +215,10 @@ def test_wrong_native_terminal_stops_before_netlist(experiment):
 
 
 def test_verified_netlist_prefix_resumes_only_unclaimed_mode(experiment, monkeypatch):
+    from types import SimpleNamespace
+
     from cadence_mcp_bridge import generic_schematic_operator as operator
+    from cadence_mcp_bridge.operator_locations import DesignLocation
 
     case, site, store = experiment
     runs = []
@@ -182,12 +229,20 @@ def test_verified_netlist_prefix_resumes_only_unclaimed_mode(experiment, monkeyp
         for view in (["schematic", "symbol"] if cell.symbol else ["schematic"])
     }
 
-    def native(release, request, *, native_stage, stage_id, native_id, views, action, case):
+    def native(
+        release, request, *, native_stage, stage_id, native_id, views, action, case, location
+    ):
+        assert location.library_path == "/vm/work/LIB"
         assert action == "run"
         runs.append(native_stage)
         evidence = dict(views=expected_views)
         if native_stage == "reopen":
-            checks = ["|".join((*k, *v)) for k, v in expected_rows(case.definition).items()]
+            checks = [
+                "|".join((*k, *v))
+                for k, v in expected_rows(
+                    case.definition, design_library=site.design_library
+                ).items()
+            ]
             frame = "\n".join([f"GENERIC_READBACK|{stage_id}", *checks, "COMPLETE"]).encode()
             evidence["readback"] = base64.b64encode(frame).decode()
         elif native_stage in {"dc", "ac"}:
@@ -210,7 +265,8 @@ def test_verified_netlist_prefix_resumes_only_unclaimed_mode(experiment, monkeyp
 
     def exchange(action, request):
         response = operator.operator_reply(
-            dict(action=action, request=request, evidence_root=str(site.evidence_root)), None
+            dict(action=action, request=request, evidence_root=str(site.evidence_root)),
+            SimpleNamespace(location=lambda: DesignLocation("/vm/work", "LIB")),
         )
         if barrier and action == "status" and request["stage"] == "netlist":
             barrier.wait(5)
