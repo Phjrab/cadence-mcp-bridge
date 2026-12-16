@@ -64,7 +64,21 @@
 | cadence_list_storage_artifacts | — | 요청 객체 필요로 거부(서버 검증) | — |
 
 - `cadence_health`는 Codex 허용 목록에 없다. 이 실행에서만 명시적으로 허용했다.
-- 기존 분석 결과 읽기는 미검증이다. 이 저널에는 등록된 분석과 측정이 없고, 읽기 도구로 찾을 수 있는 기존 결과 ID가 없었다.
+- 분석 저널에는 등록된 분석과 측정이 없다.
+
+### 기존 스윕 결과
+
+읽기 도구에는 스윕 목록이 없다. 그래서 스윕 저널을 읽기 전용으로 열어 ID 2개만 꺼냈다. 값은 읽지 않았다.
+
+| 도구 | Claude Code 1차 | 새 CLI 프로세스 후 | MCP SDK 직접 호출 |
+|---|---|---|---|
+| cadence_amplifier_sweep_status (2건) | ok, SUCCEEDED | 같음 (e15ca75d2b91ab98, 333c8df4e60f9302) | — |
+| cadence_amplifier_sweep_result (2건) | remote_failure | 같음 (9915812539e930c4) | 같은 오류, 같은 해시 |
+| cadence_storage_summary | remote_failure, exit 69 | — | 같은 오류, 같은 해시 (efd1a9f0739c4084) |
+
+- 기존 스윕의 상태 읽기와 재시작 후 같은 결과는 통과했다.
+- 결과 본문 읽기와 storage summary는 클라이언트 없이 SDK로 호출해도 같은 응답으로 거부된다. Claude Code 문제가 아니라 서버·VM 쪽 상태이고, 원인은 조사하지 않았다.
+- Codex는 2026-10-07에 같은 설정으로 두 읽기에 성공했다. 그 뒤 원격 상태가 바뀐 것으로 보인다.
 
 ## C-09 작업 수명주기
 
@@ -90,8 +104,7 @@
 
 ## 미검증으로 남긴 것
 
-- 기존 분석 결과 읽기
-- `cadence_storage_summary`
+- 기존 스윕 결과 본문 읽기와 `cadence_storage_summary` (서버·VM 쪽 거부, SDK로도 재현)
 - 레이아웃 읽기
 - `serve-operator` 경로와 `export-client`
 - 취소와 장애 수명주기
