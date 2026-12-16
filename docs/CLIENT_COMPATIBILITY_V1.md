@@ -20,8 +20,8 @@ Verified in this scope:
 - all 85 server tool names visible unchanged; the 26 Codex read names are a
   subset; no schema rejected (including `$ref`/`anyOf` in `cadence_submit_profile`)
 - read calls: runtime v2, health, design list/describe/PDK status, analysis and
-  measurement lists, measurement and specification catalogs; byte-equal results
-  after a new CLI/server process
+  measurement lists, measurement and specification catalogs, and status of the two
+  existing amplifier Sweeps; byte-equal results after a new CLI/server process
 - permissions: the 26 Codex read names in `permissions.allow`, 17 submit/prepare/
   cancel/execute names in `permissions.ask`; headless calls to ask-listed tools
   are denied even with `--allowedTools`, and the interactive confirmation prompt
@@ -38,8 +38,10 @@ to about 28 h (Codex 180 s). Bridge calls stay bounded by the 120 s SSH operatio
 limit and the submit/status/result pattern; setting `MCP_TOOL_TIMEOUT=180000`
 matches Codex.
 
-Not verified: reads of existing analysis results (this journal holds none),
-`cadence_storage_summary` (remote runner refused, exit 69),
+Not verified: existing Sweep result payloads and `cadence_storage_summary`. Both
+return `remote_failure` identically from Claude Code and from a direct MCP SDK
+stdio client (same response hashes), so this is server/VM state, not a
+client difference; Codex read both successfully on 2026-10-07. Also not verified:
 `cadence_layout_inspect` (not in bridge 1.0.0; no Codex baseline), the operator
 `serve-operator` path and `operator-setup export-client` (unsupported by 1.0.0;
 `client-config` rejected the available profile), cancel/crash lifecycle,
