@@ -14,6 +14,22 @@ The profile groups instances by stage and assigns relative rows and columns. Ori
 
 `definition.json` can be supplied to the normal research plan preparation with the original required evidence and bindings. `*.drawing.json` records R0 origins, ports, conductor centerlines, named islands, junctions, nonconnecting crossings, semantic digest and viewport extents. The overview and detailed SVGs use the same centerlines as the native writer. Rectangles in these host previews show symbol bounds. Native display uses the actual library symbols.
 
+## Documentation preview
+
+Use the block diagram first, then one sheet per amplifier. Give each figure one claim and a one- or two-sentence caption. This synthetic inverter produces a host redraw in a fresh directory.
+
+```powershell
+python -m cadence_mcp_bridge.schematic_readability docs/examples/research/inverter.synthetic.json docs/examples/research/inverter-readability.synthetic.json --cell Dut --preview-style documentation --preview-dir inverter-doc
+```
+
+The SVG header carries the input file’s SHA-256. Check `unverified` in `documentation.drawing.json` for omitted connections and `values.json` for exact values and sources. The renderer checks label bounds, 15-unit wire clearance and orthogonal segments. It writes a PNG when CairoSVG and Cairo are available and reports a skip otherwise.
+
+Assign one branch per column and like roles to the same row. Use the slot groups `Tail` for a centered tail source, `Feedback` for the lower return and `Compensation` for accented passives. For a case with an embedded profile, omit the profile path to redraw its DUT. Input and bias tags share the accent. Add `--reference` with an earlier definition to highlight new instances and changes to parameters or terminal nets.
+
+Read the source arrow outward at the bottom for NMOS and inward at the top for PMOS with a gate bubble. W/L uses two decimals in µm. An optional `branch_current_a` decimal string belongs to redraw input only. Redraws state body ties once in the caption and tag distant gates. Native plans retain measured contacts, explicit body wiring, CDF text and connected local trees. Only declared `label_nets` may use native islands.
+
+Compare the synthetic inverter [geometry preview](examples/research/inverter-geometry.png) and [documentation redraw](examples/research/inverter-documentation.png).
+
 ## What the checks observe
 
 ### Compact OTA and other analog cells
