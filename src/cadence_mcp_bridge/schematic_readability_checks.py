@@ -10,6 +10,7 @@ from cadence_mcp_bridge.schematic_readability import (
     Drawing,
     Readability,
     _electrical,
+    _expanded,
     _inside,
     _master,
     _overlap,
@@ -19,6 +20,23 @@ from cadence_mcp_bridge.schematic_readability import (
 
 if TYPE_CHECKING:
     from cadence_mcp_bridge.research_circuit import Circuit
+
+
+def check_preview_geometry(drawing: Drawing, clearance: int = 0) -> None:
+    """Audit the serialized plan, including both wire labels and reserved note lanes."""
+    boxes = [label.bounds for label in drawing.labels] + [
+        note.bounds for note in drawing.annotations
+    ]
+    for index, box in enumerate(boxes):
+        if any(_overlap(box, other) for other in boxes[:index]):
+            raise ValueError("overlapping label boxes")
+    for segment in drawing.segments:
+        p, q = segment.start, segment.stop
+        if (p[0] == q[0]) == (p[1] == q[1]):
+            raise ValueError("zero or diagonal segment")
+        wire = _segment_box(p, q)
+        if any(_overlap(wire, _expanded(box, max(0, clearance - 1))) for box in boxes):
+            raise ValueError("label/wire overlap or insufficient clearance")
 
 
 def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None:
