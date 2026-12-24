@@ -15,6 +15,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -23,9 +24,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from email.parser import BytesParser
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from unittest.mock import MagicMock
 
 # Each transition starts at the exact published wheel and runtime lock.
+REPAIR_CANDIDATE = "2.3.0rc5"
 PUBLISHED_PINS = {
     ("2.0.0", "2.1.0"): (
         "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c",
@@ -34,6 +37,10 @@ PUBLISHED_PINS = {
     ("2.1.0", "2.2.0"): (
         "765086c9d173872d6512c96076431ab49b0b7d572dd40dd14b43a1f3eb28dfd3",
         "1a2078817a079d9935cfc349cb6ed2bf91ee2b67761ae47a4e3d6ae99299df5f",
+    ),
+    ("2.2.0", REPAIR_CANDIDATE): (
+        "300c4fea553f6aeac4a88279520a6d09da7677ae8c376ddb7d10640d0f651535",
+        "988a6b2a9f808d982df94f82626a41d13f76614088164379283457d0a377eddc",
     ),
 }
 ADDITIONS_2_2 = frozenset({
@@ -152,6 +159,13 @@ def installed_files(wheel: Path) -> int:
         for name in names:
             if (installed / name).read_bytes() != archive.read(name):
                 raise ValueError("installed source differs from the selected wheel")
+        installed_sources = {
+            path.relative_to(installed).as_posix()
+            for path in (installed / "cadence_mcp_bridge").rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        if installed_sources != set(names):
+            raise ValueError("untracked package source remained after transition")
     return len(names)
 
 
@@ -349,7 +363,7 @@ async def protocol(workspace: Path) -> dict[str, Any]:
             tool.name: tool.model_dump(mode="json", by_alias=True) for tool in tools.tools
         }
         version = wheel_version(workspace / "selected.whl")
-        expected = 85 + (len(ADDITIONS_2_2) if version == "2.2.0" else 0)
+        expected = 93 if version in ("2.2.0", REPAIR_CANDIDATE) else 85
         if len(declarations) != expected or len(declarations) != len(tools.tools):
             raise ValueError("v2 public tool inventory changed")
         identity = client.server_info
@@ -370,12 +384,125 @@ async def protocol(workspace: Path) -> dict[str, Any]:
     return declarations
 
 
-def probe(workspace: Path, wheel: Path, label: str) -> None:
+def seed_settings(state: Path) -> None:
+    """Create a 2.2 operator context using only the installed fictional starter."""
+    import cadence_mcp_bridge
+
+    starter = Path(cadence_mcp_bridge.__file__).parent / "operator_starter"
+    binding = {
+        "context_id": "preserved", "runner_sha256": "a" * 64,
+        "authority_ref": "unverified", "ledger_ref": "preserved",
+        "analysis_journal": str(state / "analysis.sqlite3"),
+        "sweep_journal": str(state / "sweep.sqlite3"),
+    }
+    for key, field, filename in (
+        ("environment", "environment_profile", "environment.json"),
+        ("design", "design_registry", "designs.json"),
+        ("pdk", "pdk_registry", "pdks.json"),
+    ):
+        path = state / filename
+        shutil.copyfile(starter / filename, path)
+        binding[field] = str(path)
+        binding[key + "_sha256"] = sha(path)
+    write_json(state / "runtime.json", {
+        "schema_version": 1, "resource_state_root": str(state), "contexts": [binding],
+    })
+
+
+def cli_surface(parser: argparse.ArgumentParser) -> dict[str, Any]:
+    commands: dict[str, Any] = {}
+
+    def visit(node: argparse.ArgumentParser, command: str) -> None:
+        arguments: dict[str, Any] = {}
+        for arg in node._actions:
+            if isinstance(arg, argparse._SubParsersAction):
+                for name, child in arg.choices.items():
+                    visit(child, (command + " " + name).strip())
+                continue
+            key = " ".join(arg.option_strings) or "@" + arg.dest
+            arguments[key] = {
+                "action": type(arg).__name__, "required": arg.required, "dest": arg.dest,
+                "default": str(arg.default), "nargs": arg.nargs, "const": str(arg.const),
+                "type": getattr(arg.type, "__name__", str(arg.type)),
+                "choices": sorted(map(str, arg.choices)) if arg.choices is not None else None,
+            }
+        commands[command] = arguments
+
+    visit(parser, "")
+    return commands
+
+
+def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
+    from cadence_mcp_bridge.__main__ import build_parser
+    from cadence_mcp_bridge.config import BridgeConfig
+    from cadence_mcp_bridge.runtime_context import OperatorService
+    from cadence_mcp_bridge.server import create_server
+    from cadence_mcp_bridge.service import CadenceService
+
+    env = clean_environment(workspace)
+    env.update(CADENCE_MCP_RUNTIME_MODE="operator",
+               CADENCE_MCP_RUNTIME_SETTINGS_PATH=str(state / "runtime.json"),
+               CADENCE_MCP_RUNTIME_CONTEXT_ID="preserved")
+    result = run(
+        [sys.executable, "-I", "-X", "utf8", "-m", "cadence_mcp_bridge", "config-check"],
+        workspace, label + "-settings", environment=env, timeout=60,
+    )
+    observation = json.loads(result.stdout)
+    if (
+        observation["context_id"] != "preserved" or observation["remote_contact"] is not False
+        or observation["execution_authorized"] is not False
+        or observation["status"] != "RUNNER_SETUP_REQUIRED"
+    ):
+        raise ValueError("old settings did not resolve to an unverified, isolated context")
+    # Only ask for declarations. Never admit a native operation or load a real profile.
+    service = OperatorService(None)
+    service.native_operations = MagicMock()
+    tools = asyncio.run(create_server(cast(CadenceService, service)).list_tools())
+    native = {t.name: t.model_dump(mode="json", by_alias=True) for t in tools}
+    if len(tools) != len(native) or len(native) != 113:
+        raise ValueError("conditional tool inventory changed")
+    write_json(workspace / (label + "-compat.json"), {
+        "cli": cli_surface(build_parser()), "config": BridgeConfig.model_json_schema(),
+        "context_sha256": observation["context_sha256"], "native": native,
+    })
+
+
+def compare_surfaces(surfaces: list[dict[str, Any]]) -> dict[str, Any]:
+    old, new, rollback, restored = surfaces
+    if old != rollback or new != restored:
+        raise ValueError("installed command or settings replay differs")
+    for key in ("context_sha256", "config", "native"):
+        if old[key] != new[key]:
+            raise ValueError("installed compatibility mismatch: " + key)
+    for command, options in old["cli"].items():
+        if command not in new["cli"]:
+            raise ValueError("published command missing")
+        after = new["cli"][command]
+        if any(v["required"] for k, v in after.items() if k not in options):
+            raise ValueError("published command gained a required argument")
+        for key, value in options.items():
+            actual = after.get(key)
+            if actual is None:
+                raise ValueError("published argument missing")
+            if value["choices"] is not None and actual["choices"] is not None and (
+                set(value["choices"]) <= set(actual["choices"])
+            ):
+                actual = {**actual, "choices": value["choices"]}
+            if value != actual:
+                raise ValueError("published argument changed")
+    return {
+        "preserved_parser_nodes": len(old["cli"]), "candidate_parser_nodes": len(new["cli"]),
+        "conditional_declarations_equal": len(old["native"]),
+        "settings_schema_and_context_digest_equal": True,
+    }
+
+
+def probe(workspace: Path, wheel: Path, label: str, compatibility: bool) -> None:
     with ordinary_fixture_owner():
-        installed_probe(workspace, wheel, label)
+        installed_probe(workspace, wheel, label, compatibility)
 
 
-def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
+def installed_probe(workspace: Path, wheel: Path, label: str, compatibility: bool) -> None:
     import cadence_mcp_bridge
 
     version = wheel_version(wheel)
@@ -389,6 +516,8 @@ def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
         if label != "published-before":
             raise ValueError("retained state is missing; never reinitialize after transition")
         create_state(state)
+        if compatibility:
+            seed_settings(state)
         write_json(workspace / "preserved.json", snapshot(state))
     extended = workspace / "preserved-with-claim.json"
     baseline = extended if extended.exists() else workspace / "preserved.json"
@@ -396,13 +525,15 @@ def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
     if snapshot(state) != expected:
         raise ValueError("transition modified operator files before probe")
     state_replay(state)
-    if version in ("2.1.0", "2.2.0"):
+    if version in ("2.1.0", "2.2.0", REPAIR_CANDIDATE):
         account_claim(workspace, state, first=not extended.exists())
         expected = json.loads(extended.read_bytes())
     # Wheel selection is a disposable probe input outside protected state.
     (workspace / "selected.whl").write_bytes(wheel.read_bytes())
     declarations = asyncio.run(protocol(workspace))
     write_json(workspace / (label + "-tools.json"), declarations)
+    if compatibility:
+        compatibility_probe(workspace, state, label)
     if snapshot(state) != expected:
         raise ValueError("probe modified retained operator state")
     result = run(
@@ -421,7 +552,7 @@ def installed_probe(workspace: Path, wheel: Path, label: str) -> None:
         "scope": "ISOLATED_INSTALLED_SYNTHETIC_HOST_TRANSITION_NOT_VM_OR_APP",
         "account_claim_scope": (
             "INSTALLED_DURABLE_API_SYNTHETIC_HOME_DUPLICATE_DENIED"
-            if version in ("2.1.0", "2.2.0") else "PRESERVED_MARKERS_NO_METADATA_API_IN_2_0"
+            if version != "2.0.0" else "PRESERVED_MARKERS_NO_METADATA_API_IN_2_0"
         ),
     })
 
@@ -467,7 +598,8 @@ def compare_catalogs(catalogs: list[dict[str, Any]], candidate_version: str) -> 
     published, upgraded, rollback, restored = catalogs
     if published != rollback or upgraded != restored:
         raise ValueError("rollback or restored declarations differ")
-    if len(published) != 85 or any(upgraded.get(k) != v for k, v in published.items()):
+    count = 93 if candidate_version == REPAIR_CANDIDATE else 85
+    if len(published) != count or any(upgraded.get(k) != v for k, v in published.items()):
         raise ValueError("published declarations changed or missing")
     additions = upgraded.keys() - published.keys()
     expected = ADDITIONS_2_2 if candidate_version == "2.2.0" else frozenset()
@@ -497,22 +629,37 @@ def verify(args: argparse.Namespace) -> None:
         ("published-before", published, old_lock), ("candidate-upgrade", candidate, new_lock),
         ("published-rollback", published, old_lock), ("candidate-restored", candidate, new_lock),
     )
+    # An exact dependency sync removes the bridge itself. With the same hash-locked
+    # runtime, sync once and replace each installed wheel directly in the same venv.
+    in_place = pair[1] == REPAIR_CANDIDATE and sha(old_lock) == sha(new_lock)
     for label, wheel, lock in transitions:
         if any(sha(path) != digest for path, digest in inputs.items()):
             raise ValueError("a frozen transition input changed")
-        run([args.uv, "pip", "sync", "--python", str(interpreter), "--require-hashes",
-             "--link-mode", "copy", str(lock)], workspace, label + "-dependencies")
+        if not in_place or label == "published-before":
+            run([args.uv, "pip", "sync", "--python", str(interpreter), "--require-hashes",
+                 "--link-mode", "copy", str(lock)], workspace, label + "-dependencies")
         run([args.uv, "pip", "install", "--python", str(interpreter), "--no-deps",
              "--link-mode", "copy", str(wheel)], workspace, label + "-wheel")
+        if in_place:
+            run([args.uv, "pip", "check", "--python", str(interpreter)],
+                workspace, label + "-dependency-check")
         run([str(interpreter), "-I", "-X", "utf8", str(Path(__file__).resolve()),
              "--probe", "--workspace", str(workspace), "--candidate-wheel", str(wheel),
-             "--label", label], workspace, label + "-probe")
+             "--label", label, *(["--compatibility"] if pair[1] == REPAIR_CANDIDATE else [])],
+            workspace, label + "-probe", environment=clean_environment(workspace))
         if any(sha(path) != digest for path, digest in inputs.items()):
             raise ValueError("a frozen transition input changed")
     catalogs = [json.loads((workspace / (label + "-tools.json")).read_bytes())
                 for label, _, _ in transitions]
     additions = compare_catalogs(catalogs, pair[1])
+    compatibility = {}
+    if pair[1] == REPAIR_CANDIDATE:
+        compatibility = compare_surfaces([
+            json.loads((workspace / (label + "-compat.json")).read_bytes())
+            for label, _, _ in transitions
+        ])
     write_json(workspace / "transition-receipt.json", {
+        **compatibility,
         "status": "PASS", "versions": list(pair) * 2,
         "published_wheel_sha256": sha(published), "candidate_wheel_sha256": sha(candidate),
         "published_lock_sha256": sha(old_lock), "candidate_lock_sha256": sha(new_lock),
@@ -521,7 +668,10 @@ def verify(args: argparse.Namespace) -> None:
         "protocol_mode": "UNCONFIGURED_OPERATOR_EMPTY_CATALOG_SETUP_REQUIRED",
         "populated_sweep_replay": "LEGACY_FAILED_NOT_RUN_NATIVE_SUCCEEDED_UNKNOWN_SAME_IDS",
         "retained_state_files": len(snapshot(workspace / "state")),
-        "dependencies": "EACH_VERSION_HASH_LOCKED_SYNC_NOT_LATEST_RESOLUTION",
+        "dependencies": (
+            "IDENTICAL_HASH_LOCK_IN_PLACE_WHEEL_REPLACEMENT"
+            if in_place else "EACH_VERSION_HASH_LOCKED_SYNC_NOT_LATEST_RESOLUTION"
+        ),
         "remote_contact": False, "new_simulations": 0, "new_reservations": 0,
         "native_activation": "NOT_PERFORMED_HOST_PACKAGE_TRANSITION_ONLY",
         "scope": "SYNTHETIC_HOST_INSTALL_NOT_ACTUAL_CLIENT_OR_VM_UPGRADE",
@@ -541,10 +691,11 @@ def main() -> None:
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--uv", default="uv")
     parser.add_argument("--probe", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--compatibility", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--label", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.probe:
-        probe(args.workspace, args.candidate_wheel, args.label)
+        probe(args.workspace, args.candidate_wheel, args.label, args.compatibility)
     else:
         if not all((args.published_wheel, args.published_lock, args.candidate_lock)):
             parser.error("published wheel and both hash-locked runtime files are required")
