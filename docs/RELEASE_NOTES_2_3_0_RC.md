@@ -1,4 +1,6 @@
-# 2.3.0rc3 · layout repair preview
+# 2.3.0rc4 · layout repair preview
+
+New [copy registration checks](LAYOUT_COPY_REGISTRATION.md) compare the active runtime inventory and protect distinct destinations across control histories. [Paired control review](LAYOUT_ASSURA_CONTROLS.md) supports a reference archive before a candidate reader is available. Replay cannot produce a native result or activate an adapter. An independent reference route and protected acquisition remain necessary.
 
 The [read-only storage check](LAYOUT_OCCUPANCY.md) requires two matching observations of both job trees, independent library measurements and the active reservation ledger before native repair. A survey cannot authorize work or replace a refusal by the installed worker.
 
