@@ -62,15 +62,14 @@ The reader accepts ASCII with LF or CRLF, at most 1 MiB, 32,768 lines of at
 most 512 characters, 512 DRC groups and 4,096 markers. The JSON sidecar is
 limited to 16 KiB. Inputs must be regular local files.
 
-## Deferred execution
+## Execution boundary
 
-`LayoutVerificationExecutor` is a Python protocol only. No runner, callable
-engine tool, deck reader, option override, raw command or deployment is
-provided. Neither the CLI nor an MCP request can run a physical check.
-A future operator must resolve the fixed profile independently from the
-registered owned revision and check its pins and authority before a single
-dispatch. Identical lookup must reuse the original ID and uncertain outcomes
-must remain unresolved until reconciled.
+`LayoutVerificationExecutor` remains an offline protocol. A separate
+[Assura worker](LAYOUT_ASSURA.md) accepts only operator-admitted jobs. Its
+installation-specific exporter must be qualified independently. These v1
+examples and the offline parser cannot authorize a check or certify an
+execution. Identical lookup must reuse the original ID and uncertain outcomes
+remain unresolved until reconciled.
 
 After LY-02 and dedicated authorization, qualify the exact tool and deck on
 a known clean cell and a deliberately broken copy. For DRC confirm just the
