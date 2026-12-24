@@ -58,6 +58,10 @@ timeout, unexpected output, changed evidence or exceeded quota.
 
 ## Qualify an exporter
 
+When no earlier reports are available, [collect three controlled copies](LAYOUT_ASSURA_CONTROLS.md)
+through an independently reviewed reference route. Compare the candidate
+offline against the original paired files before relying on its output.
+
 `AssuraExport.model_json_schema()` describes the bridge's private summary.
 The operator must supply a reviewed and hash-pinned `assura-export` for the
 exact installed output dialect. It must inspect only fresh files in the job,
