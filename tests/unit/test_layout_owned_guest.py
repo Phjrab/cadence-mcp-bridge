@@ -192,6 +192,15 @@ class Site:
         return self.copies.save("r0001", PLAN, timeout_seconds=50, disk_bytes=100000)
 
 
+def test_guest_timeout_at_clock_tick_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(host, "time", SimpleNamespace(monotonic=lambda: 460.016))
+    site = Site(tmp_path, monkeypatch)
+    assert site.copies.save("r0001", PLAN, timeout_seconds=120, disk_bytes=100000) == PLAN
+    assert site.calls == [False, True]
+
+
 def test_guest_cycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     grammar(host.guest_asset().decode("ascii"))
     site = Site(tmp_path, monkeypatch)
