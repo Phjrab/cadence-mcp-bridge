@@ -7,6 +7,8 @@ release or MCP entry point. The unit tests use invented bytes only.
 
 ## Before the first copy
 
+First [reconcile the runtime and check the copy registrations](LAYOUT_COPY_REGISTRATION.md).
+
 1. Use the existing [campaign approval](LAYOUT_REPAIR.md), site lock, storage
    history, deadlines and hard limits for all three controls. Every copy and
    verification consumes its ordinary allowance, including failures. Protect the
