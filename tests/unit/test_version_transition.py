@@ -6,6 +6,7 @@ import importlib.util
 import json
 import sqlite3
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -107,9 +108,10 @@ def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path, native):
             TRANSITION.state_replay(state)
 
 
-@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0"])
+@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0rc1"])
 def test_transition_compares_every_declaration_and_both_replays(candidate):
-    old = {str(n): {"schema": n} for n in range(85)}
+    count = 93 if candidate == "2.3.0rc1" else 85
+    old = {str(n): {"schema": n} for n in range(count)}
     approved = TRANSITION.ADDITIONS_2_2 if candidate == "2.2.0" else set()
     new = {**old, **{name: {"schema": 1} for name in approved}}
     compare = TRANSITION.compare_catalogs
@@ -126,3 +128,65 @@ def test_transition_compares_every_declaration_and_both_replays(candidate):
         del unexpected[sorted(approved)[0]]
     with pytest.raises(ValueError, match="unreviewed public"):
         compare([old, unexpected, old, unexpected], candidate)
+
+
+def test_starter_settings_retain_legacy_context_without_optional_layout_rules(tmp_path):
+    from cadence_mcp_bridge.runtime_context import load_runtime
+
+    TRANSITION.seed_settings(tmp_path)
+    before = TRANSITION.snapshot(tmp_path)
+    runtime = tmp_path / "runtime.json"
+    first, = load_runtime(runtime)
+    assert first.binding.context_id == "preserved"
+    assert first.binding.layout_rule_pack_path is None
+    assert first.context_sha256 == load_runtime(runtime)[0].context_sha256
+    assert TRANSITION.snapshot(tmp_path) == before
+
+
+def test_rollback_rejects_candidate_only_modules_left_in_the_package(tmp_path, monkeypatch):
+    import cadence_mcp_bridge
+
+    base = tmp_path / "cadence_mcp_bridge"
+    base.mkdir()
+    init = base / "__init__.py"
+    init.write_bytes(b"")
+    archive = tmp_path / "fixture.whl"
+    with zipfile.ZipFile(archive, "w") as wheel:
+        wheel.write(init, "cadence_mcp_bridge/__init__.py")
+    monkeypatch.setattr(cadence_mcp_bridge, "__file__", str(init))
+    monkeypatch.setattr(TRANSITION.sys, "prefix", str(tmp_path))
+    monkeypatch.setattr(TRANSITION.sysconfig, "get_path", lambda _: str(tmp_path))
+    assert TRANSITION.installed_files(archive) == 1
+    (base / "leftover.py").write_bytes(b"")
+    with pytest.raises(ValueError, match="untracked package"):
+        TRANSITION.installed_files(archive)
+
+
+def test_candidate_may_add_commands_and_choices_but_must_keep_old_settings_and_arguments():
+    from argparse import ArgumentParser
+
+    old_parser = ArgumentParser()
+    new_parser = ArgumentParser()
+    old_parser.add_argument("--kind", choices=("old",))
+    new_parser.add_argument("--kind", choices=("old", "new"))
+    new_parser.add_subparsers().add_parser("added")
+    old = {"context_sha256": "a" * 64, "config": {}, "native": {"inspect": {}},
+           "cli": TRANSITION.cli_surface(old_parser)}
+    new = {**old, "cli": TRANSITION.cli_surface(new_parser)}
+    compare = TRANSITION.compare_surfaces
+    result = compare([old, new, old, new])
+    assert result["preserved_parser_nodes"] == 1
+    assert result["candidate_parser_nodes"] == 2
+    for key in ("context_sha256", "config", "native", "cli"):
+        changed = {**new, key: None if key != "cli" else {}}
+        with pytest.raises(ValueError):
+            compare([old, changed, old, changed])
+        with pytest.raises(ValueError, match="replay"):
+            compare([old, new, old, changed])
+    new_parser.add_argument("--replacement", required=True)
+    added = {**new, "cli": TRANSITION.cli_surface(new_parser)}
+    with pytest.raises(ValueError, match="required"):
+        compare([old, added, old, added])
+    new["cli"][""]["--kind"]["choices"] = ["new"]
+    with pytest.raises(ValueError, match="argument changed"):
+        compare([old, new, old, new])

@@ -1,3 +1,12 @@
+## Layout repair development candidate
+
+The opt-in [repair workflow](docs/LAYOUT_REPAIR.md) uses owned revisions,
+fixed verification profiles, measured storage growth and mandatory analog
+checks. Synthetic results, the native worker integration boundary and
+[unpublished candidate gates](docs/RELEASE_NOTES_2_3_0_RC.md) are separate.
+Native inverter, transmission gate, failure and full site compatibility
+evidence remain pending. No tag, publication or default launch change.
+
 ## Layout edit MVP in development, 2026-11-11
 
 Base main: a713eb6b1db2a90652501bb71a3dacbe75c65460. Existing PR164/165/166 and
