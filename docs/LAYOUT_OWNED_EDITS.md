@@ -83,3 +83,56 @@ purpose, an approved pin, and geometry meeting the catalog width and grid.
 Reproduce the synthetic planner and frame checks with
 `python -m pytest tests/unit/test_layout_owned.py`. No test here launches a
 Cadence process, writes a design, or establishes DRC or LVS evidence.
+
+## Legacy copy worker
+
+`layout_owned_guest.GuestCopies(context, scope, rule_pack_path)` is the host
+adapter for a separately admitted Python 2.6 worker. `guest_asset()` supplies
+the worker source for review. Nothing installs or activates it. Tests use a
+mock transport and a Python 3 interpreter. The legacy grammar screen and
+simulated frames leave actual VM behavior unverified.
+
+The operator pins a `GuestCopyScope` to one context, authority, design, cell,
+protected schematic and source, technology, private rule pack, catalog,
+OCEAN executable, worker, site adapter and ordered destinations. Each
+`GuestDestination` seals an exclusive library, the digest of its approved
+library map bytes and the canonical digest of its private paths map
+(`root`, `library`, `ocean`). The same cell in a different library is a new
+revision. An absent first destination corresponds to `r0001`. Only this
+revision's writable library and protected dependencies may appear in its map.
+
+An authenticated site must supply the following hooks. They are private
+operator integration work and cannot be configured through MCP.
+
+1. Provision immutable `worker.py` and `site.py` for the scope digest. The
+   fixed transport authenticates both before loading. Bind site configuration
+   externally to avoid a circular digest between the site and its scope.
+2. Implement `site.admit(packet)` as a context manager. Check the current
+   approval, ledger, one-time intent, expected parent, remaining budgets and
+   exact admitted floorplan. Validate the packet inventory against the pinned
+   catalog and the frozen device mapping in the prior sealed plan. Enforce
+   read-only lookup for sealed copies and reject uncertain new attempts.
+   Hold the existing reservation and lock through both launches. No new user
+   approval is needed for changes inside the grant.
+3. Supply the job's registered `scope`, `paths`, private `cds` bytes, fresh
+   logical `job_id`, retained `session` and `eda` worker. Implement
+   `job.render(read_only)` with an independently trusted, byte-identical
+   projection of `render_owned` from the authenticated catalog, selected
+   destination and validated inventory. The operator may use an admitted
+   renderer service. It must support each new plan within the grant and
+   reject geometry that does not match that plan. The wire contains typed
+   geometry and program digests only. The guest checks both program digests
+   before their respective launches. No uploaded script is accepted.
+4. Supply `job.observe()` under the same lock. Independently check the scope's
+   authority, source, schematic, technology and pack digests, materialization
+   digest, prior revision and dependency tree digest (`protected_sha256`),
+   current view tree (`layout_tree_sha256`, null only for absence), and actual
+   `used_bytes` and enforced `hard_quota_bytes`. Reject changed bindings,
+   exhausted budgets, writable dependencies, aliased destinations or untrusted
+   ancestors before dispatch. Retain failed jobs and partial results.
+5. Each fixed exchange allows at most 60 seconds including host checks.
+   `save` launches creation and independent readback. `reopen` launches only
+   readback. The guest isolates the bounded records and the host compares
+   them with the pinned plan. A transport failure or malformed receipt must
+   stop the workflow for reconciliation. The adapter's mode identifies its
+   intended service and carries no DRC or LVS verdict.
