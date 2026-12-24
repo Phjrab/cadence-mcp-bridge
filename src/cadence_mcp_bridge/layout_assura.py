@@ -315,6 +315,8 @@ Admission = Callable[[LayoutCheckRequest, float, int], AbstractContextManager[As
 
 
 class AssuraRunner:
+    evidence = "ASSURA"
+
     def __init__(self, admit: Admission) -> None:
         self._admit = admit
 
