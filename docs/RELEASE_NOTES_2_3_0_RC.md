@@ -1,4 +1,6 @@
-# 2.3.0rc1 · layout repair preview
+# 2.3.0rc2 · layout repair preview
+
+This candidate supersedes the first rehearsal build. The guest copy and verification transports now cap the remaining timeout at the original limit even when two clock readings fall on the same tick. The transport still rejects expired work.
 
 **Unpublished review candidate. Native qualification is pending.** The version is applied in an isolated build tree. The checkout retains its published version declarations until the release decision. Do not tag or publish this candidate.
 

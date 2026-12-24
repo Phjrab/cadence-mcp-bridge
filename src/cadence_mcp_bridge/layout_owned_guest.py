@@ -201,7 +201,8 @@ class GuestCopies:
                 or not 1 <= int(revision_id[1:]) <= len(scope.destinations)
             ):
                 raise ValueError
-            until = time.monotonic() + min(60, seconds)
+            ceiling = min(60, seconds)
+            until = time.monotonic() + ceiling
             self._check()
             layout = Layout.model_validate(layout.model_dump())
             target = scope.destinations[int(revision_id[1:]) - 1].target
@@ -225,7 +226,11 @@ class GuestCopies:
                 sort_keys=True,
                 separators=(",", ":"),
             ).encode("ascii")
-            wire = _invoke(self.context, scope, raw, until - time.monotonic())
+            # Rounding must not extend the caller's limit or the fixed transport cap.
+            remaining = min(ceiling, until - time.monotonic())
+            if remaining <= 0:
+                raise ValueError
+            wire = _invoke(self.context, scope, raw, remaining)
             receipt = strict_document(_Receipt, wire)
             if (
                 receipt.request_sha256 != _hash(raw)

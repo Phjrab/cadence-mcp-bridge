@@ -148,7 +148,8 @@ class GuestAssuraRunner:
                 or not 0 < disk_bytes < 1 << 63
             ):
                 raise ValueError("assura_guest_budget")
-            deadline = time.monotonic() + min(60, timeout_seconds)
+            ceiling = min(60, timeout_seconds)
+            deadline = time.monotonic() + ceiling
             request = LayoutCheckRequest.model_validate(request.model_dump())
             route = GuestRoute.model_validate(self._resolve(request).model_dump())
             if (
@@ -173,7 +174,9 @@ class GuestAssuraRunner:
             )
             if len(raw) > 4096:
                 raise ValueError("assura_guest_request")
-            wire = _invoke(self._context, route, raw, _remaining(deadline))
+            # Two reads in one clock tick can round deadline - now above the transport cap.
+            remaining = min(ceiling, _remaining(deadline))
+            wire = _invoke(self._context, route, raw, remaining)
             packet = strict_document(_Envelope, wire)
             summary = base64.b64decode(packet.report, validate=True)
             if (

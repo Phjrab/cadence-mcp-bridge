@@ -23,9 +23,9 @@ SPEC.loader.exec_module(TRANSITION)
     (None, None),
 ])
 def test_timeout_preserves_partial_output_and_explicit_outcome(
-    tmp_path, monkeypatch, stdout, stderr,
-):
-    def timeout(command, **kwargs):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stdout: bytes | None, stderr: bytes | None,
+) -> None:
+    def timeout(command: list[str], **kwargs: object) -> None:
         assert kwargs["timeout"] == 0.5
         raise subprocess.TimeoutExpired(command, 0.5, output=stdout, stderr=stderr)
 
@@ -39,8 +39,10 @@ def test_timeout_preserves_partial_output_and_explicit_outcome(
     }
 
 
-def test_failed_cli_step_keeps_both_streams_without_success_receipt(tmp_path, monkeypatch):
-    def failed(command, **kwargs):
+def test_failed_cli_step_keeps_both_streams_without_success_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         assert kwargs["env"] == {"SYNTHETIC_ONLY": "1"}
         assert kwargs["timeout"] == 30
         return subprocess.CompletedProcess(command, 7, b"version output", b"version failure")
@@ -56,7 +58,9 @@ def test_failed_cli_step_keeps_both_streams_without_success_receipt(tmp_path, mo
     assert not (tmp_path / "restored-cli-version-receipt.json").exists()
 
 
-def test_successful_step_returns_captured_result_and_keeps_diagnostics(tmp_path, monkeypatch):
+def test_successful_step_returns_captured_result_and_keeps_diagnostics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     result = subprocess.CompletedProcess(["synthetic-child"], 0, b"2.1.0\n", b"")
     monkeypatch.setattr(TRANSITION.subprocess, "run", lambda *args, **kwargs: result)
     assert TRANSITION.run(["synthetic-child"], tmp_path, "ok") is result
@@ -65,7 +69,9 @@ def test_successful_step_returns_captured_result_and_keeps_diagnostics(tmp_path,
     assert not (tmp_path / "ok.timeout.json").exists()
 
 
-def test_missing_executable_preserves_explicit_start_failure_without_private_filename(tmp_path):
+def test_missing_executable_preserves_explicit_start_failure_without_private_filename(
+    tmp_path: Path,
+) -> None:
     executable = str(tmp_path / "does-not-exist-transition-program")
     with pytest.raises(ValueError, match="could not start; retained logs: missing-executable"):
         TRANSITION.run([executable], tmp_path, "missing-executable")
@@ -77,7 +83,9 @@ def test_missing_executable_preserves_explicit_start_failure_without_private_fil
     assert (tmp_path / "missing-executable.stderr.log").read_bytes() == b""
 
 
-def test_populated_sweep_replay_preserves_failed_unknown_rows_and_child_ids(tmp_path):
+def test_populated_sweep_replay_preserves_failed_unknown_rows_and_child_ids(
+    tmp_path: Path,
+) -> None:
     state = tmp_path / "state"
     with TRANSITION.ordinary_fixture_owner():
         TRANSITION.create_state(state)
@@ -93,7 +101,7 @@ def test_populated_sweep_replay_preserves_failed_unknown_rows_and_child_ids(tmp_
 
 
 @pytest.mark.parametrize("native", [False, True])
-def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path, native):
+def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path: Path, native: bool) -> None:
     from cadence_mcp_bridge.errors import InvalidInputError
 
     state = tmp_path / "state"
@@ -108,9 +116,9 @@ def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path, native):
             TRANSITION.state_replay(state)
 
 
-@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0rc1"])
-def test_transition_compares_every_declaration_and_both_replays(candidate):
-    count = 93 if candidate == "2.3.0rc1" else 85
+@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0rc2"])
+def test_transition_compares_every_declaration_and_both_replays(candidate: str) -> None:
+    count = 93 if candidate == "2.3.0rc2" else 85
     old = {str(n): {"schema": n} for n in range(count)}
     approved = TRANSITION.ADDITIONS_2_2 if candidate == "2.2.0" else set()
     new = {**old, **{name: {"schema": 1} for name in approved}}
@@ -130,7 +138,9 @@ def test_transition_compares_every_declaration_and_both_replays(candidate):
         compare([old, unexpected, old, unexpected], candidate)
 
 
-def test_starter_settings_retain_legacy_context_without_optional_layout_rules(tmp_path):
+def test_starter_settings_retain_legacy_context_without_optional_layout_rules(
+    tmp_path: Path,
+) -> None:
     from cadence_mcp_bridge.runtime_context import load_runtime
 
     TRANSITION.seed_settings(tmp_path)
@@ -143,7 +153,9 @@ def test_starter_settings_retain_legacy_context_without_optional_layout_rules(tm
     assert TRANSITION.snapshot(tmp_path) == before
 
 
-def test_rollback_rejects_candidate_only_modules_left_in_the_package(tmp_path, monkeypatch):
+def test_rollback_rejects_candidate_only_modules_left_in_the_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import cadence_mcp_bridge
 
     base = tmp_path / "cadence_mcp_bridge"
@@ -162,7 +174,7 @@ def test_rollback_rejects_candidate_only_modules_left_in_the_package(tmp_path, m
         TRANSITION.installed_files(archive)
 
 
-def test_candidate_may_add_commands_and_choices_but_must_keep_old_settings_and_arguments():
+def test_candidate_may_add_commands_and_choices_but_must_keep_old_settings_and_arguments() -> None:
     from argparse import ArgumentParser
 
     old_parser = ArgumentParser()

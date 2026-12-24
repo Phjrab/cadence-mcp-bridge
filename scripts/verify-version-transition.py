@@ -24,11 +24,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from email.parser import BytesParser
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 # Each transition starts at the exact published wheel and runtime lock.
-REPAIR_CANDIDATE = "2.3.0rc1"
+REPAIR_CANDIDATE = "2.3.0rc2"
 PUBLISHED_PINS = {
     ("2.0.0", "2.1.0"): (
         "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c",
@@ -437,6 +437,7 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     from cadence_mcp_bridge.config import BridgeConfig
     from cadence_mcp_bridge.runtime_context import OperatorService
     from cadence_mcp_bridge.server import create_server
+    from cadence_mcp_bridge.service import CadenceService
 
     env = clean_environment(workspace)
     env.update(CADENCE_MCP_RUNTIME_MODE="operator",
@@ -456,7 +457,7 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     # Only ask for declarations. Never admit a native operation or load a real profile.
     service = OperatorService(None)
     service.native_operations = MagicMock()
-    tools = asyncio.run(create_server(service).list_tools())
+    tools = asyncio.run(create_server(cast(CadenceService, service)).list_tools())
     native = {t.name: t.model_dump(mode="json", by_alias=True) for t in tools}
     if len(tools) != len(native) or len(native) != 113:
         raise ValueError("conditional tool inventory changed")

@@ -21,6 +21,7 @@ import pytest
 from test_layout_assura import Rig
 
 from cadence_mcp_bridge import _assura_worker as worker
+from cadence_mcp_bridge import layout_assura as adapter
 from cadence_mcp_bridge import layout_assura_guest as host
 from cadence_mcp_bridge.layout_assura import CheckResult
 from cadence_mcp_bridge.layout_assura_guest import GuestAssuraRunner, GuestRoute, guest_asset
@@ -173,6 +174,17 @@ def _grammar(text: str) -> None:
             assert not any(arg.annotation for arg in node.args.args)
         if isinstance(node, ast.With):
             assert len(node.items) == 1
+
+
+def test_guest_timeout_at_clock_tick_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = SimpleNamespace(monotonic=lambda: 460.016)
+    monkeypatch.setattr(host, "time", clock)
+    monkeypatch.setattr(adapter, "time", clock)
+    setup = Guest(tmp_path, monkeypatch)
+    assert setup.run(seconds=120).count == 0
+    assert setup.rig.calls == [False, True]
 
 
 @pytest.mark.parametrize("kind", ["drc", "lvs"])
