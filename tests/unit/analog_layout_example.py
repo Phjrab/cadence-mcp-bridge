@@ -108,7 +108,7 @@ def example(broken: bool) -> Example:
             Metal(layer="East", direction="horizontal", nanoamps_per_dbu=1, minimum_width=2),
             Metal(layer="North", direction="vertical", nanoamps_per_dbu=1, minimum_width=2),
         ),
-        cuts=(Cut(variant="joint", nanoamps_per_via=3),),
+        cuts=(Cut(variant="joint", nanoamps_per_via=3, minimum_vias=1),),
         symmetry_dbu=0,
         centroid_dbu=0,
         sensitive_length_dbu=74,

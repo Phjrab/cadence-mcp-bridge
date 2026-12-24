@@ -1,6 +1,7 @@
 {
   "plan": {
     "block": "capacitor_array",
+    "current_policy": "required",
     "power": "power",
     "ground": "ground",
     "signal_flow": "left_to_right",
@@ -103,7 +104,8 @@
     "cuts": [
       {
         "variant": "joint",
-        "nanoamps_per_via": 3
+        "nanoamps_per_via": 3,
+        "minimum_vias": 1
       }
     ],
     "symmetry_dbu": 0,

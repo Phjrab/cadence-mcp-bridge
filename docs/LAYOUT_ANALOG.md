@@ -10,6 +10,10 @@ Assign a route to each conductor, with its net and absolute design current in in
 
 Load physical limits from the operator's private [rule pack](LAYOUT_RULE_PACK.md). The companion `Limits` file contains the pack digest, directions, current capacities, thresholds and guard policy. Use `read_limits` with the separately approved file digest and pack hash. Verify units and operating conditions against the original sources, including temperature, duty cycle and via sharing. A conditional rule that has no supported projection blocks the affected route. The synthetic examples exercise arbitrary coordinates and capacities.
 
+## Explicitly limited inverter exercise
+
+The standard policy is `required`. A separately scoped inverter exercise with no sensitive or clock nets can select `inverter_geometry_only` before enrollment. Keep every unmeasured current and unused capacity as `UNVERIFIED`. This mode never certifies current capacity. The analog result reports `current_capacity=UNVERIFIED` even on a clean final pair. Minimum conductor width and the explicitly reviewed minimum number of vias at each transition still apply. Require a reviewed variant with the correct cut geometry, spacing and enclosure, and independently check the applicable deck. A conditional multi-cut requirement that cannot be resolved blocks placement. No MCP edit can change policies. Other block types require explicit current data.
+
 ## What is measured
 
 | Scope | Required | Advisory |
