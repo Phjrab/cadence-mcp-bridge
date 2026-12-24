@@ -116,9 +116,9 @@ def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path: Path, na
             TRANSITION.state_replay(state)
 
 
-@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0rc2"])
+@pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0rc3"])
 def test_transition_compares_every_declaration_and_both_replays(candidate: str) -> None:
-    count = 93 if candidate == "2.3.0rc2" else 85
+    count = 93 if candidate == "2.3.0rc3" else 85
     old = {str(n): {"schema": n} for n in range(count)}
     approved = TRANSITION.ADDITIONS_2_2 if candidate == "2.2.0" else set()
     new = {**old, **{name: {"schema": 1} for name in approved}}
