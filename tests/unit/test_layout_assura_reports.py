@@ -371,6 +371,49 @@ def test_inconsistent_drc_evidence(output: bytes) -> None:
 
 
 @pytest.mark.parametrize(
+    "extra",
+    [
+        b"Total violations: 1",
+        b"Flat Error Count : 1",
+        b"Compare Errors: 1",
+        b"rEaL eRrOr cOuNt: 1",
+        b"TOTAL VIOLATIONS: 0",
+        b"total errors: 0 0",
+        b"DRC: total error count = 1",
+        b"compare ERRORS: 0",
+    ],
+)
+@pytest.mark.parametrize(
+    ("kind", "log", "totals", "detail"),
+    [
+        ("drc", _DB, _SUM, b""),
+        ("lvs", _TRANSCRIPT, _CSM, _MATCH),
+        ("lvs", _PIN_OUTPUT, _PIN_CSM, _PIN_CLS),
+    ],
+    ids=["drc", "lvs-match", "lvs-pin-errors"],
+)
+def test_fresh_hash_does_not_authorize_extra_totals_or_diagnostics(
+    kind: Literal["drc", "lvs"],
+    log: bytes,
+    totals: bytes,
+    detail: bytes,
+    extra: bytes,
+) -> None:
+    # Keep the legitimate row and the normal exits, and pin the changed bytes.
+    output = log.replace(b"Total errors: 0 0\n", b"Total errors: 0 0\n" + extra + b"\n")
+    with pytest.raises(LayoutRejected):
+        _parse(kind, output, totals, detail)
+
+
+def test_only_one_canonical_comparison_diagnostic_is_supported() -> None:
+    notice = b"Compare errors, please see toy.csm and toy.cls files.\n"
+    assert _parse("lvs", _PIN_OUTPUT, _PIN_CSM, _PIN_CLS).verdict == "MISMATCH"
+    for output in (notice + _PIN_OUTPUT, _PIN_OUTPUT.replace(notice, notice.upper())):
+        with pytest.raises(LayoutRejected):
+            _parse("lvs", output, _PIN_CSM, _PIN_CLS)
+
+
+@pytest.mark.parametrize(
     "summary",
     [
         b"",

@@ -29,6 +29,11 @@ _PARAMETER = re.compile(
     r"|[+-]?[0-9]{1,24}(?:\.[0-9]{1,24})?(?:[eE][+-]?[0-9]{1,3})?)"
 )
 _SEPARATOR = re.compile(r"[-=*]{3,}")
+_DIAGNOSTIC = re.compile(
+    r"\b(?:total (?:(?:real|flat) )?(?:errors?|violations?)|(?:real|flat) errors? counts?"
+    r"|compare errors?|schematic and layout match)\b",
+    re.I,
+)
 _ABNORMAL = re.compile(
     r"\b(?:fatal|aborted|abort|killed|failed|truncated|incomplete|timeout|waived|"
     r"suppressed|omitted|skipped|terminated(?! normally\b))\b|"
@@ -176,6 +181,11 @@ def _termination(lines: list[str], *, lvs: bool) -> list[int]:
     return found
 
 
+def _check_diagnostics(lines: list[str], *expected: int) -> None:
+    # Only the exact rows validated by the dialect may state totals or a comparison.
+    _require(all(i in expected or not _DIAGNOSTIC.search(line) for i, line in enumerate(lines)))
+
+
 def _summary(lines: list[str]) -> None:
     start = _position(lines, "Assura Summary Report")
     database = _position(lines, "Time Summary - Database")
@@ -198,17 +208,8 @@ def _summary(lines: list[str]) -> None:
     for line in times:
         _fields(rf"cpu: {_NUMBER} elapsed: {_NUMBER} virtual: {_NUMBER}M task sum: [0-9]+", line)
     # Timing and task counters can be nonzero on a clean design.
-    _require(
-        not any(
-            _ABNORMAL.search(line)
-            or re.match(
-                r"(?i)^(?:total (?:errors?|violations?)|(?:real|flat) error count"
-                r"|compare errors)\b",
-                line,
-            )
-            for line in lines
-        )
-    )
+    _require(not any(_ABNORMAL.search(line) for line in lines))
+    _check_diagnostics(lines)
 
 
 def _drc_counts(ctx: AssuraReportContext, lines: list[str]) -> list[tuple[AssuraRuleLayer, str]]:
@@ -226,12 +227,8 @@ def _drc_counts(ctx: AssuraReportContext, lines: list[str]) -> list[tuple[Assura
     total = _position(lines, r"(?i)Total errors\b.*")
     finish = _position(lines, r"Finished creating Error Database.*")
     _require(executed < engine < begin < header < total < finish < end)
-    _require(
-        not any(
-            re.match(r"\( *[0-9]+\) |Compare errors", s)
-            for s in lines[:header] + lines[total + 1 :]
-        )
-    )
+    _check_diagnostics(lines, total)
+    _require(not any(re.match(r"\( *[0-9]+\) ", s) for s in lines[:header] + lines[total + 1 :]))
     flat, real = _fields(r"Total errors: ([0-9]+) ([0-9]+)", lines[total])
     rows = lines[header + 1 : total]
     _require(bool(rows) and all(_SEPARATOR.fullmatch(row) for row in (rows[0], rows[-1])))
@@ -372,6 +369,7 @@ def _lvs(
     phrase = "Schematic and Layout Match"
     result = _position(output, r"(?:Schematic and Layout Match|Compare errors.*)")
     _require(result == top + 1)
+    _check_diagnostics(output, total, result)
     _require(_csm_columns(summary[0]) == ("Schematic", "Layout", "Status"))
     _fields("-+", summary[1])
     row = _csm_columns(summary[2])
