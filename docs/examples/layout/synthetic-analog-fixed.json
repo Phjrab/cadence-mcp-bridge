@@ -1,0 +1,373 @@
+{
+  "plan": {
+    "block": "capacitor_array",
+    "power": "power",
+    "ground": "ground",
+    "signal_flow": "left_to_right",
+    "routes": [
+      {
+        "object_id": "power",
+        "net": "High",
+        "current_na": 4,
+        "via_variant": null,
+        "vias": []
+      },
+      {
+        "object_id": "ground",
+        "net": "Low",
+        "current_na": 4,
+        "via_variant": null,
+        "vias": []
+      },
+      {
+        "object_id": "sense",
+        "net": "Sense",
+        "current_na": 6,
+        "via_variant": "joint",
+        "vias": [
+          "first",
+          "second"
+        ]
+      },
+      {
+        "object_id": "clk",
+        "net": "Clock",
+        "current_na": 4,
+        "via_variant": null,
+        "vias": []
+      },
+      {
+        "object_id": "contact",
+        "net": "Sense",
+        "current_na": 6,
+        "via_variant": null,
+        "vias": []
+      }
+    ],
+    "matching": [
+      {
+        "group": "units",
+        "left": [
+          "a1",
+          "a2"
+        ],
+        "right": [
+          "b1",
+          "b2"
+        ],
+        "axis_x": 0,
+        "orientation": "R0",
+        "dummies": [
+          "d1",
+          "d2"
+        ],
+        "common_centroid": true
+      }
+    ],
+    "sensitive_nets": [
+      "Sense"
+    ],
+    "clock_nets": [
+      "Clock"
+    ],
+    "pins": [
+      {
+        "name": "Sense",
+        "layer": "East",
+        "at": [
+          -32,
+          60
+        ],
+        "role": "other"
+      }
+    ],
+    "bodies": []
+  },
+  "limits": {
+    "provenance": "synthetic_placeholder",
+    "rule_pack_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "metals": [
+      {
+        "layer": "East",
+        "direction": "horizontal",
+        "nanoamps_per_dbu": 1,
+        "minimum_width": 2
+      },
+      {
+        "layer": "North",
+        "direction": "vertical",
+        "nanoamps_per_dbu": 1,
+        "minimum_width": 2
+      }
+    ],
+    "cuts": [
+      {
+        "variant": "joint",
+        "nanoamps_per_via": 3
+      }
+    ],
+    "symmetry_dbu": 0,
+    "centroid_dbu": 0,
+    "sensitive_length_dbu": 74,
+    "clock_clearance_dbu": 8,
+    "tap_distance_dbu": 6,
+    "guard_required": false
+  },
+  "catalog": {
+    "dbu_per_um": 100,
+    "grid": 1,
+    "layers": [
+      {
+        "layer": "East",
+        "purpose": "draw",
+        "label_purpose": "pin",
+        "minimum_width": 2
+      },
+      {
+        "layer": "North",
+        "purpose": "draw",
+        "label_purpose": "pin",
+        "minimum_width": 2
+      }
+    ],
+    "pins": [
+      "Sense"
+    ],
+    "vias": [
+      {
+        "variant": "joint",
+        "definition": "Link",
+        "lower": "East",
+        "upper": "North",
+        "box": [
+          -1,
+          -1,
+          1,
+          1
+        ]
+      }
+    ],
+    "devices": [
+      {
+        "variant": "a1",
+        "instance": "A1",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      },
+      {
+        "variant": "a2",
+        "instance": "A2",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      },
+      {
+        "variant": "b1",
+        "instance": "B1",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      },
+      {
+        "variant": "b2",
+        "instance": "B2",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      },
+      {
+        "variant": "d1",
+        "instance": "D1",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      },
+      {
+        "variant": "d2",
+        "instance": "D2",
+        "box": [
+          -6,
+          -6,
+          6,
+          6
+        ],
+        "cdf": null
+      }
+    ]
+  },
+  "layout": {
+    "objects": [
+      {
+        "kind": "device",
+        "object_id": "a1",
+        "variant": "a1",
+        "at": [
+          -10,
+          20
+        ]
+      },
+      {
+        "kind": "device",
+        "object_id": "a2",
+        "variant": "a2",
+        "at": [
+          10,
+          40
+        ]
+      },
+      {
+        "kind": "device",
+        "object_id": "b1",
+        "variant": "b1",
+        "at": [
+          10,
+          20
+        ]
+      },
+      {
+        "kind": "device",
+        "object_id": "b2",
+        "variant": "b2",
+        "at": [
+          -10,
+          40
+        ]
+      },
+      {
+        "kind": "path",
+        "object_id": "clk",
+        "layer": "East",
+        "width": 4,
+        "points": [
+          [
+            -32,
+            76
+          ],
+          [
+            32,
+            76
+          ]
+        ]
+      },
+      {
+        "kind": "rect",
+        "object_id": "contact",
+        "layer": "North",
+        "box": [
+          -34,
+          55,
+          -26,
+          64
+        ]
+      },
+      {
+        "kind": "device",
+        "object_id": "d1",
+        "variant": "d1",
+        "at": [
+          -30,
+          20
+        ]
+      },
+      {
+        "kind": "device",
+        "object_id": "d2",
+        "variant": "d2",
+        "at": [
+          30,
+          20
+        ]
+      },
+      {
+        "kind": "via",
+        "object_id": "first",
+        "variant": "joint",
+        "at": [
+          -31,
+          60
+        ]
+      },
+      {
+        "kind": "rect",
+        "object_id": "ground",
+        "layer": "East",
+        "box": [
+          -50,
+          -2,
+          50,
+          4
+        ]
+      },
+      {
+        "kind": "label",
+        "object_id": "port",
+        "layer": "East",
+        "name": "Sense",
+        "at": [
+          -32,
+          60
+        ]
+      },
+      {
+        "kind": "rect",
+        "object_id": "power",
+        "layer": "East",
+        "box": [
+          -50,
+          88,
+          50,
+          94
+        ]
+      },
+      {
+        "kind": "via",
+        "object_id": "second",
+        "variant": "joint",
+        "at": [
+          -28,
+          60
+        ]
+      },
+      {
+        "kind": "path",
+        "object_id": "sense",
+        "layer": "East",
+        "width": 6,
+        "points": [
+          [
+            -32,
+            60
+          ],
+          [
+            32,
+            60
+          ]
+        ]
+      }
+    ]
+  },
+  "measured_orientations": {
+    "b1": "R0"
+  }
+}
