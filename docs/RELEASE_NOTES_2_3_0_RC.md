@@ -1,6 +1,8 @@
-# 2.3.0rc2 · layout repair preview
+# 2.3.0rc3 · layout repair preview
 
-This candidate supersedes the first rehearsal build. The guest copy and verification transports now cap the remaining timeout at the original limit even when two clock readings fall on the same tick. The transport still rejects expired work.
+The [read-only storage check](LAYOUT_OCCUPANCY.md) requires two matching observations of both job trees, independent library measurements and the active reservation ledger before native repair. A survey cannot authorize work or replace a refusal by the installed worker.
+
+This build retains the previous timeout fix. The guest copy and verification transports now cap the remaining timeout at the original limit even when two clock readings fall on the same tick. The transport still rejects expired work.
 
 **Unpublished review candidate. Native qualification is pending.** The version is applied in an isolated build tree. The checkout retains its published version declarations until the release decision. Do not tag or publish this candidate.
 

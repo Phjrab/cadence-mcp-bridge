@@ -28,7 +28,7 @@ from typing import Any, cast
 from unittest.mock import MagicMock
 
 # Each transition starts at the exact published wheel and runtime lock.
-REPAIR_CANDIDATE = "2.3.0rc2"
+REPAIR_CANDIDATE = "2.3.0rc3"
 PUBLISHED_PINS = {
     ("2.0.0", "2.1.0"): (
         "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c",
