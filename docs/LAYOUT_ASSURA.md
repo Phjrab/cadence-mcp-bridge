@@ -58,6 +58,10 @@ timeout, unexpected output, changed evidence or exceeded quota.
 
 ## Qualify an exporter
 
+The [paired text reader](LAYOUT_ASSURA_REPORTS.md) can normalize a narrow
+dialect when a trusted adapter has retained the required process streams
+and report files. It leaves the worker and admission contracts unchanged.
+
 When no earlier reports are available, [collect three controlled copies](LAYOUT_ASSURA_CONTROLS.md)
 through an independently reviewed reference route. Compare the candidate
 offline against the original paired files before relying on its output.
