@@ -39,13 +39,14 @@ Block = Literal["inverter", "transmission_gate", "comparator", "ota", "capacitor
 class Metal(VariableModel):
     layer: BindingName
     direction: Axis
-    nanoamps_per_dbu: PositiveDBU
+    nanoamps_per_dbu: PositiveDBU | Literal["UNVERIFIED"]
     minimum_width: PositiveDBU
 
 
 class Cut(VariableModel):
     variant: LogicalId
-    nanoamps_per_via: PositiveDBU
+    nanoamps_per_via: PositiveDBU | Literal["UNVERIFIED"]
+    minimum_vias: PositiveDBU
 
 
 class Limits(VariableModel):
@@ -55,10 +56,10 @@ class Limits(VariableModel):
     rule_pack_sha256: Digest
     metals: Annotated[tuple[Metal, ...], Field(min_length=1, max_length=32)]
     cuts: Annotated[tuple[Cut, ...], Field(max_length=128)]
-    symmetry_dbu: Count
-    centroid_dbu: Count
-    sensitive_length_dbu: PositiveDBU
-    clock_clearance_dbu: PositiveDBU
+    symmetry_dbu: Count | None
+    centroid_dbu: Count | None
+    sensitive_length_dbu: PositiveDBU | None
+    clock_clearance_dbu: PositiveDBU | None
     tap_distance_dbu: PositiveDBU
     guard_required: bool
 
@@ -76,7 +77,7 @@ class Limits(VariableModel):
 class Route(VariableModel):
     object_id: LogicalId
     net: BindingName
-    current_na: Count
+    current_na: Count | Literal["UNVERIFIED"]
     via_variant: LogicalId | None
     vias: IDs
 
@@ -129,6 +130,7 @@ class AnalogFloorplan(VariableModel):
     """Mandatory collections. An explicitly empty collection means reviewed as absent."""
 
     block: Block
+    current_policy: Literal["required", "inverter_geometry_only"] = "required"
     power: LogicalId
     ground: LogicalId
     signal_flow: Literal["left_to_right", "right_to_left"]
@@ -141,6 +143,16 @@ class AnalogFloorplan(VariableModel):
 
     @model_validator(mode="after")
     def complete(self) -> Self:
+        if self.current_policy == "inverter_geometry_only":
+            if (
+                self.block != "inverter"
+                or self.sensitive_nets
+                or self.clock_nets
+                or any(r.current_na != "UNVERIFIED" for r in self.routes)
+            ):
+                raise ValueError("analog_geometry_only_scope")
+        elif any(r.current_na == "UNVERIFIED" for r in self.routes):
+            raise ValueError("analog_current_required")
         nets = {r.net for r in self.routes}
         routes = {r.object_id: r.net for r in self.routes}
         vias = [v for r in self.routes for v in r.vias]
@@ -186,6 +198,7 @@ class Metric(VariableModel):
 
 
 class Audit(VariableModel):
+    current_capacity: Literal["UNVERIFIED", "LIMITS_EVALUATED"]
     metrics: tuple[Metric, ...]
     mandatory_failures: tuple[str, ...]
     recommendations: tuple[str, ...]
@@ -315,11 +328,13 @@ def audit(
         record("off_direction", key, wrong, required=False)
         if key in (plan.power, plan.ground):
             record("rail_direction", key, sum(int(b > 0) for a, b in lines))
-        minimum = max(
-            metal.minimum_width,
-            catalog.layer(wire.layer).minimum_width,
-            (route.current_na + metal.nanoamps_per_dbu - 1) // metal.nanoamps_per_dbu,
-        )
+        minimum = max(metal.minimum_width, catalog.layer(wire.layer).minimum_width)
+        if plan.current_policy == "required":
+            if not isinstance(route.current_na, int) or not isinstance(metal.nanoamps_per_dbu, int):
+                raise ValueError("analog_current_limit_required")
+            minimum = max(
+                minimum, (route.current_na + metal.nanoamps_per_dbu - 1) // metal.nanoamps_per_dbu
+            )
         record("width", key, widths, minimum, ">=", "DBU")
         if route.via_variant is not None:
             cut = cuts.get(route.via_variant)
@@ -346,18 +361,26 @@ def audit(
                     and any(_gap(boxes[via_id], s) == 0 for s in parts)
                 ):
                     usable.add(via.at)
-            record(
-                "vias",
-                key,
-                len(usable),
-                max(1, (route.current_na + cut.nanoamps_per_via - 1) // cut.nanoamps_per_via),
-                ">=",
-            )
+            minimum_cuts = cut.minimum_vias
+            if plan.current_policy == "required":
+                if not isinstance(route.current_na, int) or not isinstance(
+                    cut.nanoamps_per_via, int
+                ):
+                    raise ValueError("analog_via_current_limit_required")
+                minimum_cuts = max(
+                    minimum_cuts,
+                    (route.current_na + cut.nanoamps_per_via - 1) // cut.nanoamps_per_via,
+                )
+            record("vias", key, len(usable), minimum_cuts, ">=")
     for net in plan.sensitive_nets:
+        if limits.sensitive_length_dbu is None:
+            raise ValueError("analog_length_limit_required")
         record(
             "sensitive_length", net, lengths.get(net, 0), limits.sensitive_length_dbu, "<=", "DBU"
         )
         for clk in plan.clock_nets:
+            if limits.clock_clearance_dbu is None:
+                raise ValueError("analog_clearance_limit_required")
             space = min(
                 (_gap(a, b) for a in by_net.get(net, []) for b in by_net.get(clk, [])), default=0.0
             )
@@ -457,6 +480,8 @@ def audit(
         )
         record("guard_ring", key, int(not ok), required=limits.guard_required)
     for group in plan.matching:
+        if limits.symmetry_dbu is None or limits.centroid_dbu is None:
+            raise ValueError("analog_matching_limits_required")
         name = group.group
         record("missing_dummies", name, len(set(group.dummies) - devices))
         unit_ids = group.left + group.right
@@ -510,7 +535,12 @@ def audit(
         )
 
     return Audit(
-        metrics=tuple(rows), mandatory_failures=failures(True), recommendations=failures(False)
+        current_capacity="UNVERIFIED"
+        if plan.current_policy == "inverter_geometry_only"
+        else "LIMITS_EVALUATED",
+        metrics=tuple(rows),
+        mandatory_failures=failures(True),
+        recommendations=failures(False),
     )
 
 

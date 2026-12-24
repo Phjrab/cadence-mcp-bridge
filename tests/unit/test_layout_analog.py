@@ -108,3 +108,33 @@ def test_off_net_via_and_rails() -> None:
     assert {"rail_order/supply", "unit_lattice/units", "vias/sense"} <= set(
         report.mandatory_failures
     )
+
+
+def test_only_scoped_inverter_may_exclude_current_limits() -> None:
+    case = example(False)
+    raw = case.plan.model_dump()
+    for route in raw["routes"]:
+        route["current_na"] = "UNVERIFIED"
+    with pytest.raises(ValueError, match="current_required"):
+        AnalogFloorplan.model_validate(raw)
+    raw.update(
+        current_policy="inverter_geometry_only", matching=(), clock_nets=(), sensitive_nets=()
+    )
+    with pytest.raises(ValueError, match="geometry_only_scope"):
+        AnalogFloorplan.model_validate(raw)
+    plan = AnalogFloorplan.model_validate({**raw, "block": "inverter"})
+    metals = tuple(
+        m.model_copy(update={"minimum_width": 8, "nanoamps_per_dbu": "UNVERIFIED"})
+        for m in case.limits.metals
+    )
+    cuts = (
+        case.limits.cuts[0].model_copy(
+            update={"minimum_vias": 3, "nanoamps_per_via": "UNVERIFIED"}
+        ),
+    )
+    limits = case.limits.model_copy(update={"metals": metals, "cuts": cuts})
+    report = audit(case.layout, case.catalog, plan, limits)
+    assert report.current_capacity == "UNVERIFIED"
+    assert {"width/sense", "vias/sense"} <= set(report.mandatory_failures)
+    with pytest.raises(ValueError, match="current_limit_required"):
+        audit(case.layout, case.catalog, case.plan, limits)
