@@ -612,7 +612,10 @@ class Session:
         usage: DiskTicket | None = None
         try:
             with self.disk.claim(
-                receipt.operation_id, receipt.max_bytes, self.scope.disk_bytes
+                receipt.operation_id,
+                receipt.max_bytes,
+                self.scope.disk_bytes,
+                require_inventory=self.scope.evidence == "ASSURA",
             ) as claim:
                 usage = claim
                 self._validate()
