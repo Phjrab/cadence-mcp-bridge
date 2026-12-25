@@ -1,6 +1,6 @@
 # Experimental personal VM mode
 
-This profile is off by default. It serves one registered transmission gate, one
+This profile is off by default. It serves one registered circuit, one
 operator and one approved campaign. The normal bridge continues to use its own
 settings, tool list and protection requirements. The personal server has a
 separate process, private directory, journal and installation. Do not use this
@@ -55,7 +55,7 @@ The local JSON object must have exactly the fields of
 | `max_revisions`, `max_checks`, `max_edits` | All saved copies, all verification starts including repeats, and repairs per case |
 | `seconds`, `check_seconds` | Non-renewing wall time from first submission and engine time per verification |
 | `max_bytes` | Cumulative storage ceiling including previous retained work |
-| `controls` | `none` for ordinary operation or `blind_and_limit` for approved negative controls |
+| `controls` | `none` for ordinary operation or one of the specific local controls below |
 | `current_capacity` | Only `UNVERIFIED` is supported |
 
 The adapter exports two functions.
@@ -113,28 +113,121 @@ Replay of the same request returns its status. Stale targets and conflicting
 IDs are refused. Inspect after every result. A pending intent without a receipt
 requires operator reconciliation. Do not start a replacement job.
 
-Placement uses an empty layout, fixed device dimensions, R0 and MY placement,
-real terminal figures and labels. The reopened inventory must agree with the
-plan. Mandatory checks cover rail position, well and body contacts, signal and
-control separation, route length, width, spacing, area and connectivity.
-The two signal wires stay straight with the minimum supported span. DRC runs
-before LVS and again after every edit. Both must pass twice on the same
-revision and mandatory findings must be empty for qualification.
+Placement starts from an empty view with fixed dimensions, R0 or MY placement,
+terminal figures and labels. A new process must reopen the complete saved
+inventory. Run DRC again after every edit. Only a clean DRC permits LVS.
+After an initial match, both checks must pass again on that same revision.
+Unresolved mandatory findings prevent qualification.
 
-For controls the journal commits two independent random seeds before placement.
-Each control starts from the qualified first revision. It introduces a spacing
-defect and a disconnected control wire, which may produce a terminal-area
-marker. An isolated solver receives only current anonymous geometry, schematic
-connectivity, reviewed rule inputs and current findings. Each proposal changes
-one rectangular edge. A new marker, pin or mandatory failure, a non-decreasing
-finding set, a changed final result, persistent findings or a spent limit
-stops progress. Keep the rejected trial and the previous accepted copy.
-The last negative control permits one repair followed by measurement. An
-`edit_limit` stop with a residual finding is a successful stop test and a
-failing layout. Never mark it clean.
+## Source registration and supported circuits
 
-The [paired reader](LAYOUT_ASSURA_REPORTS.md) documents the offline grammar.
-The personal reader also checks repeated rows and supported reflected device
-terminals. Its LVS repair input is restricted to a supported named unbound
-pin. Other mismatch forms stop for review. Review the
-[candidate scope](RELEASE_NOTES_2_3_0_RC.md) before use.
+Start with the [installable offline example](../examples/personal_vm/README.md).
+It builds an independent toy adapter, writes a disabled registration and
+returns synthetic report pairs. A real operator supplies the machine-specific
+transport, fixed worker and trusted schematic export. Do not use the example
+as a native worker.
+
+The registered `site()` mapping selects the circuit profile. When it contains
+`schematic`, [the router](../src/cadence_mcp_bridge/personal_routing.py)
+reads a normalized, fingerprinted schematic snapshot. Export that snapshot
+from the same source view checked before and after each action. Resolve each
+instantiated master's parameters and terminal geometry under the approved
+technology. Keep the observations and their provenance locally. An arbitrary
+netlist or a path from the MCP client cannot select a circuit.
+
+| Registration | Expected contents |
+| --- | --- |
+| `schematic` | Matching source digest, a device map, named external ports with directions, and explicit power and ground names |
+| Each device | NMOS or PMOS kind, master, fixed typed parameters and orientation, D/G/S/B net names, measured bounds and a rectangular first-metal contact per terminal |
+| `geometry` | Technology binding, units, approved rule pack, default via definition and integer rule data |
+| `geometry.rules` | Grid, device separation, width, gap and area for both planes, square cut, symmetric enclosure and cut gap for the via |
+| `reports` | Top names, source and pack digests, units, device parameters, row count and reviewed rule-to-layer rows |
+
+One to eight flat, four-terminal MOS devices are supported. Device count,
+unsupported device type, missing contacts, inconsistent body rails, unbound
+ports, dangling internal nets and impossible pin escapes have distinct stop
+reasons. Refer to the `routing_*` reasons in the router. An unsupported
+source is rejected before the first write. Hierarchy, arbitrary PCells,
+asymmetric via definitions, other routing layers, passive devices and
+matching constraints are outside this profile. Inputs describe the measured
+contact obstacles. Native DRC is still required for internal device geometry,
+wells, spacing exceptions and other kit-specific requirements.
+
+The router gives each terminal a first-metal escape with bounded side and
+bottom detours. It assigns a second-metal track to each net with the two
+supply tracks at the extremes. An internal net does not become a port. The
+[OA writer and reader](../src/cadence_mcp_bridge/personal_oa.py) check
+the named devices, transforms, terminal locations, pin shapes, labels,
+metal rectangles and default R0 vias including their origin and footprint.
+These checks are synthetic until qualified on each installation.
+
+Without a `schematic` map the earlier registered transmission-gate geometry
+continues to use the single-plane planner and solver. That profile also
+checks the well, body contacts, outer rails and separation and span of
+signal and control wiring. Use a fresh registration for the new rule mapping.
+Keep existing campaign history intact.
+
+## Rule identity stays local
+
+Put `rule_bindings` in the local site registration or supply the same array
+as `rule-bindings.json` beside the settings file. Supply exactly one source.
+Include the resulting array in the canonical site hash. Recheck it before
+and after every dispatch. The following names are fictional.
+
+```json
+[
+  {"name":"ToyClearance","layer":"Metal1","kind":"spacing"},
+  {"name":"ToyFootprint","layer":"Metal1","kind":"area"},
+  {"name":"ToyBreadth","layer":"Metal1","kind":"width"},
+  {"name":"ToyUpperGap","layer":"Metal2","kind":"spacing"},
+  {"name":"ToyOverlap","layer":"Via","kind":"enclosure"}
+]
+```
+
+Each local (name, layer) pair must occur exactly once and agree with
+`reports.rule_layers`. Kinds are `spacing`, `area`, `width`, `via_spacing`,
+`enclosure`, `short` and `open`. The solver sees only a semantic kind, layer
+and box for each marker. Unregistered findings stop the job. Original
+identifiers remain in the private inspection results for operator review.
+
+## Repair and controls
+
+The [isolated solver](../src/cadence_mcp_bridge/personal_multilayer.py)
+reconstructs connectivity from anonymous rectangles and via locations,
+with device contacts and ports as anchors. It measures same-plane union
+area, gaps, width, via separation, landing coverage, shorts and opens.
+It can adjust a rectangle, remove a bridge, move or remove a via, or add
+a missing via at a supported same-net crossing. The only inputs are the
+current readback, terminal and port connectivity, reviewed geometry rules
+and current findings. The initial plan, previous layouts, injection
+locations, seeds and net tags on wires remain outside the solver.
+
+Only a strictly improving proposal with no new mandatory deficit may
+produce a trial. The actual DRC marker multiset must shrink without new
+markers. For an LVS edit, DRC must stay clean and the named pin errors
+must strictly decrease. Preserve the rejected trial and the last accepted
+revision. Stop on a regression, unsupported report, inconsistent final
+check, repeated finding or spent budget.
+
+Control selection belongs to the local grant. Ordinary campaigns use
+`none`. Controls start from the qualified first copy. Seeds and the solver
+digest are recorded before the first action. Do not redraw a failed case.
+
+| Opt-in control | Two-plane exercise |
+| --- | --- |
+| `metal_gap` | Protrusion near the adjacent second-metal track |
+| `via_shift` | Displaced cut with incomplete landing coverage |
+| `short_bridge` | A bridge between tracks, requiring a registered marker or supported LVS evidence |
+| `metal_open` or `via_open` | A broken track or missing via, requiring clean DRC followed by a named LVS mismatch |
+| `blind_and_limit` | Two narrow extensions, then a separate trial limited to one edit |
+
+The older single-plane `blind_and_limit` control uses a spacing defect and
+a disconnected control wire. An `edit_limit` stop with residual findings
+is a successful stopping test and a failed layout.
+
+The [paired reader](LAYOUT_ASSURA_REPORTS.md) also supports repeated flat
+markers and selected reflected-device coordinates. A named schematic-side
+unbound pin must agree with measured connectivity to trigger an LVS-only
+repair. Unsupported net/device grammars, ambiguous input or a missing
+report stop the campaign. Prior single-plane VM trials do not qualify this
+new profile.

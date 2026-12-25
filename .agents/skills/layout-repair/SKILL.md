@@ -1,6 +1,6 @@
 ---
 name: layout-repair
-description: Run an approved experimental single-user VM transmission-gate campaign through the six cadence_personal MCP tools. Use for copy-only placement, Assura checks, bounded repair or an authorized stopping control.
+description: Run an approved experimental single-user VM MOS layout campaign through the six cadence_personal MCP tools. Use for copy-only placement, Assura checks, bounded repair or an authorized stopping control.
 ---
 
 Read [setup and limits](../../../docs/PERSONAL_VM.md). Use this skill only in a
@@ -9,7 +9,7 @@ registration and all evidence private.
 
 1. Call `cadence_personal_inspect`. Match the source, maximum revisions, checks,
    time, disk, repair limit and controls to the user's grant. Check that the
-   user accepted unverified current capacity. Resolve missing design inputs
+   user accepted unverified current capacity. Require a fingerprinted source snapshot, local rule bindings and reviewed via geometry for two-plane work. Resolve missing design inputs
    with the user. Never infer a process value.
 2. Reconcile the last operation with `cadence_personal_status` and
    `cadence_personal_result`. Wait for a pending operation. Stop on unresolved

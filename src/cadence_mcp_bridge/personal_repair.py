@@ -11,6 +11,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
+from cadence_mcp_bridge import personal_planes as planes
 from cadence_mcp_bridge.personal_bindings import semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
@@ -22,12 +23,16 @@ from cadence_mcp_bridge.personal_registration import (
 )
 
 
-def engine() -> Path:
+def engine(site: Data | None = None) -> Path:
+    if site is not None and "schematic" in site:
+        return Path(__file__).with_name("personal_multilayer.py")
     return Path(__file__).with_name("personal_solver.py")
 
 
 def control(site: Data, clean: Data, seed: str) -> Data:
     """Generate two independently located errors, without selecting on outcome."""
+    if "schematic" in site:
+        return planes.control(site, clean, seed)
     z = deepcopy(clean)
     geo = site["geometry"]
     roles = geo["roles"]
@@ -67,24 +72,28 @@ def proposal(site: Data, item: Data, pin: str) -> tuple[Data, Data]:
     """Use a fresh isolated interpreter with only the anonymous observation on stdin."""
     geometry = site["geometry"]
     report = item["drc"]
-    request = {
+    request: Data = {
         "layout": item["observed"],
-        "schematic": {
+        "schematic": planes.schematic(site)
+        if "schematic" in site
+        else {
             "terminals": geometry["terminals"],
             "ports": {k: k for k in geometry["ports"]},
         },
-        "rules": {key: geometry["rules"][key] for key in ("width", "grid", "area", "gap")},
+        "rules": planes.rules(site)
+        if "schematic" in site
+        else {key: geometry["rules"][key] for key in ("width", "grid", "area", "gap")},
         "result": {
             "drc": semantic_markers(site, report),
             "lvs": None if report["total"] else {"unbound_pins": item["lvs"]["unbound_pins"]},
         },
     }
     payload = encode(request)
-    require(digest(read_local(engine())) == pin, "solver_changed")
+    require(digest(read_local(engine(site))) == pin, "solver_changed")
     with tempfile.TemporaryDirectory() as wd:
         # Neither the installed site package nor the working tree is importable.
         child = subprocess.run(
-            [sys.executable, "-I", "-B", "-S", str(engine())],
+            [sys.executable, "-I", "-B", "-S", str(engine(site))],
             input=payload,
             capture_output=True,
             shell=False,
@@ -96,13 +105,16 @@ def proposal(site: Data, item: Data, pin: str) -> tuple[Data, Data]:
         child.returncode == 0
         and not child.stderr
         and len(child.stdout) <= 4096
-        and digest(read_local(engine())) == pin,
+        and digest(read_local(engine(site))) == pin,
         "unsupported_repair",
     )
     answer = json.loads(child.stdout)
     require(answer["input"] == digest(payload), "proposal_mismatch")
     edit = answer["edit"]
     z = deepcopy(item["plan"])
+    if "schematic" in site:
+        planes.apply(site, z, edit)
+        return z, dict(input=request, input_sha256=sha(request), solver_sha256=pin, edit=edit)
     (wire,) = [w for w in z["wires"] if w["box"] == edit["old"]]
     require(sum(a != b for a, b in zip(edit["old"], edit["new"], strict=True)) == 1, "invalid_edit")
     wire["box"] = edit["new"]

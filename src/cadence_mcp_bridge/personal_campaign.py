@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from cadence_mcp_bridge import personal_geometry as geometry
-from cadence_mcp_bridge import personal_reports
+from cadence_mcp_bridge import personal_oa, personal_planes, personal_reports, personal_routing
 from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
@@ -79,6 +79,11 @@ class Campaign:
     def __init__(self, base: Path, grant: Grant, site: Data, execute: Driver) -> None:
         _scope(site, grant)
         self.site = deepcopy(site)
+        self.multi = "schematic" in site
+        require(
+            self.multi or grant.controls not in personal_planes.SINGLE_CONTROLS, "control_profile"
+        )
+        self.audit = personal_planes.audit if self.multi else geometry.audit
         self.grant = grant
         self.execute = execute
         self.folder = base / grant.campaign
@@ -93,7 +98,7 @@ class Campaign:
                 self.folder / "enrollment.json",
                 dict(
                     scope=self.token,
-                    solver=digest(read_local(engine())),
+                    solver=digest(read_local(engine(site))),
                     seeds=[secrets.token_hex(16), secrets.token_hex(16)],
                 ),
             )
@@ -253,19 +258,31 @@ class Campaign:
         require(len(items) < self.grant.max_revisions, "revision_limit")
         parent = None
         if phase == "place":
-            z = geometry.plan(self.site)
-            require(not geometry.audit(self.site, z), "initial_analog")
+            z = personal_routing.plan(self.site) if self.multi else geometry.plan(self.site)
+            flags = self.audit(self.site, z)
+            require(
+                not flags,
+                "initial_" + flags[0].split(":")[0] if flags and self.multi else "initial_analog",
+            )
         elif phase in ("blind", "limit"):
             require(
-                self.grant.controls == "blind_and_limit"
+                self.grant.controls != "none"
+                and (phase == "blind" or self.grant.controls == "blind_and_limit")
                 and items[0].get("qualified")
                 and items[-1].get("qualified"),
                 "control_not_authorized",
             )
             parent = 1
             s.update(case=phase, edits=0, accepted=1)
-            z = control(self.site, items[0]["plan"], self.enrolled["seeds"][int(phase == "limit")])
-            require(len(geometry.audit(self.site, z)) == 2, "control_unverified")
+            if self.grant.controls in personal_planes.SINGLE_CONTROLS:
+                z = personal_planes.single_control(
+                    self.site, items[0]["plan"], self.enrolled["seeds"][0], self.grant.controls
+                )
+            else:
+                z = control(
+                    self.site, items[0]["plan"], self.enrolled["seeds"][int(phase == "limit")]
+                )
+                require(len(self.audit(self.site, z)) == 2, "control_unverified")
         else:
             require(phase == "repair" and s["edits"] < self._limit(s), "edit_limit")
             parent = len(items)
@@ -273,7 +290,7 @@ class Campaign:
             z, decision = proposal(self.site, previous, self.enrolled["solver"])
             reserve(p.with_suffix(".proposal"), decision)
             before = set(previous["flags"])
-            require(set(geometry.audit(self.site, z)) <= before, "mandatory_regression")
+            require(set(self.audit(self.site, z)) <= before, "mandatory_regression")
             s["edits"] += 1
         revision = len(items) + 1
         item = dict(
@@ -281,7 +298,7 @@ class Campaign:
             case=s["case"],
             origin=phase,
             parent=parent,
-            flags=geometry.audit(self.site, z),
+            flags=self.audit(self.site, z),
             plan=z,
         )
         items.append(item)
@@ -294,7 +311,7 @@ class Campaign:
         self._time(s)
         require(
             sha(self.site) == self.grant.site_sha256
-            and digest(read_local(engine())) == self.enrolled["solver"],
+            and digest(read_local(engine(self.site))) == self.enrolled["solver"],
             "binding_changed",
         )
         phase = s["phase"]
@@ -307,7 +324,8 @@ class Campaign:
             s["checks"] += 1
         rev = item["revision"]
         z = item["plan"]
-        create, reopen, expected = geometry.render(self.site, z, rev)
+        oa = personal_oa if self.multi else geometry
+        create, reopen, expected = oa.render(self.site, z, rev)
         drc_key = "repeat-drc" if kind == "repeat-lvs" else "drc"
         if kind.endswith("lvs"):
             require(
@@ -353,12 +371,16 @@ class Campaign:
             evidence_sha256=sha(observation),
         )
         if kind == "oa":
-            physical = geometry.observe(self.site, g)
+            physical = oa.observe(self.site, g)
             rows = sorted(g["reopen-clean"]["lines"][1:-1])
             require(
                 rows == sorted(expected) == sorted(g["create-clean"]["lines"][1:-1])
-                and geometry.audit(self.site, z) == item["flags"]
-                and physical["conductors"] == sorted(w["box"] for w in z["wires"]),
+                and self.audit(self.site, z) == item["flags"]
+                and (
+                    physical == personal_planes.inventory(z)
+                    if self.multi
+                    else physical["conductors"] == sorted(w["box"] for w in z["wires"])
+                ),
                 "reopen_mismatch",
             )
             item.update(layout=_pin(g["readback_layout_sha256"]), observed=physical)
@@ -394,7 +416,10 @@ class Campaign:
                 "incomplete_report",
             )
             semantic_markers(self.site, report)
-            related(report, z, self.site["geometry"]["rules"]["width"])
+            if self.multi:
+                personal_planes.related(report, z, self.site)
+            else:
+                related(report, z, self.site["geometry"]["rules"]["width"])
             item[kind] = report
             result.update(
                 report=report,
@@ -497,9 +522,21 @@ class Campaign:
                 if not accept(prev["drc"], item["drc"], prev["flags"], item["flags"], **args):
                     self._stop(s, "rejected_regression")
                     return
-        if kind == "drc" and item["origin"] in ("limit", "blind") and report["total"] != 2:
-            self._stop(s, "unexpected_control")
-            return
+        if item["origin"] in ("limit", "blind"):
+            mode = self.grant.controls
+            unexpected = False
+            if kind == "drc":
+                if mode == "blind_and_limit":
+                    unexpected = report["total"] != 2
+                elif mode in ("metal_open", "via_open"):
+                    unexpected = bool(report["total"])
+                elif mode != "short_bridge":
+                    unexpected = not report["total"]
+            if kind == "lvs" and not report["total"]:
+                unexpected = True
+            if unexpected:
+                self._stop(s, "unexpected_control")
+                return
         if report["total"]:
             s["accepted"] = item["revision"]
             recent = [r[kind] for r in s["items"] if r["case"] == s["case"] and kind in r][-3:]
@@ -531,5 +568,10 @@ class Campaign:
         s["phase"] = (
             {"baseline": "blind", "blind": "limit"}.get(s["case"], "complete")
             if self.grant.controls == "blind_and_limit"
-            else "complete"
+            else (
+                "blind"
+                if self.grant.controls in personal_planes.SINGLE_CONTROLS
+                and s["case"] == "baseline"
+                else "complete"
+            )
         )
