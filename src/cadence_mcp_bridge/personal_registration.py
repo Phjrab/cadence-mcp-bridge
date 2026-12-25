@@ -127,14 +127,26 @@ def load_site(settings: Path) -> tuple[Grant, Data, Driver]:
     verify()
     module = importlib.import_module("cadence_personal_site")
     require(module.__file__ == str(origin), "adapter_changed")
-    site = module.site()
-    require(type(site) is dict and sha(site) == grant.site_sha256, "site_changed")
+
+    def registered_site() -> Data:
+        site = module.site()
+        require(type(site) is dict, "site_changed")
+        # The fixed sibling file is joined to the signed-off site before hashing.
+        rules_path = settings.with_name("rule-bindings.json")
+        if rules_path.exists():
+            require("rule_bindings" not in site, "ambiguous_registration")
+            site = dict(site, rule_bindings=json.loads(read_local(rules_path, 1 << 20)))
+        require(sha(site) == grant.site_sha256, "site_changed")
+        return dict(site)
+
+    site = registered_site()
 
     def execute(request: Data) -> Data:
         verify()
-        require(sha(module.site()) == grant.site_sha256, "site_changed")
+        registered_site()
         response = module.execute(request)
         verify()
+        registered_site()
         require(type(response) is dict, "adapter_failed")
         return dict(response)
 

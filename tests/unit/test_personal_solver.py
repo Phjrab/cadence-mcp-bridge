@@ -10,8 +10,8 @@ from cadence_mcp_bridge.personal_solver import Shape, accept, calculate, measure
 R = dict(grid=2, width=4, gap=6, area=32)
 
 
-def marker(box: Any, rule: Any = "SP.1.1") -> Any:
-    return dict(layer="Metal1", rule="METAL1." + rule, box=list(box))
+def marker(box: Any, rule: Any = "spacing") -> Any:
+    return dict(layer="Metal1", rule=rule, box=list(box))
 
 
 def doc(wires: Any, terminals: Any, markers: Any) -> Any:
@@ -75,7 +75,7 @@ class Cases(unittest.TestCase):
                     if box(2, y, end, y + 4) in wires or box(2, y, 38, y + 4) in wires:
                         out.append(marker(box(0, y, 2, y + 4)))
                 if box(6, 0, 38, 4) not in wires and box(2, 0, 38, 4) not in wires:
-                    out.append(marker(box(36, 0, 40, 4), "A.1"))
+                    out.append(marker(box(36, 0, 40, 4), "area"))
                 rng.shuffle(out)
                 return out
 
@@ -95,7 +95,7 @@ class Cases(unittest.TestCase):
         d = doc(
             [[0, 0, 14, 4]],
             dict(c_0=[0, 0, 4, 4], c_1=[16, 0, 20, 4]),
-            [marker([14, 0, 16, 4]), marker([16, 0, 20, 4], "A.1")],
+            [marker([14, 0, 16, 4]), marker([16, 0, 20, 4], "area")],
         )
         self.assertEqual(calculate(d)["new"], (0, 0, 18, 4))
 
@@ -103,7 +103,7 @@ class Cases(unittest.TestCase):
         d = doc(
             [[0, 0, 14, 4]],
             dict(c_0=[0, 0, 4, 4], c_1=[48, 0, 52, 4], b=[22, 0, 30, 4]),
-            [marker([48, 0, 52, 4], "A.1")],
+            [marker([48, 0, 52, 4], "area")],
         )
         with self.assertRaises(ValueError):
             calculate(d)
