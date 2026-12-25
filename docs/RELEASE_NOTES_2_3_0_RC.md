@@ -1,6 +1,11 @@
 # 2.3.0 release candidate notes
 
-**Review draft · experimental personal VM mode · disabled by default**
+**On hold · experimental personal VM mode · disabled by default**
+
+The current review branch extends the earlier single-layer candidate.
+Registered multi-device placement, two-layer routing, vias and the expanded
+repair logic have synthetic coverage only. They require a fresh site
+registration and separate native qualification before release.
 
 The ordinary bridge keeps its existing commands, settings and isolation
 requirements. A separate [personal VM profile](PERSONAL_VM.md) exposes six

@@ -64,9 +64,9 @@ The candidate CLI and MCP server include these workflows:
   verified connection edits and the scope of the check.
   [Layout MCP and CLI](docs/LAYOUT_MCP_CLI.md) · [Acceptance record](docs/LAYOUT_EDIT_ACCEPTANCE.md)
 - **Experimental personal VM mode (off by default).** A separate, locally enabled
-  MCP profile can place and check a registered transmission gate on fresh copies.
+  MCP profile can place and check a registered MOS circuit on fresh copies.
   It needs an operator-installed site adapter. [Setup and limits](docs/PERSONAL_VM.md)
-  · [Candidate notes](docs/RELEASE_NOTES_2_3_0_RC.md)
+  · [Synthetic site adapter](examples/personal_vm/README.md)
 
 ## Supported environment
 

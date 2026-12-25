@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cadence-personal-site-example"
+version = "0.1.0"
+description = "Synthetic, offline personal VM adapter for a dedicated example environment"
+requires-python = ">=3.12,<3.14"
+dependencies = ["cadence-mcp-bridge"]
+
+[tool.hatch.build.targets.wheel]
+include = ["/cadence_personal_site.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/cadence_personal_site.py", "/pyproject.toml", "/README.md"]

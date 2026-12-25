@@ -83,7 +83,15 @@ class Grant(BaseModel):
     seconds: int = Field(gt=0, le=86400)
     check_seconds: int = Field(ge=120, le=300)
     max_edits: int = Field(gt=0, le=128)
-    controls: Literal["none", "blind_and_limit"]
+    controls: Literal[
+        "none",
+        "blind_and_limit",
+        "via_open",
+        "metal_open",
+        "short_bridge",
+        "via_shift",
+        "metal_gap",
+    ]
     current_capacity: Literal["UNVERIFIED"]
 
 

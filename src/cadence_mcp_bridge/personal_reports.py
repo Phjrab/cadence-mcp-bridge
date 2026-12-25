@@ -200,7 +200,13 @@ def _terminal(cfg: _Site, rows: list[list[str]], block: list[str], layer: str, w
 
 
 def _markers(
-    cfg: _Site, tag: str, rows: list[list[str]], output: list[str], errors: list[str]
+    cfg: _Site,
+    tag: str,
+    rows: list[list[str]],
+    output: list[str],
+    errors: list[str],
+    *,
+    multilayer: bool = False,
 ) -> list[_Record]:
     active = ar._count_rows(tag, cfg.cell, cfg.drc_rows, cfg.rule_layers, output, repeated=True)
     counts = Counter(rule.row for rule, _ in active)
@@ -223,13 +229,19 @@ def _markers(
             _require(box == _coordinate(block[9], "1 X ", cfg.dbu_per_um))
             a, b, c, d = box
             rects = (
-                _box(r[4:])
+                _box(r[-4:])
                 for r in rows
-                if r[0] == "LY06_RECT" and r[2:4] == [rule.layer, "drawing"]
+                if (r[0] == "LY06_RECT" and r[2:4] == [rule.layer, "drawing"])
+                or (
+                    multilayer
+                    and r[0] == "LY06_VIA"
+                    and len(r) == 10
+                    and rule.layer in ("Via", "Metal1", "Metal2")
+                )
             )
             _require(any(x <= c and y <= d and u >= a and v >= b for x, y, u, v in rects))
         else:
-            _require(counts[rule.row] == 1)
+            _require(counts[rule.row] == 1 and (not multilayer or rule.layer == "Metal1"))
             _terminal(cfg, rows, block, rule.layer, box)
         identity = rule.row, box
         _require(identity not in seen)
@@ -283,7 +295,10 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
             _require(
                 geometry["scale"] == cfg.dbu_per_um and geometry["rule_pack"] == cfg.pack_sha256
             )
-            _require(all(r.layer == geometry["layer"] for r in cfg.rule_layers))
+            if "schematic" in site:
+                _require(all(r.layer in ("Metal1", "Metal2", "Via") for r in cfg.rule_layers))
+            else:
+                _require(all(r.layer == geometry["layer"] for r in cfg.rule_layers))
         tag = f"{cfg.layout_prefix}{revision:02d}"
         _completed(guest, kind, tag)
         inputs = guest["registered_input"]
@@ -302,7 +317,9 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
         pins = []
         if kind == "drc":
             ar._summary(_file(guest, ".sum"))
-            markers = _markers(cfg, tag, rows, output, _file(guest, ".err"))
+            markers = _markers(
+                cfg, tag, rows, output, _file(guest, ".err"), multilayer="schematic" in site
+            )
             verdict = "VIOLATIONS" if markers else "CLEAN"
         else:
             source = f"{cfg.cell} schematic {cfg.schematic_library}"
