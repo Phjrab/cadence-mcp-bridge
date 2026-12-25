@@ -37,6 +37,15 @@ def registration(**kwargs: Any) -> tuple[Grant, Data]:
             pack_sha256=s["geometry"]["rule_pack"],
         ),
     )
+    s["rule_bindings"] = [
+        dict(name="Fictional.Clear", kind="spacing", layer="Metal1"),
+        dict(name="Fictional.Surface", kind="area", layer="Metal1"),
+        dict(name="Fictional.Breadth", kind="width", layer="Metal1"),
+    ]
+    s["reports"]["rule_layers"] = [
+        dict(rule_id=r["name"], layer=r["layer"], row=i)
+        for i, r in enumerate(s["rule_bindings"], 1)
+    ]
     options = dict(
         campaign="Audit",
         adapter_sha256="e" * 64,
@@ -139,18 +148,18 @@ def synthetic_check(site: Data, g: Data, raw: Data, kind: str, rev: int) -> Data
     markers = []
 
     def add(rule: str, b: list[int]) -> None:
-        markers.append({"rule": "METAL1." + rule, "layer": "Metal1", "box": b})
+        markers.append({"rule": rule, "layer": "Metal1", "box": b})
 
     left, bottom, right, top = wires[-2]
     if bottom - wires[0][3] < 3:
-        add("SP.1.1", [left, wires[0][3], right, bottom])
+        add("Fictional.Clear", [left, wires[0][3], right, bottom])
     if top < plan["absolute_pins"]["Low"]["Ctl"][1]:
-        add("A.1", plan["absolute_pins"]["Low"]["Ctl"])
+        add("Fictional.Surface", plan["absolute_pins"]["Low"]["Ctl"])
     left, bottom, right, top = wires[-1]
     if wires[1][1] - top < 3:
-        add("SP.1.1", [left, top, right, wires[1][1]])
+        add("Fictional.Clear", [left, top, right, wires[1][1]])
     if bottom > plan["absolute_pins"]["High"]["Ctl"][3]:
-        add("A.1", plan["absolute_pins"]["High"]["Ctl"])
+        add("Fictional.Surface", plan["absolute_pins"]["High"]["Ctl"])
     verdict = "VIOLATIONS" if markers else ("CLEAN" if kind == "drc" else "MATCH")
     return dict(
         complete=True,
@@ -199,7 +208,10 @@ async def test_sdk_three_branches(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
                 if phase == "repair":
                     request = answer["result"]["proposal"]["input"]
                     assert set(request) == {"layout", "schematic", "rules", "result"}
-                    assert all("object_ids" not in d for d in request["result"]["drc"])
+                    assert all(
+                        "object_ids" not in d and d["rule"] in {"spacing", "area"}
+                        for d in request["result"]["drc"]
+                    )
                 if phase == "drc" and answer["result"]["report"]["markers"]:
                     assert all(m["object_ids"] for m in answer["result"]["report"]["markers"])
             assert current["reason"] == "edit_limit"
@@ -329,3 +341,20 @@ def test_lost_receipt_does_not_reissue_or_advance(tmp_path: Path) -> None:
         assert not site.calls
     finally:
         restart.close()
+
+
+def test_rule_registration_is_exact_and_local() -> None:
+    from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
+
+    _, site = registration()
+    assert set(bindings(site).values()) == {"spacing", "area", "width"}
+    row = {"rule": "Fictional.Breadth", "layer": "Metal1", "box": [0, 0, 2, 2]}
+    assert semantic_markers(site, {"markers": [row]})[0]["rule"] == "width"
+    with pytest.raises(Refused, match="unregistered"):
+        semantic_markers(site, {"markers": [row | {"layer": "Metal2"}]})
+    site["rule_bindings"].append(site["rule_bindings"][0])
+    with pytest.raises(Refused, match="duplicate"):
+        bindings(site)
+    site.pop("rule_bindings")
+    with pytest.raises(Refused, match="required"):
+        bindings(site)

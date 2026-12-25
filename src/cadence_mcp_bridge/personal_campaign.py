@@ -15,6 +15,7 @@ from uuid import UUID
 
 from cadence_mcp_bridge import personal_geometry as geometry
 from cadence_mcp_bridge import personal_reports
+from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
     Driver,
@@ -49,6 +50,7 @@ def _int(value: Any) -> int:
 
 def _scope(site: Data, grant: Grant) -> None:
     require(sha(site) == grant.site_sha256, "site_changed")
+    bindings(site)
     targets = site["targets"]
     require(grant.max_revisions <= len(targets) <= 99, "destinations")
     for key in ("library", "path"):
@@ -391,6 +393,7 @@ class Campaign:
                 and report["total"] == len(report["markers"]) + len(report["unbound_pins"]),
                 "incomplete_report",
             )
+            semantic_markers(self.site, report)
             related(report, z, self.site["geometry"]["rules"]["width"])
             item[kind] = report
             result.update(

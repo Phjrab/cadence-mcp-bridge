@@ -9,7 +9,7 @@ from typing import Any
 
 from cadence_mcp_bridge.personal_solver import calculate
 
-SP, AREA = "METAL1.SP.1.1", "METAL1.A.1"
+SP, AREA = "spacing", "area"
 
 
 def sample(wires: Any, contacts: Any, labels: Any, markers: Any = (), open_pins: Any = ()) -> Any:

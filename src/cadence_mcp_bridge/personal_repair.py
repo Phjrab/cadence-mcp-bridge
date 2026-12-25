@@ -11,6 +11,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
+from cadence_mcp_bridge.personal_bindings import semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
     digest,
@@ -74,7 +75,7 @@ def proposal(site: Data, item: Data, pin: str) -> tuple[Data, Data]:
         },
         "rules": {key: geometry["rules"][key] for key in ("width", "grid", "area", "gap")},
         "result": {
-            "drc": [{k: m[k] for k in ("rule", "layer", "box")} for m in report["markers"]],
+            "drc": semantic_markers(site, report),
             "lvs": None if report["total"] else {"unbound_pins": item["lvs"]["unbound_pins"]},
         },
     }

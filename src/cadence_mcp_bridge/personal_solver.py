@@ -217,7 +217,7 @@ def calculate(d: Doc) -> dict[str, Box]:
             fields(marker, "layer rule box")
             need(marker["layer"] == view["layer"], "wrong_layer")
             box = rectangle(marker["box"])
-            if marker["rule"] == "METAL1.SP.1.1":
+            if marker["rule"] == "spacing":
                 pairs = [
                     pair
                     for pair in before.gaps
@@ -225,7 +225,7 @@ def calculate(d: Doc) -> dict[str, Box]:
                 ]
                 need(len(pairs) == 1, "unbound_or_ambiguous_spacing")
                 targets.append(("gap", pairs[0]))
-            elif marker["rule"] == "METAL1.A.1":
+            elif marker["rule"] == "area":
                 ids = {before.roots[i] for i in before.small if connected(parts[i].box, box)}
                 need(len(ids) == 1, "unbound_or_ambiguous_area")
                 targets.append(("area", tuple(ids)))
