@@ -203,6 +203,16 @@ and value. The renderer checks every master parameter and every instance
 property before saving and again after reopening. Without this field the
 original digest applies and the instance must have no separate properties.
 
+For a measured float that the usual scaled integer cannot preserve, retain
+the native 17-significant-digit observation (`%.17g`) in the parameter
+record. The operator must confirm the value and type independently. The
+renderer accepts a canonical round-trip spelling within its numeric and
+literal bounds. It emits a plain decimal float literal and checks the value
+on the master and each applicable instance property. In the saved and
+reopened records, a leading `g` identifies the round-trip text. Ordinary
+scaled integers keep their existing representation. Reject missing rows,
+changed digits, or a different type in either session.
+
 If an existing terminal has additional rectangular faces on physical
 layers outside the registered routing and cut layers, the operator can
 register them under the primitive's `nonrouting_pins`. Each entry has a
