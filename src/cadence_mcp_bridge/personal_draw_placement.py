@@ -66,7 +66,7 @@ def _placed(source: Data, pose: Data, outline: list[int], grid: int) -> _Placed:
         )
     else:
         require(source["opening"] is None and not members, "draw_guard_membership")
-    for shape in source["access"] + source["blockages"]:
+    for shape in source["access"] + source["blockages"] + source.get("terminal_metal", []):
         region = world(shape["box"])
         require(_inside(box, region), "draw_outline")
         require(opening is None or not _overlap(opening, region), "draw_guard_opening")

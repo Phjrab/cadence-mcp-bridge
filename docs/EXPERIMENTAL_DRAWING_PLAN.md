@@ -101,7 +101,7 @@ A shared corner alone cannot connect two conductors.
 The encoded plan is limited to 2 MiB, 512 placements across all roles,
 512 symmetry pairs, 2,048 routes, 4,096 segments in total, 1,024 vias and
 256 pins. Registration supports up to 2,048 nets, 128 routing layers,
-128 via templates and 8,192 terminal access and blockage boxes combined.
+128 via templates and 8,192 access, internal terminal metal and blockage boxes combined.
 
 ## Synthetic plan
 
@@ -181,10 +181,27 @@ For every child occurrence, each master terminal needs at least one routed
 access window. Windows of one terminal must all name the same parent net.
 Two different terminals may connect to a single net. Register the mapping
 per occurrence, so repeated uses of one child may have different connections.
-A reused child keeps the same local outline, contact windows and obstructions.
+A reused child keeps the same local outline, contact windows, internal terminal
+metal and obstructions.
 The renderer validates the geometry digest during registration and again
 before creating the copy. Two names for one native cell must agree on its
 revision and geometry.
+
+A child wire often continues behind its pin. Marking the entire wire as a
+blockage would obstruct the pin itself. The operator can supply a nonempty
+`terminal_metal` list on a registered child device. Each entry has exactly
+`terminal`, `layer` and a local `box`. The terminal determines the net for
+each occurrence. Use measured shapes from the qualified child revision.
+Every component must reach an actual access window for that terminal on
+the same layer by overlap or a shared edge. Keep unrelated shapes and cuts
+in `blockages`. The agent cannot supply either list in a drawing plan.
+
+The checker includes these rectangles in short, spacing, blockage and
+clock isolation checks. Separate islands on one layer must still meet
+the registered gap even when a different layer connects them. Internal
+metal cannot bridge a missing parent route, land a via, cover a parent
+pin or satisfy the parent minimum area. The renderer creates no duplicate
+metal, and the parent area metric excludes these internal rectangles.
 
 In each observation, the adapter supplies `masters[instance].connections`
 as a map from the observed child terminal name to the parent net name,
