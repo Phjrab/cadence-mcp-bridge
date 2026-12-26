@@ -13,7 +13,8 @@ from mcp.types import CallToolResult, InputRequiredResult, Tool, ToolAnnotations
 
 from cadence_mcp_bridge import __version__
 from cadence_mcp_bridge.personal_campaign import Campaign
-from cadence_mcp_bridge.personal_registration import Data, load_site
+from cadence_mcp_bridge.personal_draw_data import plan_schema, validate_plan
+from cadence_mcp_bridge.personal_registration import Data, Refused, load_site
 
 
 class PersonalServer(MCPServer):
@@ -23,6 +24,8 @@ class PersonalServer(MCPServer):
         tools = await super().list_tools()
         for tool in tools:
             tool.input_schema = {**tool.input_schema, "additionalProperties": False}
+            if tool.name in ("cadence_personal_preview", "cadence_personal_draw"):
+                tool.input_schema["properties"]["plan"] = plan_schema()
         return tools
 
     async def call_tool(
@@ -38,13 +41,22 @@ class PersonalServer(MCPServer):
             "cadence_personal_apply": {"operation", "target"},
             "cadence_personal_verify": {"operation", "target"},
             "cadence_personal_stop": {"operation", "target"},
+            "cadence_personal_drawing_inputs": set(),
+            "cadence_personal_preview": {"target", "plan"},
+            "cadence_personal_draw": {"operation", "target", "plan"},
         }
         if (
             name not in args
+            or type(arguments) is not dict
             or set(arguments) != args[name]
-            or any(type(v) is not str or len(v) > 64 for v in arguments.values())
+            or any(type(v) is not str or len(v) > 64 for k, v in arguments.items() if k != "plan")
         ):
             raise ToolError("invalid request")
+        if "plan" in arguments:
+            try:
+                validate_plan(arguments["plan"])
+            except (Refused, ValueError, TypeError, RecursionError):
+                raise ToolError("invalid layout plan") from None
         return await super().call_tool(name, arguments, context)
 
 
@@ -91,6 +103,25 @@ def create_server(session: Campaign) -> MCPServer:
     async def stop(operation: str, target: str) -> dict[str, Any]:
         """End the campaign at a job boundary with all receipts and copies preserved."""
         return session.submit(operation, target, "stop")
+
+    if session.can_draw and session.grant.controls == "none":
+
+        @server.tool(
+            name="cadence_personal_drawing_inputs", annotations=read, structured_output=True
+        )
+        async def drawing_inputs() -> dict[str, Any]:
+            """Read local placement constraints and port geometry for the approved source."""
+            return session.drawing_inputs()
+
+        @server.tool(name="cadence_personal_preview", annotations=read, structured_output=True)
+        async def preview(target: str, plan: dict[str, Any]) -> dict[str, Any]:
+            """Check a complete placement and routing plan, without drawing or using a revision."""
+            return session.preview(target, plan)
+
+        @server.tool(name="cadence_personal_draw", annotations=write, structured_output=True)
+        async def draw(operation: str, target: str, plan: dict[str, Any]) -> dict[str, Any]:
+            """Validate and draw a plan in a fresh copy. Poll its status before verification."""
+            return session.submit(operation, target, "draw", plan)
 
     return server
 

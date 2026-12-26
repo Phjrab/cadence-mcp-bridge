@@ -1,0 +1,302 @@
+# Experimental drawing plans for the personal VM
+
+An agent can submit the complete placement and routing of one registered cell
+over MCP. Each accepted drawing creates a fresh copy. The agent reads the
+observed geometry and verification findings to prepare the next revision.
+
+[Personal VM mode](PERSONAL_VM.md) is disabled by default. The ordinary bridge
+has its own tool list. In an enabled personal campaign, `cadence_personal_apply`
+uses automatic placement and repair. The personal server offers the three
+additional tools below only when the operator has registered `drawing` and the
+grant has `controls` set to `none`. The first placement fixes the choice of
+`apply` or `draw` for all repairs in that campaign.
+
+## Agent workflow
+
+Use `cadence_personal_inspect` before each action. Check the cell, source digest,
+phase, pending operation, remaining resources and reason. Copy the current
+opaque `target` exactly. The operator chooses the destination for each revision.
+
+| Tool | Required arguments | Effect |
+| --- | --- | --- |
+| `cadence_personal_drawing_inputs` | None | Read version, logical `spec`, and SHA-256 digests of the spec, source and rule pack |
+| `cadence_personal_preview` | `target`, `plan` | Check the plan locally and return the expanded inventory, metrics and digests |
+| `cadence_personal_draw` | `operation`, `target`, `plan` | Submit one complete plan for creation, save and independent reopen |
+| `cadence_personal_verify` | `operation`, `target` | Run the single fixed check for the current phase |
+| `cadence_personal_status` | `operation` | Poll the existing operation |
+| `cadence_personal_result` | `operation` | Read the receipt, observed objects or report and the next phase |
+| `cadence_personal_stop` | `operation`, `target` | End the campaign between jobs and retain its history |
+
+Use a fresh lowercase UUIDv4 for each new operation. An identical replay returns
+the existing status. A changed request with the same ID is refused. Poll a
+pending operation and inspect again after its result. An intent without a
+receipt after restart blocks further work until the operator reconciles it.
+
+1. In `place`, read the inputs and preview a complete plan. Preview consumes
+   no revision and starts no native job. It reports placement and symmetry
+   metrics, conductor union area, wire centerline length and, where applicable,
+   clock separation. Check the expanded inventory and `plan_sha256`.
+2. Submit the plan with `draw`. Check `observed`, the revision, parent and
+   layout digest in the receipt. A successful save and reopen lead to `drc`.
+3. Use `verify` once per check. A clean DRC permits `lvs`. A match leads to
+   `repeat-drc` and then `repeat-lvs` on the same revision. Both repeats must
+   pass with no outstanding mandatory failures to reach `complete`.
+4. In `repair`, use the reopened inventory, marker boxes, layers, rule names,
+   related object IDs and supported LVS findings to prepare a revised plan.
+   Preview and submit the entire plan again. Each repair gets a fresh copy,
+   retains its parent and starts again at DRC. A previously submitted inventory
+   digest is refused.
+
+A repair must remove findings. For a DRC repair the new marker set must be a
+strict subset of the parent's. For an LVS repair DRC must stay clean and the
+new LVS findings must form a strict subset. New mandatory failures, a
+regression or a changed final check stop the campaign. The campaign also
+stops on a finding common to three successive reports of the same kind,
+three strictly increasing totals of that kind, exhausted budgets or uncertain
+execution. Keep the schematic, device parameters, deck, options and all
+findings intact. Waivers are outside the interface.
+
+## Plan data
+
+The [version 1 schema](../src/cadence_mcp_bridge/personal_draw_data.py) requires
+all eight top-level fields, including empty arrays. It rejects extra fields at
+every level. The operator alone selects masters, parameter values, physical
+layers, destinations and verification inputs. The plan accepts no commands,
+expressions, file paths or property overrides. Use logical identifiers from `spec` matching
+`[A-Za-z][A-Za-z0-9_]{0,47}`. Coordinates are signed integer database units
+(DBU) bounded in magnitude by 100,000,000. Booleans and floating-point values
+are invalid. Place all geometry on the registered grid inside the outline.
+
+| Field | Meaning |
+| --- | --- |
+| `version` | Integer `1` |
+| `devices`, `dummies`, `guards` | One `id`, `at` point and allowed `orientation` per registered instance in its exact role |
+| `symmetry` | Ordered `first`, `second`, `axis` and integer `center` for each pair |
+| `routes` | Registered `net`, `layer`, `width` and at least two `points` per route |
+| `vias` | Registered `net`, via template key `via` and origin `at` |
+| `pins` | Each registered pin `id` once, with its `net`, allowed `layer` and positive-area `box` |
+
+A point is `[x, y]` and a box is `[xLow, yLow, xHigh, yHigh]`. Apply
+`R0`, `MY`, `MX` or `R180` around the local origin before translating to
+`at`. `MY` negates x, `MX` negates y and `R180` negates both.
+An `x` symmetry axis means x equals `center`. A `y` axis means y equals
+`center`. Include every registered pair in its declared order and satisfy its
+`same` or `reflected` orientation relation. Extra pairs require the same role
+and variant with identical or reflected orientations.
+
+Place each dummy pair outside its assigned devices on the same row with
+balanced gaps. The guard opening must strictly contain its registered members.
+Frame contacts and blockages must stay clear of the opening. Other overlapping
+instance interiors are refused. See the
+[placement checks](../src/cadence_mcp_bridge/personal_draw_placement.py).
+
+Use nonzero horizontal or vertical segments with square ends and widths
+divisible by twice the grid. Each segment expands to a rectangle. Each via
+expands to its registered bottom pad, top pad and cut. Pin boxes must be fully
+covered by their net on the specified layer. The
+[connectivity checks](../src/cadence_mcp_bridge/personal_draw_connectivity.py)
+test opens, shorts, layer rules, blockages, cut spacing and clock isolation.
+A shared corner alone cannot connect two conductors.
+
+The encoded plan is limited to 2 MiB, 512 placements across all roles,
+512 symmetry pairs, 2,048 routes, 4,096 segments in total, 1,024 vias and
+256 pins. Registration supports up to 2,048 nets, 128 routing layers,
+128 via templates and 8,192 terminal access and blockage boxes combined.
+
+## Synthetic plan
+
+This is the complete `plan` argument for the fictional site in
+[the OA fixture](../tests/unit/test_personal_draw_oa.py). The two terminals
+share net `N`. The second instance is mirrored, with its contact on `High`.
+The `Jump` template joins the two wires. Use the current campaign's own
+identifiers, constraints and target for any actual request.
+
+```json
+{
+  "version": 1,
+  "devices": [
+    {"id": "A", "at": [4, 4], "orientation": "R0"},
+    {"id": "B", "at": [36, 4], "orientation": "MY"}
+  ],
+  "dummies": [],
+  "guards": [],
+  "symmetry": [],
+  "routes": [
+    {"net": "N", "layer": "Low", "width": 2, "points": [[6, 6], [20, 6]]},
+    {"net": "N", "layer": "High", "width": 2, "points": [[20, 6], [34, 6]]}
+  ],
+  "vias": [
+    {"net": "N", "via": "Jump", "at": [20, 6]}
+  ],
+  "pins": [
+    {"id": "Start", "net": "N", "layer": "Low", "box": [4, 4, 8, 8]},
+    {"id": "Stop", "net": "N", "layer": "High", "box": [32, 4, 36, 8]}
+  ]
+}
+```
+
+For this fixture, `compile_plan` produces two instances, two pins and five
+rectangles. Removing the via leaves the net open. The example exercises the
+host checks only.
+
+## Operator registration and evidence
+
+Follow the [personal server setup and approval process](PERSONAL_VM.md).
+The user explicitly enables `experimental_personal_vm` for the approved
+campaign. Agree on the source cell and copy destinations together with
+`max_revisions`, `max_edits`, `max_checks`, `seconds`, `check_seconds` and
+`max_bytes`. Wall time starts at the first submission. Repeated checks use
+the check budget. Restarting the server preserves prior consumption.
+Keep the returned spec, native captures, registration and journals private.
+
+* Add `drawing` to the approved site. It holds the grid, outline, net classes,
+  clock separation, layer rules, via templates, instance outlines, accesses,
+  blockages, guard openings and membership, pins, symmetry and dummy pairs.
+  Bind the same source, cell and rule pack as the report reader.
+* Register `drawing_bindings` with `source_library`, `source_path`, `cell`,
+  `source_sha256`, `pack_sha256`, `spec_sha256` and exact `variants` coverage.
+  Each variant binds its kind, geometry digest and complete parameter digest.
+  A child also requires a fixed layout digest, no mandatory failures and
+  zero-count clean DRC and matching LVS reports for that layout with the
+  registered pack, deck and runset digests.
+* Freeze the grant, adapter and canonical site digest before enrollment.
+  The journal records the solver and drawing checker fingerprints. A changed
+  registration or checker requires review and a fresh campaign. Every custom
+  operation recompiles the bound plan. The adapter must enforce actual source
+  and destination separation, exclusive creation, verified backups, resource
+  limits and preservation of all earlier copies.
+
+The adapter receives structured data through its private `execute` function.
+The [campaign](../src/cadence_mcp_bridge/personal_campaign.py) requires
+independent `saved` and `reopened` observations, distinct session digests,
+matching saved and reopened layout digests and measured master evidence.
+Both inventories must match the compiled instances, rectangles and pins by
+ID. Missing, extra, duplicate or changed objects stop the operation. Each
+verification binds the same source, revision, layout, pack, deck and runset.
+Unsupported or incomplete reports cannot qualify a revision.
+
+### Registered capacitor arrays
+
+The operator can register `drawing.arrays` for matched groups of identical
+two-terminal units. This optional constraint uses ordinary individual placements.
+The client still supplies the same eight fields. It places every active unit in
+`devices` and each required border unit in `dummies`. The checker chooses no
+sites or nets on the client's behalf.
+
+The [wired synthetic example](../tests/unit/test_personal_draw_array_integration.py)
+has two groups of two units. Place one group on each diagonal. This fragment
+belongs in the **operator's** drawing registration.
+
+```json
+{
+  "arrays": {
+    "Bank": {
+      "rows": 2,
+      "columns": 2,
+      "pitch": [32, 32],
+      "terminals": ["Hi", "Lo"],
+      "orientation": "same",
+      "unit_value": 3,
+      "groups": {
+        "A": {"members": ["A1", "A2"], "nets": ["NA", "G"], "total": 6},
+        "B": {"members": ["B1", "B2"], "nets": ["NB", "G"], "total": 6}
+      },
+      "border": null
+    }
+  }
+}
+```
+
+* Use at least two groups and one fixed primitive variant. Register identical
+  local boxes, terminal windows and blockages for the units. Match each
+  ordered terminal to its corresponding net. The two active nets must differ.
+  Express every value in a common integer unit selected at the site.
+  Each group total must equal its count times `unit_value`. Both fields are
+  positive integers up to 100,000,000. The operator must independently verify
+  the unit value and group totals against the source and device data.
+* Rows and columns describe the filled active grid. Pitch is the distance
+  between adjacent box centers in x and y, in DBU. The client may translate
+  the array inside the outline. Every group must share the array center and
+  occupy opposite sites in pairs. With `same`, all active orientations agree
+  and an odd-by-odd grid admits one central unit. With `opposite`, each mate
+  must be turned by 180 degrees and no central unit is allowed.
+* Choose `border: null` explicitly only for a design approved without a ring.
+  For a full one-unit ring, supply a `border` object with `members` listing
+  every dummy ID including the four corners and `nets` specifying both
+  terminations in plate order. All dummies use one separate fixed macro of the
+  same size. The same orientation policy applies within the ring. Keep members
+  distinct across arrays and row dummy pairs. Allow at most 256 sites per array
+  including the ring. Keep other devices out of the array envelope. A guard
+  may enclose the whole array.
+
+Preview reports `placement.arrays` with counts and doubled DBU centers
+so that half-unit offsets are exact. Each group's `registered_total` is the
+registered unit value multiplied by the verified member count. It represents
+the declared nominal quantity. `opposite_pairs` includes border pairs.
+The maximum permitted center difference is zero. The save and independent
+reopen checks compare every member's identity, pose and registered master
+evidence with the compiled inventory. This establishes geometric balance using
+box centers. Effective plate centers, electrical matching and parasitic balance
+require separate evidence. Connectivity, DRC and LVS still run for the cell.
+
+### Optional OA renderer
+
+An operator can use
+[`personal_draw_oa.render(site, plan, rev)`](../src/cadence_mcp_bridge/personal_draw_oa.py)
+inside the reviewed adapter. Register `drawing_oa` locally with a prebound
+`technology`, a `libraries` map for source, technology and masters, a
+one-to-one `layers` map including cuts, and `variants`. Each variant specifies
+`library`, `cell`, terminal `purpose` and `parameters`. Fixed PCells require
+the complete typed list. Plain children and guard or dummy macros use an
+empty list. Children also bind `layout_sha256`.
+
+Use `personal_registration.sha` over the name-sorted list of typed parameter
+records for `parameters_sha256`. For `geometry_sha256`, hash the object with
+`library`, `cell`, `kind`, `scale`, local `box` and `terminals`. Sort the
+terminal rows lexicographically as
+`[terminal, physicalLayer, purpose, xLow, yLow, xHigh, yHigh]`.
+
+Some PCells store both effective master parameters and a subset as typed
+properties on each instance. Measure both inventories in an isolated view.
+For these primitives, the operator may register `instance_properties` as the
+exact list of parameter names also stored on the instance. Compute
+`parameters_sha256` over an object with `parameters` (the complete name-sorted
+list) and `instance_properties` (sorted names). Only this explicit profile
+allows an empty string default. Both inventories must agree on name, type
+and value. The renderer checks every master parameter and every instance
+property before saving and again after reopening. Without this field the
+original digest applies and the instance must have no separate properties.
+
+For a measured float that the usual scaled integer cannot preserve, retain
+the native 17-significant-digit observation (`%.17g`) in the parameter
+record. The operator must confirm the value and type independently. The
+renderer accepts a canonical round-trip spelling within its numeric and
+literal bounds. It emits a plain decimal float literal and checks the value
+on the master and each applicable instance property. In the saved and
+reopened records, a leading `g` identifies the round-trip text. Ordinary
+scaled integers keep their existing representation. Reject missing rows,
+changed digits, or a different type in either session.
+
+If an existing terminal has additional rectangular faces on physical
+layers outside the registered routing and cut layers, the operator can
+register them under the primitive's `nonrouting_pins`. Each entry has a
+`terminal`, a physical `layer` and a local `box` inside the master bounds.
+Include these faces in the sorted terminal rows for `geometry_sha256`.
+They contribute to the observed geometry only. Keep every routable contact
+in `access`. Neither field is accepted in a submitted plan.
+
+The renderer returns a create program, a read-only reopen program and expected
+inventory rows. Hold the exclusive reservation across the absence check and
+creation. Run the programs in separate sessions. Compare the captured frames
+with `check_frames(expected, saved, reopened)`. Both frames require
+`complete` set to true, an empty `errors` list and the actual `lines` from
+the corresponding session. Retain the independent file and session evidence.
+The renderer supports rectangular contacts, explicit via rectangles, real
+pins and labels with integer centers. Each program is limited to 1 MiB and
+the inventory to 16,384 rows.
+
+The [synthetic campaign](../tests/unit/test_personal_draw_campaign.py) uses
+a simulated driver and report parser. The OA tests inspect generated programs
+on the host. Native execution, process-specific rules, file identity and
+physical verification require independent site qualification. Current
+capacity remains `UNVERIFIED`.

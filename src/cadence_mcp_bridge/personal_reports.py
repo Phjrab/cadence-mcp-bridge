@@ -22,6 +22,7 @@ from cadence_mcp_bridge import personal_mismatch, personal_routing
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import ZERO_DIGEST
 from cadence_mcp_bridge.layout_reports import REPORT_LIMIT, _um
+from cadence_mcp_bridge.personal_bindings import drawing_layers
 from cadence_mcp_bridge.variable_contracts import BindingName, Digest, VariableModel
 
 _Record = dict[str, Any]
@@ -396,7 +397,15 @@ def _completed(g: _Record, kind: str, tag: str) -> None:
         _require(len(projection["native_files"]) == 2 and projection["native_verdict"] is None)
 
 
-def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision: int) -> _Record:
+def parse(
+    site: _Record,
+    guest: _Record,
+    readback: _Record,
+    kind: str,
+    revision: int,
+    *,
+    drawing: bool = False,
+) -> _Record:
     """Only the trusted adapter may supply the site and authenticated records."""
     try:
         cfg = _Site.model_validate_json(json.dumps(site["reports"]))
@@ -405,12 +414,17 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
         _require(len({r.row for r in cfg.rule_layers}) == len(cfg.rule_layers))
         _require(all(r.row <= cfg.drc_rows for r in cfg.rule_layers))
         contacts: list[_Record] = []
+        if drawing:
+            _require("geometry" in site and "drawing" in site)
         if "geometry" in site:
             geometry = site["geometry"]
             _require(
                 geometry["scale"] == cfg.dbu_per_um and geometry["rule_pack"] == cfg.pack_sha256
             )
-            if "schematic" in site:
+            if drawing:
+                allowed = drawing_layers(site)
+                _require(all(r.layer in allowed for r in cfg.rule_layers))
+            elif "schematic" in site:
                 if geometry.get("rules", {}).get("bulk_areas"):
                     contacts = personal_routing.bulk_contacts(site)
                 allowed = {"Metal1", "Metal2", "Via"} | {b["layer"] for b in contacts}
@@ -442,7 +456,7 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
                 rows,
                 output,
                 _file(guest, ".err"),
-                multilayer="schematic" in site,
+                multilayer="schematic" in site and not drawing,
                 contacts=contacts,
             )
             verdict = "VIOLATIONS" if markers else "CLEAN"
@@ -452,13 +466,19 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
             status = ar._comparison_status(source, target, output, summary, detail)
             if status in ("errors", "fatal_pins"):
-                _require("schematic" in site)
-                ports = set(site["schematic"]["ports"]) if status == "fatal_pins" else None
+                _require(drawing or "schematic" in site)
+                ports = None
+                if status == "fatal_pins":
+                    ports = set(site["drawing"]["pins"] if drawing else site["schematic"]["ports"])
                 mismatch = personal_mismatch.parse(detail, source, target, ports=ports)
                 if ports is not None:
                     pins = [dict(p) for p in mismatch["unmatched_pins"]]
                 _require(bool(mismatch["net_mismatches"]) and bool(mismatch["unmatched_instances"]))
-            elif status == "pins" and "schematic" in site and any(" MosBlk " in r for r in detail):
+            elif (
+                status == "pins"
+                and (drawing or "schematic" in site)
+                and any(" MosBlk " in r for r in detail)
+            ):
                 side, pin = personal_mismatch.grouped_pin(detail, source, target)
                 pins.append({"side": side, "pin": pin})
             elif status == "pins":
