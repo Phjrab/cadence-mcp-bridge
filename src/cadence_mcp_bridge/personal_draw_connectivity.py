@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from itertools import chain
 
 from .personal_draw_data import transform
 from .personal_registration import Data, Refused, require
@@ -93,6 +94,29 @@ class _Index:
         return b.nearest(box, a.nearest(box, limit))
 
 
+def check_terminal_metal(member: Data) -> None:
+    """Each local conductor must reach its own real contact on the same layer."""
+    seeds: dict[tuple[str, str], list[Box]] = defaultdict(list)
+    copper: dict[tuple[str, str], list[Box]] = defaultdict(list)
+    for row in member["access"]:
+        x, y, u, v = row["box"]
+        seeds[row["terminal"], row["layer"]].append((x, y, u, v))
+    for row in member["terminal_metal"]:
+        x, y, u, v = row["box"]
+        copper[row["terminal"], row["layer"]].append((x, y, u, v))
+    for key, shapes in copper.items():
+        by_id = list(dict.fromkeys(shapes))
+        tree: _Index | None = _Index(list(enumerate(by_id)))
+        reached: list[int] = []
+        for window in seeds[key]:
+            if tree is not None:
+                tree = tree.consume(window, reached)
+        for i in reached:
+            if tree is not None:
+                tree = tree.consume(by_id[i], reached)
+        require(tree is None, "draw_terminal_metal")
+
+
 def _area(boxes: list[Box]) -> int:
     """Exact union area with compressed coordinates and a covered-length tree."""
     if len(boxes) < 2:
@@ -146,6 +170,7 @@ class _Board:
     vias: list[tuple[int, int]] = field(default_factory=list)
     cuts: dict[str, list[tuple[Box, int]]] = field(default_factory=dict)
     blocked: dict[str, list[Box]] = field(default_factory=dict)
+    internal: list[_Metal] = field(default_factory=list)
     wires: int = 0
     centerline: int = 0
 
@@ -173,7 +198,8 @@ def _fixed(spec: Data, placed: list[Data], board: _Board) -> None:
         name, at, orientation = pose["id"], pose["at"], pose["orientation"]
         member = sources[name]
         require(orientation in member["orientations"], "draw_orientation")
-        remaining -= len(member["access"]) + len(member["blockages"])
+        leads = member.get("terminal_metal", [])
+        remaining -= len(member["access"]) + len(member["blockages"]) + len(leads)
         require(remaining >= 0, "draw_wiring_limit")
         for row in member["access"]:
             box = _box(transform(row["box"], at, orientation), spec)
@@ -184,6 +210,13 @@ def _fixed(spec: Data, placed: list[Data], board: _Board) -> None:
                 "draw_terminal_net",
             )
             contacts.append(site)
+        if leads:
+            check_terminal_metal(member)
+            for row in leads:
+                sites = board.terminals[name, row["terminal"]]
+                net = board.metal[sites[0]].net
+                box = _box(transform(row["box"], at, orientation), spec)
+                board.internal.append(_Metal(net, row["layer"], box))
         for row in member["blockages"]:
             layer = row["layer"]
             require(layer in spec["layers"] or layer in cut_layers, "draw_blockage_layer")
@@ -257,7 +290,7 @@ def _clearances(spec: Data, board: _Board) -> int | None:
                     break
                 require(_gap(cut, other) >= max(1, space, gap), "draw_via_spacing")
     clocks, sensitive = [], []
-    for metal in board.metal:
+    for metal in chain(board.metal, board.internal):
         if metal.layer in blocked:
             limit = max(1, spec["layers"][metal.layer]["space"])
             require(blocked[metal.layer].nearest(metal.box, limit) == limit, "draw_blockage")
@@ -292,6 +325,29 @@ class _Components:
         self.parent[self.root(a)] = self.root(b)
 
 
+def _islands(metals: list[_Metal], rows: list[tuple[int, Box]], gap: int) -> list[list[int]]:
+    """Find touching metal and check the space between distinct planar islands."""
+    islands: list[list[int]] = []
+    tree: _Index | None = _Index(rows)
+    while tree is not None:
+        seed = metals[tree.first]
+        reached: list[int] = []
+        tree = tree.consume(seed.box, reached)
+        # Each successful search appends only previously unseen rectangles.
+        for i in reached:
+            metal = metals[i]
+            require(metal.net == seed.net, "draw_short")
+            if tree is not None:
+                tree = tree.consume(metal.box, reached)
+        if tree is not None:
+            for i in reached:
+                distance = tree.nearest(metals[i].box, max(gap, 1))
+                require(distance > 0, "draw_corner_contact")
+                require(distance >= gap, "draw_metal_spacing")
+        islands.append(reached)
+    return islands
+
+
 def _planes(spec: Data, board: _Board, groups: _Components) -> int:
     """Check each touching island before granting any via or internal terminal links."""
     by_layer: dict[str, list[tuple[int, Box]]] = defaultdict(list)
@@ -303,30 +359,26 @@ def _planes(spec: Data, board: _Board, groups: _Components) -> int:
         rule = spec["layers"][layer]
         gap, area = rule["space"], rule["area"]
         require(type(gap) is int and gap >= 0 and type(area) is int and area > 0, "draw_rule")
-        tree: _Index | None = _Index(rows)
-        while tree is not None:
-            start = tree.first
-            seed = board.metal[start]
-            reached: list[int] = []
-            tree = tree.consume(seed.box, reached)
-            # Each successful search appends only previously unseen rectangles.
-            for i in reached:
-                metal = board.metal[i]
-                require(metal.net == seed.net, "draw_short")
-                groups.link(i, start)
-                if tree is not None:
-                    tree = tree.consume(metal.box, reached)
+        for reached in _islands(board.metal, rows, gap):
+            start = reached[0]
             require(len(reached) > 1 or start not in pads, "draw_via_open")
-            island = [board.metal[i].box for i in reached]
-            if tree is not None:
-                for box in island:
-                    distance = tree.nearest(box, max(gap, 1))
-                    require(distance > 0, "draw_corner_contact")
-                    require(distance >= gap, "draw_metal_spacing")
-            footprint = _area(island)
+            for i in reached[1:]:
+                groups.link(i, start)
+            footprint = _area([board.metal[i].box for i in reached])
             require(footprint >= area, "draw_metal_area")
             total += footprint
     return total
+
+
+def _internal_spacing(spec: Data, board: _Board) -> None:
+    """Include the child conductors only for physical clearance on affected layers."""
+    layers = {row.layer for row in board.internal}
+    metals = list(dict.fromkeys(m for m in chain(board.metal, board.internal) if m.layer in layers))
+    by_layer: dict[str, list[tuple[int, Box]]] = defaultdict(list)
+    for i, metal in enumerate(metals):
+        by_layer[metal.layer].append((i, metal.box))
+    for layer, rows in by_layer.items():
+        _islands(metals, rows, spec["layers"][layer]["space"])
 
 
 def _connected(spec: Data, board: _Board, groups: _Components, pins: list[Data]) -> None:
@@ -387,6 +439,8 @@ def check_wiring(spec: Data, expanded: Data) -> Data:
         groups = _Components(len(board.metal))
         footprint = _planes(spec, board, groups)
         _connected(spec, board, groups, expanded["pins"])
+        if board.internal:
+            _internal_spacing(spec, board)
         result: Data = {
             "nets": len(spec["nets"]),
             "terminals": len(board.terminals),

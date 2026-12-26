@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from cadence_mcp_bridge.personal_draw_connectivity import check_wiring
+from cadence_mcp_bridge.personal_draw_connectivity import check_terminal_metal, check_wiring
 from cadence_mcp_bridge.personal_draw_data import (
     expand_plan,
     local_geometry,
@@ -165,6 +165,9 @@ def _check_children(site: Data, variants: Data) -> None:
     for device in site["drawing"]["instances"].values():
         variant = device["variant"]
         bound = variants[variant]
+        if "terminal_metal" in device:
+            require(bound["kind"] == "child", "draw_terminal_metal")
+            check_terminal_metal(device)
         if bound["kind"] != "child":
             continue
         child_connections(device)

@@ -254,6 +254,7 @@ def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
             "opening",
             "contains",
             "variant",
+            *(("terminal_metal",) if type(raw) is dict and "terminal_metal" in raw else ()),
         )
         require(_name(row["role"]) in _ROLES.values(), "draw_role")
         _name(row["variant"])
@@ -272,6 +273,16 @@ def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
             )
             _box(contact["box"], grid, body)
             remaining -= 1
+        if "terminal_metal" in row:
+            require(row["role"] == "device", "draw_terminal_metal")
+            for shape in _rows(row["terminal_metal"], remaining, 1):
+                lead = _record(shape, "terminal", "layer", "box")
+                require(
+                    _name(lead["terminal"]) in terminals and _name(lead["layer"]) in spec["layers"],
+                    "draw_terminal_metal",
+                )
+                _box(lead["box"], grid, body)
+                remaining -= 1
         for shape in _rows(row["blockages"], remaining):
             obstacle = _record(shape, "layer", "box")
             layer = _name(obstacle["layer"])
@@ -291,7 +302,8 @@ def local_geometry(row: Data) -> tuple[object, ...]:
     # Local terminal windows are independent of each occurrence's net names.
     ports = sorted((r["terminal"], r["layer"], *r["box"]) for r in row["access"])
     obstacles = sorted((r["layer"], *r["box"]) for r in row["blockages"])
-    return row["box"], ports, obstacles
+    leads = sorted((r["terminal"], r["layer"], *r["box"]) for r in row.get("terminal_metal", []))
+    return row["box"], ports, obstacles, leads
 
 
 def _array_signature(row: Data) -> tuple[object, ...]:
