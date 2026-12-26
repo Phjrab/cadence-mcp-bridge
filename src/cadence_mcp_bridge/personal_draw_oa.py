@@ -16,9 +16,12 @@ from __future__ import annotations
 import re
 from decimal import Decimal, Inexact, localcontext
 from itertools import combinations
+from typing import Any, Self
+
+from pydantic import model_validator
 
 from . import personal_draw
-from .personal_draw_data import transform
+from .personal_draw_data import _box, transform
 from .personal_geometry import _Parameter, _Target
 from .personal_registration import Data, Refused, require, sha
 
@@ -68,9 +71,22 @@ def _target(site: Data, rev: int) -> tuple[_Target, list[_Target]]:
     return copies[rev - 1], libraries
 
 
+class _MeasuredParameter(_Parameter):
+    """A pinned PCell default can be an empty string."""
+
+    @model_validator(mode="after")
+    def typed(self) -> Self:
+        if self.kind == "string" and self.value == "":
+            return self
+        _Parameter.model_validate(self.model_dump())
+        return self
+
+
 def _parameters(master: Data, bound: Data) -> list[_Parameter]:
     kind = bound["kind"]
     fields = {"library", "cell", "purpose", "parameters"}
+    if kind == "primitive":
+        fields.update({"instance_properties", "nonrouting_pins"}.intersection(master))
     if kind == "child":
         fields.add("layout_sha256")
         require(master["layout_sha256"] == bound["layout_sha256"], "draw_oa_child")
@@ -80,7 +96,8 @@ def _parameters(master: Data, bound: Data) -> list[_Parameter]:
     require(
         type(data) is list and len(data) <= 64 and bool(data) == (kind == "primitive"), _INVALID
     )
-    params = sorted((_Parameter.model_validate(p) for p in data), key=lambda p: p.name)
+    model = _MeasuredParameter if "instance_properties" in master else _Parameter
+    params = sorted((model.model_validate(p) for p in data), key=lambda p: p.name)
     require(len({_name(p.name) for p in params}) == len(params), _INVALID)
     for p in params:
         if p.kind == "float":
@@ -91,10 +108,34 @@ def _parameters(master: Data, bound: Data) -> list[_Parameter]:
                 and format(float(p.value) * 1.0e12, ".0f") == p.readback(),
                 "draw_oa_precision",
             )
-    require(
-        sha([p.model_dump() for p in params]) == bound["parameters_sha256"], "draw_oa_parameters"
-    )
+    entries = [p.model_dump() for p in params]
+    digest = sha(entries)
+    if "instance_properties" in master:
+        names = master["instance_properties"]
+        require(type(names) is list and len(names) <= len(params), _INVALID)
+        selected = {_name(n) for n in names}
+        require(len(selected) == len(names) and selected <= {p.name for p in params}, _INVALID)
+        digest = sha(dict(parameters=entries, instance_properties=sorted(selected)))
+    require(digest == bound["parameters_sha256"], "draw_oa_parameters")
     return params
+
+
+def _contacts(master: Data, layers: Data, device: Data, grid: int) -> list[list[Any]]:
+    purpose = master["purpose"]
+    contacts = [[p["terminal"], layers[p["layer"]], purpose, *p["box"]] for p in device["access"]]
+    # An extra physical face may attest an existing terminal. It can never
+    # remove routable geometry, expose a cut or introduce a new terminal.
+    extras = master.get("nonrouting_pins", [])
+    require(type(extras) is list and len(extras) <= 256, _INVALID)
+    names = {p["terminal"] for p in device["access"]}
+    reserved = {name.casefold() for name in layers.values()}
+    for p in extras:
+        _keys(p, {"terminal", "layer", "box"})
+        layer, terminal = _name(p["layer"]), _name(p["terminal"])
+        require(terminal in names and layer.casefold() not in reserved, _INVALID)
+        contacts.append([terminal, layer, purpose, *_box(p["box"], grid, device["box"])])
+    require(len(set(map(tuple, contacts))) == len(contacts), _INVALID)
+    return sorted(contacts)
 
 
 def _row(*items: object) -> str:
@@ -112,10 +153,8 @@ def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data]
     require((library, cell) != (site["reports"]["schematic_library"], site["cell"]), _INVALID)
     require((device["role"] in ("dummy", "guard")) == (bound["kind"] == "macro"), _INVALID)
     params = _parameters(master, bound)
-    contacts = sorted(
-        [p["terminal"], oa["layers"][p["layer"]], master["purpose"], *p["box"]]
-        for p in device["access"]
-    )
+    contacts = _contacts(master, oa["layers"], device, site["drawing"]["grid"])
+    overrides = [p for p in params if p.name in master.get("instance_properties", [])]
     # Net assignments vary between instances. The geometry witness is entirely
     # local to the measured master and includes physical layer and purpose.
     witness = dict(
@@ -134,11 +173,16 @@ def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data]
             for term, layer, purpose, *box in contacts
         ),
         *(
-            _row("DOA_P", name, p.name, p.kind, p.readback() if p.kind == "float" else p.value)
-            for p in params
+            _row(tag, name, p.name, p.kind, p.readback() if p.kind == "float" else p.value)
+            for tag, inventory in [("DOA_P", params), ("DOA_O", overrides)]
+            for p in inventory
         ),
     ]
-    return rows, "list(" + " ".join(p.literal() for p in params) + ")", master
+
+    def literals(items: list[_Parameter]) -> str:
+        return "list(" + " ".join(p.literal() for p in items) + ")"
+
+    return rows, f"list({literals(params)} {literals(overrides)})", master
 
 
 def _drawing(
@@ -180,14 +224,16 @@ def _drawing(
             [
                 f'master=dbOpenCellViewByType("{master["library"]}" "{master["cell"]}" '
                 '"layout" "maskLayout" "r")',
-                'unless(master && master~>mode=="r" error("master"))',
+                f'unless(master && master~>mode=="r" && master~>libName=="{master["library"]}" '
+                f'&& master~>cellName=="{master["cell"]}" && master~>viewName=="layout" '
+                'error("master"))',
             ]
         )
         if master["parameters"]:
             actions.extend(
                 [
                     'unless(master~>isParamCell error("PCell"))',
-                    f'inst=dbCreateParamInst({args} devices["{key}"])',
+                    f'inst=dbCreateParamInst({args} car(devices["{key}"]))',
                 ]
             )
         else:
@@ -244,28 +290,23 @@ procedure(doaId(fig)
   tag=dbFindProp(fig "mcpLayoutObjectId")
   unless(tag && stringp(tag~>value) error("missing tag"))
   tag~>value))
+procedure(doaDbu(value units)
+ let((scaled dbu)
+  scaled=value*units
+  unless(abs(scaled)<=100000001 error("coordinate range"))
+  dbu=round(scaled)
+  unless(abs(scaled-dbu)<0.000001 error("fractional database unit"))
+  dbu))
 procedure(doaBox(box units)
- sprintf(nil "%d|%d|%d|%d" round(xCoord(car(box))*units) round(yCoord(car(box))*units)
-  round(xCoord(cadr(box))*units) round(yCoord(cadr(box))*units)))
-procedure(doaInstance(obj units devices pending)
- let((master params props expected found value text terminal pin fig)
-  master=obj~>master
-  params=devices[obj~>name]
-  unless(master && obj~>viewName=="layout" && master~>viewName=="layout"
-   && obj~>libName==master~>libName && obj~>cellName==master~>cellName
-   && master~>DBUPerUU==units && null(obj~>prop) error("instance identity"))
-  if(params then
-   unless(master~>superMaster error("missing submaster"))
-   props=master~>parameters~>value
-  else
-   when(master~>superMaster || master~>isParamCell || master~>parameters error("plain master")))
+ sprintf(nil "%d|%d|%d|%d" doaDbu(xCoord(car(box)) units) doaDbu(yCoord(car(box)) units)
+  doaDbu(xCoord(cadr(box)) units) doaDbu(yCoord(cadr(box)) units)))
+procedure(doaParameters(obj params props tag pending)
+ let((expected found value text)
   unless(length(props)==length(params) error("parameter count"))
-  doaEmit(pending sprintf(nil "DOA_I|%s|%s|%s|%s|%d|%d|%s"
-   obj~>name master~>libName master~>cellName obj~>orient
-   round(xCoord(obj~>xy)*units) round(yCoord(obj~>xy)*units) doaBox(obj~>bBox units)))
   foreach(expected params
    found=setof(p props equal(p~>name car(expected)))
    unless(length(found)==1 error("missing parameter"))
+   when(tag=="DOA_O" && !equal(car(found)~>valueType cadr(expected)) error("property type"))
    value=car(found)~>value
    unless(equal(value caddr(expected)) error("parameter mismatch"))
    text=case(cadr(expected)
@@ -273,8 +314,28 @@ procedure(doaInstance(obj units devices pending)
     ("float" when(floatp(value) sprintf(nil "%.0f" value*1.0e12)))
     ("string" when(stringp(value) value)))
    unless(text error("parameter type"))
-   doaEmit(pending sprintf(nil "DOA_P|%s|%s|%s|%s"
-    obj~>name car(found)~>name cadr(expected) text)))
+   doaEmit(pending sprintf(nil "%s|%s|%s|%s|%s"
+    tag obj~>name car(found)~>name cadr(expected) text)))))
+procedure(doaInstance(obj units devices pending)
+ let((master entry params props terminal pin fig)
+  master=obj~>master
+  entry=devices[obj~>name]
+  unless(entry && master && obj~>viewName=="layout" && master~>viewName=="layout"
+   && obj~>libName==master~>libName && obj~>cellName==master~>cellName
+   && master~>DBUPerUU==units error("instance identity"))
+  params=car(entry)
+  if(params then
+   unless(master~>superMaster && master~>superMaster~>libName==master~>libName
+    && master~>superMaster~>cellName==master~>cellName
+    && master~>superMaster~>viewName=="layout" error("missing submaster"))
+   props=master~>parameters~>value
+  else
+   when(master~>superMaster || master~>isParamCell || master~>parameters error("plain master")))
+  doaEmit(pending sprintf(nil "DOA_I|%s|%s|%s|%s|%d|%d|%s"
+   obj~>name master~>libName master~>cellName obj~>orient
+   doaDbu(xCoord(obj~>xy) units) doaDbu(yCoord(obj~>xy) units) doaBox(obj~>bBox units)))
+  doaParameters(obj params props "DOA_P" pending)
+  doaParameters(obj cadr(entry) obj~>prop "DOA_O" pending)
   foreach(terminal master~>terminals
    unless(terminal~>pins error("terminal without pins"))
    foreach(pin terminal~>pins
@@ -286,7 +347,8 @@ procedure(doaInstance(obj units devices pending)
       doaBox(dbTransformBBox(fig~>bBox obj~>transform) units))))))))
 procedure(doaRead(cv units devices pending)
  let((obj net fig terminal pin)
-  doaEmit(pending sprintf(nil "DOA_V|%s|%s|%d" cv~>libName cv~>cellName cv~>DBUPerUU))
+  unless(cv~>DBUPerUU==units error("layout scale"))
+  doaEmit(pending sprintf(nil "DOA_V|%s|%s|%d" cv~>libName cv~>cellName units))
   when(cv~>mosaics || cv~>vias || cv~>figGroups || cv~>groups || cv~>markers
    error("unsupported object"))
   foreach(obj cv~>instances doaInstance(obj units devices pending))
@@ -301,7 +363,7 @@ procedure(doaRead(cv units devices pending)
       error("label"))
      doaEmit(pending sprintf(nil "DOA_L|%s|%s|%s|%s|%d|%d|%d"
       doaId(fig) fig~>layerName fig~>purpose fig~>theLabel
-      round(xCoord(fig~>xy)*units) round(yCoord(fig~>xy)*units) round(fig~>height*units))))
+      doaDbu(xCoord(fig~>xy) units) doaDbu(yCoord(fig~>xy) units) doaDbu(fig~>height units))))
     (t error("unknown shape"))))
   foreach(terminal cv~>terminals
    unless(length(terminal~>pins)==1 error("pin count"))
@@ -360,6 +422,7 @@ def _program(
         mode = "a"
         setup.append(f'when(ddGetObj({identity}) error("existing view"))')
         body = [
+            'unless(cv~>mode=="a" error("append mode"))',
             "when(cv~>instances || cv~>mosaics || cv~>shapes || cv~>vias || "
             "cv~>nets || cv~>terminals || cv~>figGroups || cv~>groups || cv~>markers "
             'error("nonempty view"))',

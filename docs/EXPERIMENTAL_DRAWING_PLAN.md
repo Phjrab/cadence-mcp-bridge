@@ -192,6 +192,25 @@ records for `parameters_sha256`. For `geometry_sha256`, hash the object with
 terminal rows lexicographically as
 `[terminal, physicalLayer, purpose, xLow, yLow, xHigh, yHigh]`.
 
+Some PCells store both effective master parameters and a subset as typed
+properties on each instance. Measure both inventories in an isolated view.
+For these primitives, the operator may register `instance_properties` as the
+exact list of parameter names also stored on the instance. Compute
+`parameters_sha256` over an object with `parameters` (the complete name-sorted
+list) and `instance_properties` (sorted names). Only this explicit profile
+allows an empty string default. Both inventories must agree on name, type
+and value. The renderer checks every master parameter and every instance
+property before saving and again after reopening. Without this field the
+original digest applies and the instance must have no separate properties.
+
+If an existing terminal has additional rectangular faces on physical
+layers outside the registered routing and cut layers, the operator can
+register them under the primitive's `nonrouting_pins`. Each entry has a
+`terminal`, a physical `layer` and a local `box` inside the master bounds.
+Include these faces in the sorted terminal rows for `geometry_sha256`.
+They contribute to the observed geometry only. Keep every routable contact
+in `access`. Neither field is accepted in a submitted plan.
+
 The renderer returns a create program, a read-only reopen program and expected
 inventory rows. Hold the exclusive reservation across the absence check and
 creation. Run the programs in separate sessions. Compare the captured frames

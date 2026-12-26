@@ -138,17 +138,159 @@ def test_fixed_creation_and_read_only_witness_use_physical_geometry() -> None:
         b'dbOpenCellViewByType("Second" "Panel" "layout" "maskLayout" "a")'
     )
     assert create.index(b"doaRead(cv 10 devices pending)") < create.index(b"dbSave(cv)")
+    assert create.index(b'cv~>mode=="a"') < create.index(b"dbCreateParamInst(")
+    assert b'master~>libName=="Catalog"' in create
     assert b'dbOpenCellViewByType("Second" "Panel" "layout" "maskLayout" "r")' in reopen
     for forbidden in (b"dbCreate", b"dbSave", b"dbReplace", b"dbAdd", b"techBind", b'"a"'):
         assert forbidden not in reopen
     for program in (create, reopen):
         assert program.count(b"(") == program.count(b")")
         assert b"length(props)==length(params)" in program
+        assert b"master~>superMaster~>cellName==master~>cellName" in program
+        assert b"cv~>DBUPerUU==units" in program
+        assert b'"DOA_V|%s|%s|%d" cv~>libName cv~>cellName units' in program
+        assert b"abs(scaled-dbu)<" in program
+        assert program.count(b"round(") == 1
+        assert b"doaDbu(fig~>height units)" in program
         assert b"dbTransformBBox(fig~>bBox obj~>transform)" in program
         assert b"pending['remaining]==0" in program
         assert all(f'pending["{row}"]=t'.encode() in program for row in rows)
     assert b"DOA_BEGIN|1|create" in create and b"DOA_BEGIN|1|reopen" in reopen
     check_frames(rows, _frame(rows), _frame(rows[::-1], "reopen"))
+
+
+def _measured() -> tuple[Data, Data]:
+    site, plan = _site()
+    master = site["drawing_oa"]["variants"]["Tile"]
+    binding = site["drawing_bindings"]["variants"]["Tile"]
+    master["instance_properties"] = ["Width", "Count", "Mode"]
+    master["parameters"].append(dict(name="Suffix", kind="string", value=""))
+    master["nonrouting_pins"] = [dict(terminal="Tap", layer="Liner", box=[1, 1, 3, 3])]
+    binding["parameters_sha256"] = sha(
+        dict(
+            parameters=sorted(master["parameters"], key=lambda p: p["name"]),
+            instance_properties=sorted(master["instance_properties"]),
+        )
+    )
+    binding["geometry_sha256"] = sha(
+        dict(
+            library="Catalog",
+            cell="Tile",
+            kind="primitive",
+            scale=10,
+            box=[0, 0, 16, 8],
+            terminals=[
+                ["Tap", "Ink", "pin", 0, 0, 4, 4],
+                ["Tap", "Liner", "pin", 1, 1, 3, 3],
+            ],
+        )
+    )
+    return site, plan
+
+
+def test_measured_pcell_reconciles_instance_and_complete_master() -> None:
+    site, plan = _measured()
+    before = deepcopy((site, plan))
+    create, reopen, rows = render(site, plan, 1)
+    assert (site, plan) == before
+    assert "DOA_P|A|Suffix|string|" in rows
+    assert "DOA_T|A|Tap|Liner|pin|5|5|7|7" in rows
+    assert [r for r in rows if r.startswith("DOA_O|")] == [
+        "DOA_O|A|Count|int|7",
+        "DOA_O|A|Mode|string|Blue",
+        "DOA_O|A|Width|float|125000000000",
+    ]
+    for program in (create, reopen):
+        assert b'doaParameters(obj cadr(entry) obj~>prop "DOA_O" pending)' in program
+        assert b"car(found)~>valueType" in program
+        assert b'list("Suffix" "string" "")' in program
+        assert b'dbCreateRect(cv list("Liner"' not in program
+    assert b"dbCreate" not in reopen and b"dbSave" not in reopen
+    check_frames(rows, _frame(rows), _frame(rows, "reopen"))
+
+
+@pytest.mark.parametrize("phase", [0, 1])
+@pytest.mark.parametrize(
+    "record",
+    ["DOA_P|A|Suffix|string|", "DOA_T|A|Tap|Liner|pin|5|5|7|7", "DOA_O|A|Count|int|7"],
+)
+def test_partial_or_altered_native_evidence_rejected(phase: int, record: str) -> None:
+    site, plan = _measured()
+    _, _, rows = render(site, plan, 1)
+    for replacement in ([], [record + "X"], [record, record]):
+        frames = [_frame(rows), _frame(rows, "reopen")]
+        frame = frames[phase]["lines"]
+        i = frame.index(record)
+        frame[i : i + 1] = replacement
+        with pytest.raises(Refused):
+            check_frames(rows, *frames)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "absent",
+        "duplicate",
+        "unknown",
+        "missing",
+        "shadow",
+        "untyped",
+        "altered",
+        "plain",
+        "terminal",
+        "extent",
+        "boolean",
+        "layer",
+        "alias",
+        "cut",
+        "same",
+        "metadata",
+        "plan",
+        "code",
+        "unbound",
+    ],
+)
+def test_measured_fields_are_operator_only_and_bound(change: str) -> None:
+    site, plan = _measured()
+    tile = site["drawing_oa"]["variants"]["Tile"]
+    face = tile["nonrouting_pins"][0]
+    props = tile["instance_properties"]
+    if change == "absent":
+        del tile["instance_properties"]
+    elif change == "duplicate":
+        props.append("Mode")
+    elif change == "unknown":
+        props[0] = "Extra"
+    elif change == "missing":
+        props.pop()
+    elif change == "shadow":
+        props[0] = "Suffix"
+    elif change == "untyped":
+        tile["parameters"][-1]["kind"] = "float"
+    elif change == "altered":
+        tile["parameters"][1]["value"] = "Gray"
+    elif change == "plain":
+        site["drawing_oa"]["variants"]["Child"]["instance_properties"] = []
+    elif change == "terminal":
+        face["terminal"] = "Absent"
+    elif change == "extent":
+        face["box"][2] = 200
+    elif change == "boolean":
+        face["box"][0] = True
+    elif change in ("layer", "alias", "cut"):
+        face["layer"] = {"layer": "Ink", "alias": "ink", "cut": "Dot"}[change]
+    elif change == "same":
+        tile["nonrouting_pins"].append(face)
+    elif change == "metadata":
+        face["purpose"] = "other"
+    elif change == "plan":
+        plan["devices"][0]["instance_properties"] = props
+    elif change == "code":
+        tile["parameters"][-1]["value"] = '") injected()'
+    else:
+        del tile["nonrouting_pins"]
+    with pytest.raises(Refused):
+        render(site, plan, 1)
 
 
 def test_creation_transcript_and_previous_copy_cannot_replace_a_fresh_reopen() -> None:
