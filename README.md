@@ -63,6 +63,10 @@ The candidate CLI and MCP server include these workflows:
   then compare revisions or replay the same operation ID. The acceptance record identifies the
   verified connection edits and the scope of the check.
   [Layout MCP and CLI](docs/LAYOUT_MCP_CLI.md) · [Acceptance record](docs/LAYOUT_EDIT_ACCEPTANCE.md)
+- **Experimental personal VM mode (off by default).** A separate, locally enabled
+  MCP profile can place and check a registered MOS circuit on fresh copies.
+  It needs an operator-installed site adapter. [Setup and limits](docs/PERSONAL_VM.md)
+  · [Synthetic site adapter](examples/personal_vm/README.md)
 
 ## Supported environment
 

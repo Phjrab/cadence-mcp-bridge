@@ -1,0 +1,579 @@
+"""One private grant, one ordered journal and one charged operation per transition."""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from cadence_mcp_bridge import personal_geometry as geometry
+from cadence_mcp_bridge import personal_oa, personal_planes, personal_reports, personal_routing
+from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
+from cadence_mcp_bridge.personal_registration import (
+    Data,
+    Driver,
+    Grant,
+    Refused,
+    digest,
+    read_local,
+    require,
+    reserve,
+    sha,
+)
+from cadence_mcp_bridge.personal_repair import control, engine, proposal, related
+from cadence_mcp_bridge.personal_solver import accept, lvs_findings
+
+_EDITS = ("place", "blind", "limit", "repair")
+_CHECKS = ("drc", "lvs", "repeat-drc", "repeat-lvs")
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _pin(s: Any) -> str:
+    require(isinstance(s, str) and re.fullmatch("[a-f0-9]{64}", s) and s != "0" * 64, "missing_pin")
+    return str(s)
+
+
+def _int(value: Any) -> int:
+    require(type(value) is int and value >= 0, "counter_invalid")
+    return int(value)
+
+
+def _scope(site: Data, grant: Grant) -> None:
+    require(sha(site) == grant.site_sha256, "site_changed")
+    bindings(site)
+    targets = site["targets"]
+    require(grant.max_revisions <= len(targets) <= 99, "destinations")
+    for key in ("library", "path"):
+        require(len({s[key] for s in targets}) == len(targets), "destination_alias")
+    cfg = site["reports"]
+    for i, target in enumerate(targets, 1):
+        require(
+            target["library"] == f"{cfg['layout_prefix']}{i:02d}"
+            and target["library"] != cfg["schematic_library"],
+            "source_destination_collision",
+        )
+    require(
+        site["cell"] == cfg["cell"]
+        and _pin(site["source_sha256"]) == cfg["source_sha256"]
+        and _pin(site["geometry"]["rule_pack"]) == cfg["pack_sha256"],
+        "scope",
+    )
+    for key in ("deck_sha256", "runset_sha256"):
+        for kind in ("drc", "lvs"):
+            _pin(site[key][kind])
+
+
+class Campaign:
+    """A dedicated server serializes jobs. A pending on-disk intent blocks resends."""
+
+    def __init__(self, base: Path, grant: Grant, site: Data, execute: Driver) -> None:
+        _scope(site, grant)
+        self.site = deepcopy(site)
+        self.multi = "schematic" in site
+        require(
+            self.multi or grant.controls not in personal_planes.SINGLE_CONTROLS, "control_profile"
+        )
+        self.audit = personal_planes.audit if self.multi else geometry.audit
+        self.grant = grant
+        self.execute = execute
+        self.folder = base / grant.campaign
+        self.guard = threading.Lock()
+        self.pool = ThreadPoolExecutor(max_workers=1)
+        self.jobs: dict[str, Data] = {}
+        self.pending: str | None = None
+        self.token = sha(grant.model_dump())
+        if not self.folder.exists():
+            self.folder.mkdir(mode=0o700)
+            reserve(
+                self.folder / "enrollment.json",
+                dict(
+                    scope=self.token,
+                    solver=digest(read_local(engine(site))),
+                    seeds=[secrets.token_hex(16), secrets.token_hex(16)],
+                ),
+            )
+        require(self.folder.resolve(strict=True) == self.folder, "campaign_path")
+        self.enrolled = json.loads(read_local(self.folder / "enrollment.json"))
+        require(self.enrolled["scope"] == self.token, "different_grant")
+        self.token = sha(self.enrolled)
+        self.state: Data = dict(
+            phase="place",
+            case="baseline",
+            items=[],
+            start=None,
+            checks=0,
+            edits=0,
+            remaining=None,
+            reason=None,
+            accepted=None,
+        )
+        self._recover()
+
+    def _recover(self) -> None:
+        for p in sorted(self.folder.glob("*.intent")):
+            cmd = json.loads(read_local(p))
+            key = cmd["operation"]
+            require(
+                self.pending is None
+                and p.stem == f"{len(self.jobs) + 1:04d}"
+                and cmd["target"] == self.token
+                and key not in self.jobs,
+                "history_mismatch",
+            )
+            self.jobs[key] = dict(request=cmd, status="unresolved")
+            q = p.with_suffix(".receipt")
+            if not q.exists():
+                self.pending = key
+                self.state["reason"] = "unresolved"
+                break
+            item = json.loads(read_local(q, 64 << 20))
+            require(item["request"] == cmd, "receipt_mismatch")
+            self.token = sha(item)
+            self.state = item["state"]
+            self.jobs[key] = item
+        require(
+            len(list(self.folder.glob("*.receipt")))
+            == len(self.jobs) - int(self.pending is not None),
+            "history_mismatch",
+        )
+
+    def close(self) -> None:
+        self.pool.shutdown(wait=True)
+
+    def inspect(self) -> Data:
+        with self.guard:
+            s = self.state
+            return dict(
+                experimental=True,
+                phase=s["phase"],
+                case=s["case"],
+                target=self.token,
+                current_capacity="UNVERIFIED",
+                cell=self.site["cell"],
+                source_sha256=self.site["source_sha256"],
+                checks=s["checks"],
+                revisions=len(s["items"]),
+                edits=s["edits"],
+                start=s["start"],
+                remaining_bytes=s["remaining"],
+                dedicated_bytes=s.get("dedicated"),
+                volume_decrease_bytes=s.get("volume_changes"),
+                accepted_revision=s["accepted"],
+                limits={
+                    k: v
+                    for k, v in self.grant.model_dump().items()
+                    if k not in ("adapter_sha256", "site_sha256", "campaign")
+                },
+                reason=s["reason"],
+                pending=self.pending,
+                operations=list(self.jobs),
+                solver_sha256=self.enrolled["solver"],
+                seed_commitments=[sha(x) for x in self.enrolled["seeds"]],
+            )
+
+    def lookup(self, key: str, full: bool) -> Data:
+        with self.guard:
+            require(key in self.jobs, "unknown_operation")
+            job = self.jobs[key]
+            info = dict(operation=key, status=job["status"])
+            if full and "result" in job:
+                info["result"] = deepcopy(job["result"])
+            return info
+
+    def submit(self, operation: str, target: str, action: str) -> Data:
+        require(str(UUID(operation, version=4)) == operation, "operation_id")
+        cmd = dict(operation=operation, target=target, action=action)
+        with self.guard:
+            if operation in self.jobs:
+                job = self.jobs[operation]
+                require(cmd == job["request"], "operation_conflict")
+                return dict(operation=operation, status=job["status"])
+            require(self.pending is None and self.token == target, "stale_or_pending")
+            phase = self.state["phase"]
+            require(
+                action == "stop"
+                and phase in _EDITS + _CHECKS
+                or (action == "apply" and phase in _EDITS)
+                or (action == "verify" and phase in _CHECKS),
+                "unexpected_phase",
+            )
+            state = deepcopy(self.state)
+            if state["start"] is None:
+                state["start"] = now().isoformat()
+            p = self.folder / f"{len(self.jobs) + 1:04d}.intent"
+            reserve(p, cmd)
+            self.pending = operation
+            self.jobs[operation] = dict(request=cmd, status="pending")
+            self.pool.submit(self._task, cmd, p, state)
+            return dict(operation=operation, status="pending")
+
+    def _task(self, cmd: Data, p: Path, s: Data) -> None:
+        key = cmd["operation"]
+        try:
+            if cmd["action"] == "stop":
+                self._stop(s, "operator_stop")
+                result: Data = {"stopped": True}
+            else:
+                result = self._step(s, key, p)
+            status = "complete"
+        except Exception as exc:
+            # Do not publish native stdout, paths or arbitrary exception text.
+            reason = str(exc) if isinstance(exc, Refused) else "unverified_execution"
+            self._stop(s, reason)
+            result = {"error": reason}
+            status = "failed"
+        receipt = dict(request=cmd, state=s, result=result, status=status)
+        with self.guard:
+            try:
+                reserve(p.with_suffix(".receipt"), receipt)
+            except OSError:
+                self.jobs[key]["status"] = "unresolved"
+                return
+            self.state = s
+            self.token = sha(receipt)
+            self.jobs[key] = receipt
+            self.pending = None
+
+    @staticmethod
+    def _stop(s: Data, reason: str) -> None:
+        s.update(phase="stopped", reason=reason)
+
+    def _time(self, s: Data) -> None:
+        elapsed = (now() - datetime.fromisoformat(s["start"])).total_seconds()
+        require(0 <= elapsed < self.grant.seconds, "deadline")
+
+    def _prepare(self, s: Data, p: Path) -> Data:
+        items = s["items"]
+        phase = s["phase"]
+        require(len(items) < self.grant.max_revisions, "revision_limit")
+        parent = None
+        if phase == "place":
+            z = personal_routing.plan(self.site) if self.multi else geometry.plan(self.site)
+            flags = self.audit(self.site, z)
+            require(
+                not flags,
+                "initial_" + flags[0].split(":")[0] if flags and self.multi else "initial_analog",
+            )
+        elif phase in ("blind", "limit"):
+            require(
+                self.grant.controls != "none"
+                and (phase == "blind" or self.grant.controls == "blind_and_limit")
+                and items[0].get("qualified")
+                and items[-1].get("qualified"),
+                "control_not_authorized",
+            )
+            parent = 1
+            s.update(case=phase, edits=0, accepted=1)
+            if self.grant.controls in personal_planes.SINGLE_CONTROLS:
+                z = personal_planes.single_control(
+                    self.site, items[0]["plan"], self.enrolled["seeds"][0], self.grant.controls
+                )
+            else:
+                z = control(
+                    self.site, items[0]["plan"], self.enrolled["seeds"][int(phase == "limit")]
+                )
+                require(len(self.audit(self.site, z)) == 2, "control_unverified")
+        else:
+            require(phase == "repair" and s["edits"] < self._limit(s), "edit_limit")
+            parent = len(items)
+            previous = items[-1]
+            z, decision = proposal(self.site, previous, self.enrolled["solver"])
+            reserve(p.with_suffix(".proposal"), decision)
+            before = set(previous["flags"])
+            require(set(self.audit(self.site, z)) <= before, "mandatory_regression")
+            s["edits"] += 1
+        revision = len(items) + 1
+        item = dict(
+            revision=revision,
+            case=s["case"],
+            origin=phase,
+            parent=parent,
+            flags=self.audit(self.site, z),
+            plan=z,
+        )
+        items.append(item)
+        return item
+
+    def _limit(self, s: Data) -> int:
+        return 1 if s["case"] == "limit" else self.grant.max_edits
+
+    def _step(self, s: Data, key: str, p: Path) -> Data:
+        self._time(s)
+        require(
+            sha(self.site) == self.grant.site_sha256
+            and digest(read_local(engine(self.site))) == self.enrolled["solver"],
+            "binding_changed",
+        )
+        phase = s["phase"]
+        kind = "oa" if phase in _EDITS else phase
+        if kind == "oa":
+            item = self._prepare(s, p)
+        else:
+            item = s["items"][-1]
+            require(s["checks"] < self.grant.max_checks, "check_limit")
+            s["checks"] += 1
+        rev = item["revision"]
+        z = item["plan"]
+        oa = personal_oa if self.multi else geometry
+        create, reopen, expected = oa.render(self.site, z, rev)
+        drc_key = "repeat-drc" if kind == "repeat-lvs" else "drc"
+        if kind.endswith("lvs"):
+            require(
+                item[drc_key]["verdict"] == "CLEAN" and not item[drc_key]["total"], "drc_required"
+            )
+        request = dict(
+            kind=kind,
+            revision=rev,
+            operation=key,
+            parent=item["parent"],
+            start=s["start"],
+            seconds=self.grant.seconds,
+            max_revisions=self.grant.max_revisions,
+            max_checks=self.grant.max_checks,
+            max_bytes=self.grant.max_bytes,
+            check_seconds=self.grant.check_seconds,
+            layout_sha256=item.get("layout"),
+            plan=z,
+            mandatory_failures=item["flags"],
+            create=create,
+            reopen=reopen,
+            expected=expected,
+            drc=item.get(drc_key) if kind.endswith("lvs") else None,
+        )
+        self._time(s)
+        observation = self.execute(deepcopy(request))
+        self._time(s)
+        g = self._verify(s, observation, key, rev, kind)
+        result: Data = dict(
+            kind=kind,
+            revision=rev,
+            parent=item["parent"],
+            case=item["case"],
+            mandatory_failures=item["flags"],
+            pack_sha256=z["rule_pack"],
+            current_capacity="UNVERIFIED",
+            backup_sha256=s["backup"],
+            source_sha256=self.site["source_sha256"],
+            remaining_bytes=s["remaining"],
+            dedicated_bytes=g["total_dedicated_charge"],
+            volume_decrease_bytes=g["total_volume_decrease"],
+            protected_sha256=s["pins"],
+            evidence_sha256=sha(observation),
+        )
+        if kind == "oa":
+            physical = oa.observe(self.site, g)
+            rows = sorted(g["reopen-clean"]["lines"][1:-1])
+            require(
+                rows == sorted(expected) == sorted(g["create-clean"]["lines"][1:-1])
+                and self.audit(self.site, z) == item["flags"]
+                and (
+                    physical == personal_planes.inventory(z)
+                    if self.multi
+                    else physical["conductors"] == sorted(w["box"] for w in z["wires"])
+                ),
+                "reopen_mismatch",
+            )
+            item.update(layout=_pin(g["readback_layout_sha256"]), observed=physical)
+            require(
+                all(other.get("layout") != item["layout"] for other in s["items"][:-1]),
+                "revision_alias",
+            )
+            reserve(self.folder / f"readback-{rev}.json", g)
+            item["readback"] = sha(g)
+            result.update(rows=len(rows), observed=physical, plan_sha256=sha(z))
+            if self.multi and self.site["geometry"]["rules"].get("bulk_areas"):
+                result["bulk_contacts"] = personal_routing.bulk_contacts(self.site)
+            if p.with_suffix(".proposal").exists():
+                decision = json.loads(read_local(p.with_suffix(".proposal")))
+                result.update(proposal=decision)
+            s["phase"] = "drc"
+        else:
+            readback = json.loads(read_local(self.folder / f"readback-{rev}.json", 32 << 20))
+            require(sha(readback) == item["readback"], "readback_changed")
+            name = kind.removeprefix("repeat-")
+            fixed = g["registered_input"]
+            require(
+                fixed["layout_sha256"] == item["layout"]
+                and fixed["closure_sha256"] == self.site["deck_sha256"][name]
+                and fixed["runset_sha256"] == self.site["runset_sha256"][name]
+                and fixed["target"] == self.site["targets"][rev - 1]["library"]
+                and fixed["source_sha256"] == self.site["source_sha256"]
+                and fixed["pack_sha256"] == z["rule_pack"],
+                "verification_binding",
+            )
+            report = personal_reports.parse(self.site, g, readback, name, rev)
+            require(
+                report["complete"]
+                and report["total"] == len(report["markers"]) + lvs_findings(report).total(),
+                "incomplete_report",
+            )
+            semantic_markers(self.site, report)
+            if self.multi:
+                personal_planes.related(report, z, self.site)
+            else:
+                related(report, z, self.site["geometry"]["rules"]["width"])
+            item[kind] = report
+            result.update(
+                report=report,
+                deck_sha256=fixed["closure_sha256"],
+                runset_sha256=fixed["runset_sha256"],
+                elapsed=g["monitor"]["elapsed_sec"],
+            )
+            self._advance(s, item, kind)
+        if s["phase"] in _CHECKS and s["checks"] >= self.grant.max_checks:
+            self._stop(s, "check_limit")
+        if s["phase"] in _EDITS and rev >= self.grant.max_revisions:
+            self._stop(s, "revision_limit")
+        result.update(layout_sha256=item["layout"], next=s["phase"], reason=s["reason"])
+        return result
+
+    def _verify(self, s: Data, obs: Data, key: str, rev: int, kind: str) -> Data:
+        g = obs["guest"]
+        require(
+            obs["operation"] == key
+            and obs["host_stable"] is True
+            and obs["registered_bindings_preserved"] is True
+            and obs["local_gate"]["released"]
+            and obs["global_check_count"] == s["checks"]
+            and obs["global_revision_count"] == rev
+            and obs["target"] == self.site["targets"][rev - 1]["library"]
+            and obs["rc"] == 0,
+            "operator_evidence",
+        )
+        require(
+            g["state"] == "complete"
+            and not g.get("blocked")
+            and g["coordination"]["own_descriptor_released"] is True
+            and all(
+                g[k] is True
+                for k in (
+                    "stable",
+                    "source_preserved",
+                    "backup_verified",
+                    "previous_preserved",
+                    "existing_inputs_preserved",
+                    "job_pages_preserved",
+                    "older_campaigns_unchanged",
+                )
+            ),
+            "preservation_failed",
+        )
+        pins = g["pins_before"]
+        for field in (
+            "technology_tree_sha256",
+            "ordinary_sha256",
+            "include_sha256",
+            "fixed_kit_sha256",
+        ):
+            _pin(pins[field])
+        require(
+            g["pins_after"] == pins
+            and s.setdefault("pins", sha(pins)) == sha(pins)
+            and g["target_before"] == g["target_after"]
+            and g["target_before"]["source_sha256"] == self.site["source_sha256"]
+            and s.setdefault("backup", _pin(g["backup_sha256"])) == g["backup_sha256"],
+            "fingerprint_changed",
+        )
+        # The whole-volume delta is a conservative stop signal only.
+        require(type(g["total_volume_decrease"]) is int, "counter_invalid")
+        guard_bytes = max(_int(g["total_dedicated_charge"]), g["total_volume_decrease"])
+        left = _int(g["actual_remaining"])
+        require(0 < left <= self.grant.max_bytes - guard_bytes, "disk_limit")
+        s["remaining"] = left
+        s["dedicated"] = g["total_dedicated_charge"]
+        s["volume_changes"] = g["total_volume_decrease"]
+        require(
+            g["assura_runs"] == int(kind != "oa") and g["layout_writes"] == int(kind == "oa"),
+            "unexpected_execution",
+        )
+        if kind != "oa":
+            m = g["monitor"]
+            require(
+                m["seconds_limit"] == self.grant.check_seconds
+                and m["reaped"]
+                and not m["time_stop"]
+                and not m["disk_stop"]
+                and m["samples"]
+                and 0 < m["elapsed_sec"] < self.grant.check_seconds,
+                "monitor_failed",
+            )
+        return dict(g)
+
+    def _advance(self, s: Data, item: Data, kind: str) -> None:
+        report = item[kind]
+        if kind.startswith("repeat-") and report["total"]:
+            self._stop(s, "final_check_changed")
+            return
+        if item["origin"] == "repair" and kind in ("drc", "lvs"):
+            prev = s["items"][item["parent"] - 1]
+            check = (kind == "drc" and (prev["drc"]["total"] or report["total"])) or (
+                kind == "lvs" and not prev["drc"]["total"]
+            )
+            if check:
+                args = dict(old_lvs=prev["lvs"], new_lvs=report) if kind == "lvs" else {}
+                if not accept(prev["drc"], item["drc"], prev["flags"], item["flags"], **args):
+                    self._stop(s, "rejected_regression")
+                    return
+        if item["origin"] in ("limit", "blind"):
+            mode = self.grant.controls
+            unexpected = False
+            if kind == "drc":
+                if mode == "blind_and_limit":
+                    unexpected = report["total"] != 2
+                elif mode in ("metal_open", "via_open"):
+                    unexpected = bool(report["total"])
+                elif mode != "short_bridge":
+                    unexpected = not report["total"]
+            if kind == "lvs" and not report["total"]:
+                unexpected = True
+            if unexpected:
+                self._stop(s, "unexpected_control")
+                return
+        if report["total"]:
+            s["accepted"] = item["revision"]
+            recent = [r[kind] for r in s["items"] if r["case"] == s["case"] and kind in r][-3:]
+            if len(recent) == 3:
+                signatures = [
+                    {(m["rule"], m["layer"], tuple(m["box"])) for m in r["markers"]}
+                    | set(lvs_findings(r))
+                    for r in recent
+                ]
+                if set.intersection(*signatures):
+                    self._stop(s, "persistent_finding")
+                    return
+                if recent[0]["total"] < recent[1]["total"] < recent[2]["total"]:
+                    self._stop(s, "increasing")
+                    return
+            if s["edits"] >= self._limit(s):
+                self._stop(s, "edit_limit")
+            else:
+                s["phase"] = "repair"
+            return
+        if kind != "repeat-lvs":
+            s["phase"] = {"drc": "lvs", "lvs": "repeat-drc", "repeat-drc": "repeat-lvs"}[kind]
+            return
+        if item["flags"]:
+            self._stop(s, "mandatory_analog")
+            return
+        item["qualified"] = True
+        s["accepted"] = item["revision"]
+        s["phase"] = (
+            {"baseline": "blind", "blind": "limit"}.get(s["case"], "complete")
+            if self.grant.controls == "blind_and_limit"
+            else (
+                "blind"
+                if self.grant.controls in personal_planes.SINGLE_CONTROLS
+                and s["case"] == "baseline"
+                else "complete"
+            )
+        )
