@@ -121,6 +121,14 @@ Unresolved mandatory findings prevent qualification.
 
 ## Source registration and supported circuits
 
+An implicit global ground may use a single trailing `!` on its registered
+name, for example `Return!`. Keep that exact name on the MOS terminals and
+omit it from the external port map. The router labels the ground track and
+checks the label again on reopen. It creates no extra schematic or layout
+terminal. The same stem without the suffix cannot coexist in the cell.
+Local ground and power still require external ports. Other global nets
+are outside this profile.
+
 Start with the [installable offline example](../examples/personal_vm/README.md).
 It builds an independent toy adapter, writes a disabled registration and
 returns synthetic report pairs. A real operator supplies the machine-specific

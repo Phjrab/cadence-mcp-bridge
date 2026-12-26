@@ -7,6 +7,7 @@ import pytest
 from test_personal_geometry import _guest
 from test_personal_routing import synthetic_site
 
+from cadence_mcp_bridge import personal_planes
 from cadence_mcp_bridge.personal_oa import observe, render
 from cadence_mcp_bridge.personal_registration import Data, Refused
 from cadence_mcp_bridge.personal_routing import plan
@@ -16,6 +17,55 @@ from cadence_mcp_bridge.personal_routing import plan
 def pair() -> tuple[Data, Data]:
     site = synthetic_site()
     return site, plan(site)
+
+
+def _implicit_return() -> Data:
+    site = synthetic_site()
+    src = site["schematic"]
+    del src["ports"]["Return"]
+    src["ground"] = "Return!"
+    src["devices"]["Switch0"]["terminals"].update(B="Return!", S="Return!")
+    return site
+
+
+def test_global_ground_is_a_measured_label_without_a_new_terminal() -> None:
+    site = _implicit_return()
+    original = deepcopy(site)
+    z = plan(site)
+    assert personal_planes.audit(site, z) == []
+    create, reopen, rows = render(site, z, 1)
+    assert original == site
+    assert b'dbCreateNet(cv "Return!")' not in create
+    assert b"dbCreateLabel(" not in reopen
+    assert create.count(b'"Return!"') == 1
+    assert not any(r.startswith("LY06_PIN|") and "Return!" in r for r in rows)
+    (label,) = [r for r in rows if r.startswith("LY06_LABEL|global_return|")]
+    assert "|Metal2|label|Return!|" in label
+    assert observe(site, _guest(rows)) == personal_planes.inventory(z)
+    for replacement in ([], [label.replace("Return!", "Other!")], [label + "0"]):
+        with pytest.raises(Refused):
+            observe(site, _guest(sorted([r for r in rows if r != label] + replacement)))
+    (rail,) = [w for w in z["wires"] if w["net"] == "Return!" and w["layer"] == "Metal2"]
+    rail["box"][0] = int(label.split("|")[-2])
+    with pytest.raises(Refused):
+        render(site, z, 1)
+
+
+@pytest.mark.parametrize(
+    "value", ["Return", "Other!", "Return!!", 'Net")', "!Return", "a" * 64 + "!"]
+)
+def test_implicit_ground_refuses_aliases_and_unregistered_suffixes(value: str) -> None:
+    site = _implicit_return()
+    site["schematic"]["devices"]["Switch0"]["terminals"]["S"] = value
+    with pytest.raises(Refused):
+        plan(site)
+
+
+def test_missing_local_return_port_is_still_rejected() -> None:
+    site = synthetic_site()
+    del site["schematic"]["ports"]["Return"]
+    with pytest.raises(Refused, match="routing_port_nets"):
+        plan(site)
 
 
 @pytest.mark.parametrize("count", [1, 2, 8])
