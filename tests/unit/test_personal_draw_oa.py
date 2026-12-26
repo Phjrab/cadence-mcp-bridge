@@ -111,7 +111,12 @@ def _site(*, macros: bool = False) -> tuple[Data, Data]:
 
 
 def _frame(rows: list[str], phase: str = "create") -> Data:
-    return dict(complete=True, errors=[], lines=["DOA_BEGIN|1|" + phase, *rows, "DOA_END|1"])
+    version = 2 if any(row.startswith("DOA_C|") for row in rows) else 1
+    return dict(
+        complete=True,
+        errors=[],
+        lines=[f"DOA_BEGIN|{version}|{phase}", *rows, f"DOA_END|{version}"],
+    )
 
 
 def test_fixed_creation_and_read_only_witness_use_physical_geometry() -> None:
@@ -122,6 +127,11 @@ def test_fixed_creation_and_read_only_witness_use_physical_geometry() -> None:
     assert rows == sorted(set(rows))
     assert "DOA_I|B|Catalog|Child|MY|36|4|20|4|36|12" in rows
     assert "DOA_T|B|Tap|Chalk|pin|32|4|36|8" in rows
+    assert "DOA_C|B|Tap|N" in rows
+    assert b'doaAttach(inst "Tap" nets["N"])' in create
+    assert create.index(b'dbCreateNet(cv "N")') < create.index(b'doaAttach(inst "Tap"')
+    assert b"link=dbCreateConn(net inst term)" in create
+    assert b"doaAttach(" not in reopen
     assert "DOA_P|A|Width|float|125000000000" in rows
     assert "DOA_P|A|Mode|string|Blue" in rows and "DOA_P|A|Count|int|7" in rows
     assert "DOA_R|r_V0_cut|Dot|drawing|N|19|5|21|7" in rows
@@ -157,7 +167,10 @@ def test_fixed_creation_and_read_only_witness_use_physical_geometry() -> None:
         assert b"dbTransformBBox(fig~>bBox obj~>transform)" in program
         assert b"pending['remaining]==0" in program
         assert all(f'pending["{row}"]=t'.encode() in program for row in rows)
-    assert b"DOA_BEGIN|1|create" in create and b"DOA_BEGIN|1|reopen" in reopen
+        assert b'"DOA_C|%s|%s|%s" obj~>name term~>name net~>name' in program
+        assert b"eq(dbFindNetByName(cv net~>name) net)" in program
+        assert b"eq(dbFindTermByName(master term~>name) term)" in program
+    assert b"DOA_BEGIN|2|create" in create and b"DOA_BEGIN|2|reopen" in reopen
     check_frames(rows, _frame(rows), _frame(rows[::-1], "reopen"))
 
 
@@ -300,7 +313,12 @@ def test_measured_pcell_reconciles_instance_and_complete_master() -> None:
 @pytest.mark.parametrize("phase", [0, 1])
 @pytest.mark.parametrize(
     "record",
-    ["DOA_P|A|Suffix|string|", "DOA_T|A|Tap|Liner|pin|5|5|7|7", "DOA_O|A|Count|int|7"],
+    [
+        "DOA_P|A|Suffix|string|",
+        "DOA_T|A|Tap|Liner|pin|5|5|7|7",
+        "DOA_O|A|Count|int|7",
+        "DOA_C|B|Tap|N",
+    ],
 )
 def test_partial_or_altered_native_evidence_rejected(phase: int, record: str) -> None:
     site, plan = _measured()

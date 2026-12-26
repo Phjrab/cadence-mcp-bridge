@@ -67,6 +67,7 @@ def _lines(rev: int) -> list[str]:
         "DOA_P|A|Width|float|125000000000",
         "DOA_I|B|Catalog|Child|MY|36|4|20|4|36|12",
         "DOA_T|B|Tap|Chalk|pin|32|4|36|8",
+        "DOA_C|B|Tap|N",
         "DOA_N|N",
         "DOA_R|r_W0_0|Ink|drawing|N|" + first,
         "DOA_R|r_W1_0|Chalk|drawing|N|" + second,
@@ -111,6 +112,7 @@ class _Capture(_Driver):
                     for field in ("geometry_sha256", "parameters_sha256", "layout_sha256")
                     if field in registered
                 }
+            stage["masters"]["B"]["connections"] = {"Tap": "N"}
         if self.fault == "no_lines":
             del saved["lines"]
         elif self.fault == "missing_row":
@@ -123,6 +125,15 @@ class _Capture(_Driver):
             reopened["lines"] = saved["lines"][:]
         elif self.fault == "child":
             reopened["masters"]["B"]["layout_sha256"] = sha("other")
+        elif self.fault == "unwired":
+            saved["lines"].remove("DOA_C|B|Tap|N")
+        elif self.fault == "net_swap":
+            i = reopened["lines"].index("DOA_C|B|Tap|N")
+            reopened["lines"][i] = "DOA_C|B|Tap|Elsewhere"
+        elif self.fault == "lost_map":
+            del saved["masters"]["B"]["connections"]
+        elif self.fault == "changed_map":
+            reopened["masters"]["B"]["connections"]["Tap"] = "Elsewhere"
         return response
 
 
@@ -212,6 +223,10 @@ async def test_only_a_registered_drawing_write_receives_programs(
         ("phase", "draw_oa_observation"),
         ("session", "draw_session_reused"),
         ("child", "draw_observation"),
+        ("unwired", "draw_oa_observation"),
+        ("net_swap", "draw_oa_observation"),
+        ("lost_map", "draw_observation"),
+        ("changed_map", "draw_observation"),
         ("changed", "draw_reopen_mismatch"),
     ],
 )

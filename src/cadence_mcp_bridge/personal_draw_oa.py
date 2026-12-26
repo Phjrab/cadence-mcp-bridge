@@ -163,7 +163,7 @@ def _parameters(master: Data, bound: Data) -> list[_Parameter]:
 
 def _contacts(master: Data, layers: Data, device: Data, grid: int) -> list[list[Any]]:
     purpose = master["purpose"]
-    contacts = [[p["terminal"], layers[p["layer"]], purpose, *p["box"]] for p in device["access"]]
+    contacts = personal_draw.access_faces(device, layers, purpose)
     # An extra physical face may attest an existing terminal. It can never
     # remove routable geometry, expose a cut or introduce a new terminal.
     extras = master.get("nonrouting_pins", [])
@@ -196,17 +196,7 @@ def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data,
     params = _parameters(master, bound)
     contacts = _contacts(master, oa["layers"], device, site["drawing"]["grid"])
     overrides = [p for p in params if p.name in master.get("instance_properties", [])]
-    # Net assignments vary between instances. The geometry witness is entirely
-    # local to the measured master and includes physical layer and purpose.
-    witness = dict(
-        library=library,
-        cell=cell,
-        kind=bound["kind"],
-        scale=scale,
-        box=device["box"],
-        terminals=contacts,
-    )
-    require(sha(witness) == bound["geometry_sha256"], "draw_oa_master")
+    personal_draw.check_master_geometry(device, master, bound, scale, contacts)
     rows = [
         _row("DOA_I", name, library, cell, orient, *at, *transform(device["box"], at, orient)),
         *(
@@ -255,6 +245,9 @@ def _drawing(
         )
         rows.append(_row("DOA_R", tag, layer, purpose, net, *box))
 
+    for net in sorted(spec["nets"]):
+        actions.append(f'unless(nets["{net}"]=dbCreateNet(cv "{net}") error("net"))')
+        rows.append(_row("DOA_N", net))
     for pose in inventory["instances"]:
         measured, params, master, native = _instance(site, pose, scale)
         rows.extend(measured)
@@ -286,10 +279,13 @@ def _drawing(
                     f"inst=dbCreateInst({args})",
                 ]
             )
+        if "layout_sha256" in master:
+            checks.append(f'pending["child|{key}"]=t')
+            links = personal_draw.child_connections(spec["instances"][key])
+            for term, parent_net in sorted(links.items()):
+                rows.append(_row("DOA_C", key, term, parent_net))
+                actions.append(f'doaAttach(inst "{term}" nets["{parent_net}"])')
         actions.append('unless(inst && dbClose(master) error("instance"))')
-    for net in sorted(spec["nets"]):
-        actions.append(f'unless(nets["{net}"]=dbCreateNet(cv "{net}") error("net"))')
-        rows.append(_row("DOA_N", net))
     for r in inventory["rectangles"]:
         rect("r_" + r["id"], layers[r["layer"]], "drawing", r["net"], r["box"])
         actions.append('unless(dbAddFigToNet(fig net) error("wire net"))')
@@ -362,6 +358,16 @@ procedure(doaParameters(obj params props tag pending)
    unless(text error("parameter type"))
    doaEmit(pending sprintf(nil "%s|%s|%s|%s|%s"
     tag obj~>name car(found)~>name cadr(expected) text)))))
+procedure(doaReadChild(cv obj pending)
+ let((master link term net)
+  master=obj~>master
+  unless(length(obj~>instTerms)==length(master~>terminals) error("child terminal count"))
+  foreach(link obj~>instTerms
+   term=link~>term
+   net=link~>net
+   unless(term && net && eq(dbFindTermByName(master term~>name) term)
+    && eq(dbFindNetByName(cv net~>name) net) error("child connection"))
+   doaEmit(pending sprintf(nil "DOA_C|%s|%s|%s" obj~>name term~>name net~>name)))))
 procedure(doaInstance(obj units devices pending)
  let((master entry params props terminal pin fig)
   master=obj~>master
@@ -397,7 +403,9 @@ procedure(doaRead(cv units devices pending)
   doaEmit(pending sprintf(nil "DOA_V|%s|%s|%d" cv~>libName cv~>cellName units))
   when(cv~>mosaics || cv~>vias || cv~>figGroups || cv~>groups || cv~>markers
    error("unsupported object"))
-  foreach(obj cv~>instances doaInstance(obj units devices pending))
+  foreach(obj cv~>instances
+   doaInstance(obj units devices pending)
+   when(pending[sprintf(nil "child|%s" obj~>name)] doaReadChild(cv obj pending)))
   foreach(net cv~>nets doaEmit(pending sprintf(nil "DOA_N|%s" net~>name)))
   foreach(fig cv~>shapes
    case(fig~>objType
@@ -426,6 +434,22 @@ _MARK = """
 procedure(doaTag(fig tag)
  unless(fig && dbReplaceProp(fig "mcpLayoutObjectId" "string" tag) error("tag")))
 """
+
+
+_ATTACH = r"""
+procedure(doaAttach(inst terminal net)
+ let((term link)
+  unless(inst && net error("child target"))
+  term=dbFindTermByName(inst~>master terminal)
+  unless(term && !setof(it inst~>instTerms eq(it~>term term)) error("child terminal"))
+  link=dbCreateConn(net inst term)
+  unless(link && eq(link~>term term) && eq(link~>net net)
+   && memq(link inst~>instTerms) error("child connection"))))
+"""
+
+
+def _version(rows: list[str]) -> int:
+    return 2 if any(line.startswith("DOA_C|") for line in rows) else 1
 
 
 def _program(
@@ -477,13 +501,15 @@ def _program(
         finish = 'unless(dbSave(cv) error("save"))'
     else:
         setup.append(f'unless(ddGetObj({identity}) error("missing view"))')
+    version = _version(rows)
     program = (
         _READER
         + (_MARK if actions is not None else "")
+        + (_ATTACH if actions is not None and version == 2 else "")
         + rf"""
 procedure(doaRun()
  let((lib ref cv master inst net term fig devices pending nets)
-  printf("DOA_BEGIN|1|{"create" if actions is not None else "reopen"}\n")
+  printf("DOA_BEGIN|{version}|{"create" if actions is not None else "reopen"}\n")
   devices=makeTable('devices nil)
   pending=makeTable('pending nil)
   nets=makeTable('nets nil)
@@ -496,7 +522,7 @@ procedure(doaRun()
   doaRead(cv {scale} devices pending)
   {finish}
   unless(dbClose(cv) error("close"))
-  printf("DOA_END|1\n")
+  printf("DOA_END|{version}\n")
   t))
 if(errset(doaRun() t) then exit(0) else exit(1))
 """
@@ -530,6 +556,7 @@ def check_frames(expected: list[str], saved: Data, reopened: Data) -> None:
     """Compare the two captured inventories with render's records, without issuing custody."""
     code = "draw_oa_observation"
     require(0 < len(expected) == len(set(expected)) <= 16384, code)
+    version = _version(expected)
     for phase, frame in (("create", saved), ("reopen", reopened)):
         require(
             type(frame) is dict and frame.get("complete") is True and frame.get("errors") == [],
@@ -539,8 +566,8 @@ def check_frames(expected: list[str], saved: Data, reopened: Data) -> None:
         require(
             type(lines) is list
             and len(lines) == len(expected) + 2
-            and lines[0] == "DOA_BEGIN|1|" + phase
-            and lines[-1] == "DOA_END|1"
+            and lines[0] == f"DOA_BEGIN|{version}|{phase}"
+            and lines[-1] == f"DOA_END|{version}"
             and all(type(s) is str and len(s) <= 512 for s in lines)
             and sorted(lines[1:-1]) == expected,
             code,
