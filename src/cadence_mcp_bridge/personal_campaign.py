@@ -13,8 +13,15 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from cadence_mcp_bridge import (
+    personal_draw,
+    personal_draw_oa,
+    personal_oa,
+    personal_planes,
+    personal_reports,
+    personal_routing,
+)
 from cadence_mcp_bridge import personal_geometry as geometry
-from cadence_mcp_bridge import personal_oa, personal_planes, personal_reports, personal_routing
 from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
@@ -80,6 +87,9 @@ class Campaign:
         _scope(site, grant)
         self.site = deepcopy(site)
         self.multi = "schematic" in site
+        self.can_draw = "drawing" in site
+        if self.can_draw:
+            personal_draw.check_registration(self.site)
         require(
             self.multi or grant.controls not in personal_planes.SINGLE_CONTROLS, "control_profile"
         )
@@ -100,11 +110,17 @@ class Campaign:
                     scope=self.token,
                     solver=digest(read_local(engine(site))),
                     seeds=[secrets.token_hex(16), secrets.token_hex(16)],
+                    **({"drawing_engine": personal_draw.code_digest()} if self.can_draw else {}),
                 ),
             )
         require(self.folder.resolve(strict=True) == self.folder, "campaign_path")
         self.enrolled = json.loads(read_local(self.folder / "enrollment.json"))
         require(self.enrolled["scope"] == self.token, "different_grant")
+        if self.can_draw:
+            require(
+                self.enrolled.get("drawing_engine") == personal_draw.code_digest(),
+                "draw_code_changed",
+            )
         self.token = sha(self.enrolled)
         self.state: Data = dict(
             phase="place",
@@ -190,9 +206,36 @@ class Campaign:
                 info["result"] = deepcopy(job["result"])
             return info
 
-    def submit(self, operation: str, target: str, action: str) -> Data:
+    def drawing_inputs(self) -> Data:
+        require(self.can_draw, "draw_not_registered")
+        return personal_draw.inputs(self.site, self.grant.site_sha256)
+
+    def preview(self, target: str, plan: Data) -> Data:
+        with self.guard:
+            require(
+                self.can_draw
+                and self.pending is None
+                and target == self.token
+                and self.grant.controls == "none"
+                and (
+                    self.state["phase"] == "place"
+                    or (self.state["phase"] == "repair" and self.state.get("drawing"))
+                ),
+                "draw_not_available",
+            )
+            require(sha(self.site) == self.grant.site_sha256, "site_changed")
+            candidate = personal_draw.compile_plan(self.site, plan)
+            personal_draw.check_novel(self.state, candidate)
+            return candidate
+
+    def submit(self, operation: str, target: str, action: str, plan: Data | None = None) -> Data:
         require(str(UUID(operation, version=4)) == operation, "operation_id")
-        cmd = dict(operation=operation, target=target, action=action)
+        cmd: Data = dict(operation=operation, target=target, action=action)
+        require((plan is not None) == (action == "draw"), "draw_argument")
+        if plan is not None:
+            require(self.can_draw and self.grant.controls == "none", "draw_not_authorized")
+            personal_draw.validate_plan(plan)
+            cmd["drawing"] = deepcopy(plan)
         with self.guard:
             if operation in self.jobs:
                 job = self.jobs[operation]
@@ -203,10 +246,19 @@ class Campaign:
             require(
                 action == "stop"
                 and phase in _EDITS + _CHECKS
-                or (action == "apply" and phase in _EDITS)
+                or (action == "apply" and phase in _EDITS and not self.state.get("drawing"))
+                or (
+                    action == "draw"
+                    and (phase == "place" or (phase == "repair" and self.state.get("drawing")))
+                )
                 or (action == "verify" and phase in _CHECKS),
                 "unexpected_phase",
             )
+            if plan is not None:
+                # Invalid proposals never reserve a write or consume a revision.
+                require(sha(self.site) == self.grant.site_sha256, "site_changed")
+                candidate = personal_draw.compile_plan(self.site, cmd["drawing"])
+                personal_draw.check_novel(self.state, candidate)
             state = deepcopy(self.state)
             if state["start"] is None:
                 state["start"] = now().isoformat()
@@ -224,7 +276,7 @@ class Campaign:
                 self._stop(s, "operator_stop")
                 result: Data = {"stopped": True}
             else:
-                result = self._step(s, key, p)
+                result = self._step(s, key, p, cmd.get("drawing"))
             status = "complete"
         except Exception as exc:
             # Do not publish native stdout, paths or arbitrary exception text.
@@ -307,7 +359,7 @@ class Campaign:
     def _limit(self, s: Data) -> int:
         return 1 if s["case"] == "limit" else self.grant.max_edits
 
-    def _step(self, s: Data, key: str, p: Path) -> Data:
+    def _step(self, s: Data, key: str, p: Path, plan: Data | None = None) -> Data:
         self._time(s)
         require(
             sha(self.site) == self.grant.site_sha256
@@ -316,7 +368,11 @@ class Campaign:
         )
         phase = s["phase"]
         kind = "oa" if phase in _EDITS else phase
-        if kind == "oa":
+        if plan is not None:
+            require(kind == "oa" and self.can_draw, "draw_not_available")
+            s["drawing"] = True
+            item = personal_draw.prepare(self.site, s, plan, self.grant)
+        elif kind == "oa":
             item = self._prepare(s, p)
         else:
             item = s["items"][-1]
@@ -325,13 +381,28 @@ class Campaign:
         rev = item["revision"]
         z = item["plan"]
         oa = personal_oa if self.multi else geometry
-        create, reopen, expected = oa.render(self.site, z, rev)
+        custom = s.get("drawing") is True
+        native_plan = custom and kind == "oa" and "drawing_oa" in self.site
+        native_expected: list[str] = []
+        if custom:
+            require(
+                self.can_draw and self.enrolled["drawing_engine"] == personal_draw.code_digest(),
+                "draw_code_changed",
+            )
+            drawing = personal_draw.compile_plan(self.site, z["drawing"])
+            require(drawing == item["validated"], "draw_validation_changed")
+            if native_plan:
+                create, reopen, native_expected = personal_draw_oa.render(
+                    self.site, z["drawing"], rev
+                )
+        else:
+            create, reopen, expected = oa.render(self.site, z, rev)
         drc_key = "repeat-drc" if kind == "repeat-lvs" else "drc"
         if kind.endswith("lvs"):
             require(
                 item[drc_key]["verdict"] == "CLEAN" and not item[drc_key]["total"], "drc_required"
             )
-        request = dict(
+        request: Data = dict(
             kind=kind,
             revision=rev,
             operation=key,
@@ -345,11 +416,20 @@ class Campaign:
             layout_sha256=item.get("layout"),
             plan=z,
             mandatory_failures=item["flags"],
-            create=create,
-            reopen=reopen,
-            expected=expected,
             drc=item.get(drc_key) if kind.endswith("lvs") else None,
         )
+        if custom:
+            request.update(
+                drawing=drawing,
+                destination=self.site["targets"][rev - 1]["library"],
+                source_sha256=self.site["source_sha256"],
+                site_sha256=self.grant.site_sha256,
+            )
+            if native_plan:
+                # Only the operator's fixed driver gets these internally produced programs.
+                request.update(create=create, reopen=reopen)
+        else:
+            request.update(create=create, reopen=reopen, expected=expected)
         self._time(s)
         observation = self.execute(deepcopy(request))
         self._time(s)
@@ -370,7 +450,31 @@ class Campaign:
             protected_sha256=s["pins"],
             evidence_sha256=sha(observation),
         )
-        if kind == "oa":
+        if custom and kind == "oa":
+            if native_plan:
+                personal_draw_oa.check_frames(native_expected, g["saved"], g["reopened"])
+            physical = personal_draw.read_drawing(
+                self.site, g, drawing, self.site["targets"][rev - 1]["library"], rev
+            )
+            sessions = [g[origin]["session_sha256"] for origin in ("saved", "reopened")]
+            used_sessions = s.setdefault("draw_sessions", [])
+            require(not set(sessions).intersection(used_sessions), "draw_session_reused")
+            used_sessions.extend(sessions)
+            item.update(layout=_pin(g["readback_layout_sha256"]), observed=physical)
+            require(
+                all(other.get("layout") != item["layout"] for other in s["items"][:-1]),
+                "revision_alias",
+            )
+            reserve(self.folder / f"readback-{rev}.json", g)
+            item["readback"] = sha(g)
+            result.update(
+                observed=physical,
+                plan_sha256=drawing["plan_sha256"],
+                placement=drawing["placement"],
+                wiring=drawing["wiring"],
+            )
+            s["phase"] = "drc"
+        elif kind == "oa":
             physical = oa.observe(self.site, g)
             rows = sorted(g["reopen-clean"]["lines"][1:-1])
             require(
@@ -411,14 +515,19 @@ class Campaign:
                 and fixed["pack_sha256"] == z["rule_pack"],
                 "verification_binding",
             )
-            report = personal_reports.parse(self.site, g, readback, name, rev)
+            if custom:
+                report = personal_reports.parse(self.site, g, readback, name, rev, drawing=True)
+            else:
+                report = personal_reports.parse(self.site, g, readback, name, rev)
             require(
                 report["complete"]
                 and report["total"] == len(report["markers"]) + lvs_findings(report).total(),
                 "incomplete_report",
             )
             semantic_markers(self.site, report)
-            if self.multi:
+            if custom:
+                personal_draw.relate(self.site, report, item["observed"])
+            elif self.multi:
                 personal_planes.related(report, z, self.site)
             else:
                 related(report, z, self.site["geometry"]["rules"]["width"])
