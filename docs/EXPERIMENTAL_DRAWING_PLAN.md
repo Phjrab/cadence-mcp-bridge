@@ -175,6 +175,70 @@ ID. Missing, extra, duplicate or changed objects stop the operation. Each
 verification binds the same source, revision, layout, pack, deck and runset.
 Unsupported or incomplete reports cannot qualify a revision.
 
+### Registered capacitor arrays
+
+The operator can register `drawing.arrays` for matched groups of identical
+two-terminal units. This optional constraint uses ordinary individual placements.
+The client still supplies the same eight fields. It places every active unit in
+`devices` and each required border unit in `dummies`. The checker chooses no
+sites or nets on the client's behalf.
+
+The [wired synthetic example](../tests/unit/test_personal_draw_array_integration.py)
+has two groups of two units. Place one group on each diagonal. This fragment
+belongs in the **operator's** drawing registration.
+
+```json
+{
+  "arrays": {
+    "Bank": {
+      "rows": 2,
+      "columns": 2,
+      "pitch": [32, 32],
+      "terminals": ["Hi", "Lo"],
+      "orientation": "same",
+      "unit_value": 3,
+      "groups": {
+        "A": {"members": ["A1", "A2"], "nets": ["NA", "G"], "total": 6},
+        "B": {"members": ["B1", "B2"], "nets": ["NB", "G"], "total": 6}
+      },
+      "border": null
+    }
+  }
+}
+```
+
+* Use at least two groups and one fixed primitive variant. Register identical
+  local boxes, terminal windows and blockages for the units. Match each
+  ordered terminal to its corresponding net. The two active nets must differ.
+  Express every value in a common integer unit selected at the site.
+  Each group total must equal its count times `unit_value`. Both fields are
+  positive integers up to 100,000,000. The operator must independently verify
+  the unit value and group totals against the source and device data.
+* Rows and columns describe the filled active grid. Pitch is the distance
+  between adjacent box centers in x and y, in DBU. The client may translate
+  the array inside the outline. Every group must share the array center and
+  occupy opposite sites in pairs. With `same`, all active orientations agree
+  and an odd-by-odd grid admits one central unit. With `opposite`, each mate
+  must be turned by 180 degrees and no central unit is allowed.
+* Choose `border: null` explicitly only for a design approved without a ring.
+  For a full one-unit ring, supply a `border` object with `members` listing
+  every dummy ID including the four corners and `nets` specifying both
+  terminations in plate order. All dummies use one separate fixed macro of the
+  same size. The same orientation policy applies within the ring. Keep members
+  distinct across arrays and row dummy pairs. Allow at most 256 sites per array
+  including the ring. Keep other devices out of the array envelope. A guard
+  may enclose the whole array.
+
+Preview reports `placement.arrays` with counts and doubled DBU centers
+so that half-unit offsets are exact. Each group's `registered_total` is the
+registered unit value multiplied by the verified member count. It represents
+the declared nominal quantity. `opposite_pairs` includes border pairs.
+The maximum permitted center difference is zero. The save and independent
+reopen checks compare every member's identity, pose and registered master
+evidence with the compiled inventory. This establishes geometric balance using
+box centers. Effective plate centers, electrical matching and parasitic balance
+require separate evidence. Connectivity, DRC and LVS still run for the cell.
+
 ### Optional OA renderer
 
 An operator can use

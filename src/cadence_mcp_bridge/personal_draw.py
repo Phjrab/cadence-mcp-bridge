@@ -37,6 +37,7 @@ def code_digest() -> str:
         "personal_draw_data",
         "personal_draw_connectivity",
         "personal_draw_placement",
+        "personal_draw_arrays",
         "personal_draw_oa",
         "personal_draw_identity",
         "personal_campaign",
@@ -49,6 +50,7 @@ def code_digest() -> str:
 
 
 def check_registration(site: Data) -> None:
+    validate_spec(site["drawing"])
     _bindings(site)
     # Path comparisons are lexical here. The fixed adapter must also resolve
     # the actual identities immediately before exclusively creating a copy.
@@ -75,7 +77,6 @@ def inputs(site: Data, site_pin: str) -> Data:
     require(sha(site) == site_pin, "site_changed")
     check_registration(site)
     # Expose only the fixed design constraints. No local paths, selectors or code.
-    validate_spec(site["drawing"])
     return dict(
         version=1,
         spec=deepcopy(site["drawing"]),
@@ -146,6 +147,15 @@ def _bindings(site: Data) -> Data:
         and set(variants) == {r["variant"] for r in spec["instances"].values()},
         "draw_variant_coverage",
     )
+    for bank in spec.get("arrays", {}).values():
+        for group in bank["groups"].values():
+            for key in group["members"]:
+                v = spec["instances"][key]["variant"]
+                require(variants[v]["kind"] == "primitive", "draw_array_master")
+        if bank["border"] is not None:
+            for key in bank["border"]["members"]:
+                v = spec["instances"][key]["variant"]
+                require(variants[v]["kind"] == "macro", "draw_array_master")
     for data in variants.values():
         _pin(data["geometry_sha256"])
         _pin(data["parameters_sha256"])
