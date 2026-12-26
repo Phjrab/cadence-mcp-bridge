@@ -176,6 +176,16 @@ def _drawing(site: Data, z: Data) -> tuple[list[str], list[str], str]:
                 _columns("LY06_PIN", key, name, name, direction),
             ]
         )
+    if anchor := personal_routing.ground_label(site):
+        ground, x, y = anchor
+        actions.extend(
+            [
+                f'fig=dbCreateLabel(cv list("Metal2" "label") {point(x, y)} "{ground}" '
+                f'"centerCenter" "R0" "roman" {unit(x)})',
+                'pgMark(fig "global_return")',
+            ]
+        )
+        rows.append(_columns("LY06_LABEL", "global_return", "Metal2", "label", ground, x, y))
     _require(len(rows) == len(set(rows)) <= _MAX_ROWS - 2)
     return actions, sorted(rows), "list(" + "\n  ".join(parameters) + ")"
 
@@ -398,6 +408,17 @@ def _inventory(site: Data, rows: list[str]) -> Data:
     _require(len(set(map(tuple, vias))) == len(vias))
     ports: Data = {}
     expected = []
+    if anchor := personal_routing.ground_label(site):
+        ground, x, y = anchor
+        _require(
+            any(
+                w["layer"] == "Metal2"
+                and w["box"][0] < x < w["box"][2]
+                and w["box"][1] < y < w["box"][3]
+                for w in wires
+            )
+        )
+        expected.append(_columns("LY06_LABEL", "global_return", "Metal2", "label", ground, x, y))
     for name, key in pins.items():
         box = pads[key]
         center = _center(box, grid)

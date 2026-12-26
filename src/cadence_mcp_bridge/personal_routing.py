@@ -24,12 +24,14 @@ from cadence_mcp_bridge.variable_contracts import BindingName, Digest, VariableM
 type _Direction = Literal["input", "output", "inputOutput"]
 type _Rect = tuple[int, int, int, int]
 type _XY = tuple[int, int]
+# A single trailing bang is reserved for the registered global return.
+type _Net = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_#-]{0,63}!?$", max_length=64)]
 _TERMS = ("D", "G", "S", "B")
 
 
 class _Mos(VariableModel):
     kind: Literal["nmos", "pmos"]
-    terminals: Annotated[dict[BindingName, BindingName], Field(min_length=4, max_length=4)]
+    terminals: Annotated[dict[BindingName, _Net], Field(min_length=4, max_length=4)]
     master: BindingName
     parameters: Annotated[list[_Parameter], Field(min_length=1, max_length=64)]
     bounds: _Box
@@ -42,7 +44,7 @@ class _Schematic(VariableModel):
     devices: Annotated[dict[BindingName, _Mos], Field(min_length=1, max_length=8)]
     ports: Annotated[dict[BindingName, _Direction], Field(min_length=1, max_length=32)]
     power: BindingName
-    ground: BindingName
+    ground: _Net
 
 
 class _Metal(VariableModel):
@@ -76,14 +78,14 @@ class _Geometry(VariableModel):
 
 class _Wire(VariableModel):
     id: _Tag
-    net: BindingName
+    net: _Net
     layer: Literal["Metal1", "Metal2"]
     box: _Box
 
 
 class _Via(VariableModel):
     id: _Tag
-    net: BindingName
+    net: _Net
     at: _Point
 
 
@@ -151,11 +153,16 @@ def _registration(site: Data) -> tuple[_Schematic, _Geometry]:
             all(c % grid == 0 for b in (dev.bounds, *dev.pins.values()) for c in b),
             "routing_device_grid",
         )
+    require(all(not n.endswith("!") or n == sch.ground for n in nets), "routing_global_net")
+    global_return = sch.ground.endswith("!")
+    if global_return:
+        require(sch.ground[:-1] not in nets, "routing_ground_alias")
+    bound = set(sch.ports) | ({sch.ground} if global_return else set())
     require(
-        sch.ground != sch.power and {sch.ground, sch.power} <= set(sch.ports) <= set(nets),
+        sch.ground != sch.power and {sch.ground, sch.power} <= bound <= set(nets),
         "routing_port_nets",
     )
-    require(all(n in sch.ports or count >= 2 for n, count in nets.items()), "routing_dangling_net")
+    require(all(n in bound or count >= 2 for n, count in nets.items()), "routing_dangling_net")
     return sch, geo
 
 
@@ -229,6 +236,15 @@ def _port_boxes(sch: _Schematic, c: _Channel) -> dict[str, list[int]]:
     return {net: list(_square(c.track, c.levels[net], c.track)) for net in sorted(sch.ports)}
 
 
+def ground_label(site: Data) -> tuple[str, int, int] | None:
+    """Derive the implicit return anchor independently of editable wire IDs."""
+    sch, g = _registration(site)
+    if not sch.ground.endswith("!"):
+        return None
+    channel = _place(sch, g.rules)
+    return sch.ground, channel.track, channel.levels[sch.ground]
+
+
 def validate(site: Data, z: Data) -> None:
     """Enforce immutable source, placement and port anchors, even for repairs.
 
@@ -258,6 +274,19 @@ def validate(site: Data, z: Data) -> None:
     routes: list[_Wire | _Via] = [*layout.wires, *layout.vias]
     ids = [obj.id for obj in routes] + [p.id for p in layout.ports]
     ids.extend("label_" + p.id for p in layout.ports)
+    if sch.ground.endswith("!"):
+        ids.append("global_return")
+        x, y = c.track, c.levels[sch.ground]
+        require(
+            any(
+                w.layer == "Metal2"
+                and w.net == sch.ground
+                and w.box[0] < x < w.box[2]
+                and w.box[1] < y < w.box[3]
+                for w in layout.wires
+            ),
+            "routing_ground_label",
+        )
     require(len(set(ids)) == len(ids), "routing_duplicate_id")
     require(
         len({(w.layer, tuple(w.box)) for w in layout.wires}) == len(layout.wires)
@@ -405,7 +434,7 @@ def plan(site: Data) -> Data:
     upper = g.rules.Metal2
     minimum = _ceil(upper.area, 2 * c.track * g.rules.grid) // (2 * c.track)
     for net, y in c.levels.items():
-        left = 0 if net in sch.ports else min(columns[net]) - c.track
+        left = 0 if net in sch.ports or net == sch.ground else min(columns[net]) - c.track
         right = max(max(columns[net]) + c.track, left + minimum)
         draw("Metal2", net, (left, y - c.track, right, y + c.track))
     ports = [
