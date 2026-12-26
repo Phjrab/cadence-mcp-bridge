@@ -226,6 +226,7 @@ def _count_rows(
     lines: list[str],
     *,
     repeated: bool = False,
+    grouped: dict[int, int] | None = None,
 ) -> list[tuple[AssuraRuleLayer, str]]:
     engine, end = _termination(lines, lvs=False)
     for field, value in (
@@ -252,9 +253,16 @@ def _count_rows(
     ids = set()
     for serial, line in enumerate(rows[1:-1], 1):
         index, message, first, second = _fields(r"\( *([0-9]+)\) (.+) ([0-9]+) ([0-9]+)", line)
-        _require(int(index) == serial and first == second and len(first) <= 4)
-        count = int(first)
-        _require(first == str(count) and (repeated or count <= 1) and len(active) + count <= 4096)
+        _require(int(index) == serial and max(len(first), len(second)) <= 4)
+        if first != second:
+            # A single real child error may be shared by identical placements.
+            # Only the caller that proves each placement can request this form.
+            if grouped is None or not repeated or second != "1":
+                raise ValueError
+            _require(2 <= int(first) <= 8 and first == str(int(first)))
+            grouped[serial] = int(first)
+        count = int(second)
+        _require(second == str(count) and (repeated or count <= 1) and len(active) + count <= 4096)
         if serial in lookup:
             _require(message.startswith(lookup[serial].rule_id + ":"))
         if count:
@@ -262,7 +270,8 @@ def _count_rows(
             _require(binding.rule_id not in ids)
             ids.add(binding.rule_id)
             active.extend([(binding, message)] * count)
-    _require(int(flat) == int(real) == len(active))
+    _require(int(real) == len(active))
+    _require(int(flat) == len(active) + sum(n - 1 for n in (grouped or {}).values()))
     return active
 
 

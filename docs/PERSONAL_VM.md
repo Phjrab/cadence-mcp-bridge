@@ -131,6 +131,21 @@ The planner adds a grid-aligned drawing rectangle only where needed, checks
 it on both reads, and leaves the MOS parameters and all pins unchanged.
 Missing clearance or insufficient room stops placement.
 
+For a device with a registered body implant, an optional `well` specifies the
+measured rectangular `box`, layer and independently checked growth `window`
+in the same local coordinates. Register `geometry.rules.well_widths` in
+database units and bind the corresponding local rows as `width`. The window
+must fit inside the device bounds. The original well must enclose the
+completed body implant. An undersized well grows only along the deficient
+axes, inside the window. The same readback checks apply to this rectangle.
+
+Some reports give one child error shared by several placements. The
+experimental reader expands that case only for registered body or well
+geometry, with one environment, a matching total and a unique transform
+for every placement of the reported master. It verifies the representative
+world box and each local box and parameter set before returning one marker
+per instance. An ambiguous grouping stops the campaign.
+
 For a child implant marker, the reader checks the reported local and world
 boxes against the independently reopened placement, orientation, master,
 parameters and body terminal. A unique match identifies the instance and

@@ -108,7 +108,9 @@ def related(report: Data, z: Data, site: Data) -> None:
     for m in report["markers"]:
         layer = m["layer"]
         region = ml.rect(m["box"])
-        if layer in site["geometry"]["rules"].get("bulk_areas", {}):
+        if any(
+            layer in site["geometry"]["rules"].get(k, {}) for k in ("bulk_areas", "well_widths")
+        ):
             matches = [
                 b
                 for b in routing.bulk_contacts(site)
