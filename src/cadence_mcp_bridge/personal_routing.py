@@ -29,6 +29,14 @@ type _Net = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_#-]{0,63}!?$", ma
 _TERMS = ("D", "G", "S", "B")
 
 
+class _Bulk(VariableModel):
+    """Local implant and the independently qualified free window around B."""
+
+    layer: BindingName
+    box: _Box
+    window: _Box
+
+
 class _Mos(VariableModel):
     kind: Literal["nmos", "pmos"]
     terminals: Annotated[dict[BindingName, _Net], Field(min_length=4, max_length=4)]
@@ -37,6 +45,7 @@ class _Mos(VariableModel):
     bounds: _Box
     pins: Annotated[dict[BindingName, _Box], Field(min_length=4, max_length=4)]
     orient: Literal["R0", "MY"]
+    bulk: _Bulk | None = None
 
 
 class _Schematic(VariableModel):
@@ -65,6 +74,10 @@ class _Rules(VariableModel):
     Metal2: _Metal
     via: _Cut
     device_gap: PositiveDBU
+    bulk_areas: Annotated[
+        dict[BindingName, Annotated[int, Field(gt=0, le=(2**31 - 1) ** 2)]],
+        Field(max_length=2),
+    ] = {}
 
 
 class _Geometry(VariableModel):
@@ -163,6 +176,14 @@ def _registration(site: Data) -> tuple[_Schematic, _Geometry]:
         "routing_port_nets",
     )
     require(all(n in bound or count >= 2 for n, count in nets.items()), "routing_dangling_net")
+    require(
+        set(geo.rules.bulk_areas) == {d.bulk.layer for d in sch.devices.values() if d.bulk}
+        and not {"Metal1", "Metal2", "Via"}.intersection(geo.rules.bulk_areas),
+        "routing_bulk_layer",
+    )
+    for dev in sch.devices.values():
+        if dev.bulk:
+            _bulk_box(dev, geo.rules)
     return sch, geo
 
 
@@ -181,6 +202,60 @@ def _shift(box: list[int], orient: str, at: _XY) -> _Rect:
         left, right = -right, -left
     x, y = at
     return left + x, bottom + y, right + x, top + y
+
+
+def _bulk_box(dev: _Mos, rules: _Rules) -> list[int]:
+    """Grow only inside the registered window. Never edit a master or move a pin."""
+    bulk = dev.bulk
+    if bulk is None:
+        raise Refused("routing_bulk_missing")
+    x, y, u, v = bulk.box
+    a, b, c, d = bulk.window
+    g = rules.grid
+    for outer, inner in (
+        (dev.bounds, bulk.window),
+        (bulk.window, bulk.box),
+        (bulk.box, dev.pins["B"]),
+    ):
+        require(
+            all(outer[i] <= inner[i] < inner[i + 2] <= outer[i + 2] for i in (0, 1)),
+            "routing_bulk_window",
+        )
+    require(all(k % g == 0 for k in (*bulk.box, *bulk.window)), "routing_bulk_grid")
+    for key, pin in dev.pins.items():
+        if key != "B":
+            require(
+                _apart((a, b, c, d), (pin[0], pin[1], pin[2], pin[3]), g), "routing_bulk_obstacle"
+            )
+    area = rules.bulk_areas[bulk.layer]
+    require((c - a) * (d - b) >= area, "routing_bulk_capacity")
+    # Prefer the existing width. Expand in X only if the full height cannot fit.
+    width = max(u - x, _ceil(area, (d - b) * g) // (d - b))
+    height = max(v - y, _ceil(area, width * g) // width)
+    left = max(a, min(c - width, x - ((width - (u - x)) // (2 * g)) * g))
+    bottom = max(b, min(d - height, y - ((height - (v - y)) // (2 * g)) * g))
+    return [left, bottom, left + width, bottom + height]
+
+
+def bulk_contacts(site: Data) -> list[Data]:
+    """Locked, plan-independent B implants in the same frame as measured contacts."""
+    sch, geo = _registration(site)
+    channel = _place(sch, geo.rules)
+    result: list[Data] = []
+    for name, dev in sorted(sch.devices.items()):
+        if dev.bulk is None:
+            continue
+        at = channel.positions[name]
+        result.append(
+            dict(
+                id=f"bulk{len(result) + 1}",
+                instance=name,
+                layer=dev.bulk.layer,
+                original=list(_shift(dev.bulk.box, dev.orient, at)),
+                box=list(_shift(_bulk_box(dev, geo.rules), dev.orient, at)),
+            )
+        )
+    return result
 
 
 def _square(x: int, y: int, r: int) -> _Rect:
@@ -274,6 +349,7 @@ def validate(site: Data, z: Data) -> None:
     routes: list[_Wire | _Via] = [*layout.wires, *layout.vias]
     ids = [obj.id for obj in routes] + [p.id for p in layout.ports]
     ids.extend("label_" + p.id for p in layout.ports)
+    ids.extend(f"bulk{i + 1}" for i in range(sum(d.bulk is not None for d in sch.devices.values())))
     if sch.ground.endswith("!"):
         ids.append("global_return")
         x, y = c.track, c.levels[sch.ground]

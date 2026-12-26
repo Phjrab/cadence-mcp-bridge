@@ -135,6 +135,9 @@ def _drawing(site: Data, z: Data) -> tuple[list[str], list[str], str]:
 
     for wire in z["wires"]:
         rect(wire["id"], wire["layer"], "drawing", wire["box"])
+    for body in personal_routing.bulk_contacts(site):
+        if body["box"] != body["original"]:
+            rect(body["id"], body["layer"], "drawing", body["box"])
     if z["vias"]:
         actions.extend(
             [
@@ -351,6 +354,11 @@ def _inventory(site: Data, rows: list[str]) -> Data:
     wires: list[Data] = []
     vias: list[list[int]] = []
     pads: dict[str, list[int]] = {}
+    supplements = {
+        b["id"]: (b["layer"], b["box"])
+        for b in personal_routing.bulk_contacts(site)
+        if b["box"] != b["original"]
+    }
     pins: dict[str, str] = {}
     labels: list[str] = []
     tags = set()
@@ -382,7 +390,9 @@ def _inventory(site: Data, rows: list[str]) -> Data:
         if kind == "LY06_RECT":
             layer, purpose, *values = fields
             box = _box(_measured(values, grid))
-            if purpose == "drawing":
+            if ident in supplements:
+                _require(purpose == "drawing" and supplements.pop(ident) == (layer, box))
+            elif purpose == "drawing":
                 _require(layer in ("Metal1", "Metal2"))
                 wires.append({"layer": layer, "box": box})
             else:
@@ -396,7 +406,7 @@ def _inventory(site: Data, rows: list[str]) -> Data:
             vias.append(at)
         else:
             raise ValueError("unknown_record")
-    _require(set(placed) == set(contacts))
+    _require(not supplements and set(placed) == set(contacts))
     _require(
         Counter(devices)
         == Counter(row for name, at in placed.items() for row in _device_rows(site, name, at))

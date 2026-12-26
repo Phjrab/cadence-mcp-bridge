@@ -20,7 +20,14 @@ def bindings(site: Data) -> dict[tuple[str, str], str]:
             all(isinstance(x, str) for x in (name, layer, kind))
             and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}", name)
             and kind in KINDS
-            and layer in {"Metal1", "Metal2", "Via"},
+            and (
+                layer in {"Metal1", "Metal2", "Via"}
+                or (
+                    "schematic" in site
+                    and kind == "area"
+                    and layer in site.get("geometry", {}).get("rules", {}).get("bulk_areas", {})
+                )
+            ),
             "binding_value",
         )
         require((name, layer) not in by_key, "duplicate_binding")

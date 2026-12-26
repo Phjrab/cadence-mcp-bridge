@@ -108,6 +108,17 @@ def related(report: Data, z: Data, site: Data) -> None:
     for m in report["markers"]:
         layer = m["layer"]
         region = ml.rect(m["box"])
+        if layer in site["geometry"]["rules"].get("bulk_areas", {}):
+            matches = [
+                b
+                for b in routing.bulk_contacts(site)
+                if b["layer"] == layer
+                and b["original"] == m["box"]
+                and b["instance"] == m.get("instance")
+            ]
+            require(len(matches) == 1, "unrelated_marker")
+            m["object_ids"] = [matches[0]["instance"] + ".B"]
+            continue
         ref = [
             (w["id"], w["box"]) for key in ("wires", "ports") for w in z[key] if w["layer"] == layer
         ]

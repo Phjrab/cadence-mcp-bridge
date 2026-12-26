@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from cadence_mcp_bridge import layout_assura_reports as ar
+from cadence_mcp_bridge import personal_routing
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import ZERO_DIGEST
 from cadence_mcp_bridge.layout_reports import REPORT_LIMIT, _um
@@ -163,15 +164,33 @@ def _coordinate(text: str, prefix: str, scale: int) -> _Box:
     return _box([str(_um(x, scale)) for x in values])
 
 
-def _terminal(cfg: _Site, rows: list[list[str]], block: list[str], layer: str, world: _Box) -> None:
+def _terminal(
+    cfg: _Site,
+    rows: list[list[str]],
+    block: list[str],
+    layer: str,
+    world: _Box,
+    contacts: list[_Record] | None = None,
+) -> str:
     # The display includes duplicated, ordered CDF assignments. Resolve the
     # instance independently by master, then compare both assignments exactly.
     _require(block[2].startswith("Cell Name : ") and bool(cfg.cdf_fields))
     name, view, library, *args = block[2].removeprefix("Cell Name : ").split()
     _require(view == "layout" and re.fullmatch(ar._NAME, name) is not None)
     _require(re.fullmatch(ar._NAME, library) is not None)
-    (inst,) = (r for r in rows if r[0] == "LY06_INSTANCE" and r[2:4] == [library, name])
-    _require(len(inst) == 11 and inst[4] in ("R0", "MY"))
+    local = _coordinate(block[9], "1 X ", cfg.dbu_per_um)
+    matches = []
+    for r in rows:
+        if r[0] != "LY06_INSTANCE" or r[2:4] != [library, name]:
+            continue
+        _require(len(r) == 11 and r[4] in ("R0", "MY"))
+        a, b, c, d = local
+        if r[4] == "MY":
+            a, c = -c, -a
+        x, y = int(r[5]), int(r[6])
+        if world == (a + x, b + y, c + x, d + y):
+            matches.append(r)
+    (inst,) = matches
     expected = []
     for spec in cfg.cdf_fields:
         (value,) = (r[3] for r in rows if r[:3] == ["LY06_CDF", inst[1], spec.name])
@@ -186,17 +205,19 @@ def _terminal(cfg: _Site, rows: list[list[str]], block: list[str], layer: str, w
         _require(ar._PARAMETER.fullmatch(assignment) is not None)
         expected.extend([assignment, assignment])
     _require(args == expected)
-    a, b, c, d = _coordinate(block[9], "1 X ", cfg.dbu_per_um)
-    if inst[4] == "MY":
-        a, c = -c, -a
-    x, y = int(inst[5]), int(inst[6])
-    _require(world == (a + x, b + y, c + x, d + y))
     left, bottom, right, top = _box(inst[7:])
     _require(left <= world[0] and bottom <= world[1] and right >= world[2] and top >= world[3])
-    _require(any(r[0] == "LY06_RECT" and r[2:4] == [layer, "drawing"] for r in rows))
     terms = [r for r in rows if r[:2] == ["LY06_TERM", inst[1]]]
     _require(len({r[2] for r in terms}) == len(terms))
-    _require(sum(_box(r[3:]) == world for r in terms) == 1)
+    if contacts is not None:
+        (contact,) = (v for v in contacts if v["layer"] == layer and v["instance"] == inst[1])
+        _require(list(world) == contact["original"])
+        (body,) = (_box(t[3:]) for t in terms if t[2] == "B")
+        _require(all(world[k] <= body[k] < body[k + 2] <= world[k + 2] for k in (0, 1)))
+    else:
+        _require(any(r[0] == "LY06_RECT" and r[2:4] == [layer, "drawing"] for r in rows))
+        _require(sum(_box(r[3:]) == world for r in terms) == 1)
+    return inst[1]
 
 
 def _markers(
@@ -207,6 +228,7 @@ def _markers(
     errors: list[str],
     *,
     multilayer: bool = False,
+    contacts: list[_Record] | None = None,
 ) -> list[_Record]:
     active = ar._count_rows(tag, cfg.cell, cfg.drc_rows, cfg.rule_layers, output, repeated=True)
     counts = Counter(rule.row for rule, _ in active)
@@ -225,7 +247,10 @@ def _markers(
         )
         _require(block[7:9] == ["Shape Environments Status & Error Marker", "1 X1 Y1 X2 Y2"])
         box = _coordinate(block[6], "1 1 ", cfg.dbu_per_um)
+        bulk = any(b["layer"] == rule.layer for b in contacts or [])
+        marker: _Record = {"layer": rule.layer, "rule": rule.rule_id, "box": list(box)}
         if block[2] == target:
+            _require(not bulk)
             _require(box == _coordinate(block[9], "1 X ", cfg.dbu_per_um))
             a, b, c, d = box
             rects = (
@@ -241,12 +266,15 @@ def _markers(
             )
             _require(any(x <= c and y <= d and u >= a and v >= b for x, y, u, v in rects))
         else:
-            _require(counts[rule.row] == 1 and (not multilayer or rule.layer == "Metal1"))
-            _terminal(cfg, rows, block, rule.layer, box)
+            _require(bulk or (counts[rule.row] == 1 and (not multilayer or rule.layer == "Metal1")))
+            instance = _terminal(cfg, rows, block, rule.layer, box, contacts if bulk else None)
+            if bulk:
+                marker["instance"] = instance
+                marker["object_ids"] = [instance + ".B"]
         identity = rule.row, box
         _require(identity not in seen)
         seen.add(identity)
-        markers.append({"layer": rule.layer, "rule": rule.rule_id, "box": list(box)})
+        markers.append(marker)
     return markers
 
 
@@ -290,13 +318,17 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
         _require(len({r.name for r in cfg.cdf_fields}) == len(cfg.cdf_fields))
         _require(len({r.row for r in cfg.rule_layers}) == len(cfg.rule_layers))
         _require(all(r.row <= cfg.drc_rows for r in cfg.rule_layers))
+        contacts: list[_Record] = []
         if "geometry" in site:
             geometry = site["geometry"]
             _require(
                 geometry["scale"] == cfg.dbu_per_um and geometry["rule_pack"] == cfg.pack_sha256
             )
             if "schematic" in site:
-                _require(all(r.layer in ("Metal1", "Metal2", "Via") for r in cfg.rule_layers))
+                if geometry.get("rules", {}).get("bulk_areas"):
+                    contacts = personal_routing.bulk_contacts(site)
+                allowed = {"Metal1", "Metal2", "Via"} | {b["layer"] for b in contacts}
+                _require(all(r.layer in allowed for r in cfg.rule_layers))
             else:
                 _require(all(r.layer == geometry["layer"] for r in cfg.rule_layers))
         tag = f"{cfg.layout_prefix}{revision:02d}"
@@ -318,7 +350,13 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
         if kind == "drc":
             ar._summary(_file(guest, ".sum"))
             markers = _markers(
-                cfg, tag, rows, output, _file(guest, ".err"), multilayer="schematic" in site
+                cfg,
+                tag,
+                rows,
+                output,
+                _file(guest, ".err"),
+                multilayer="schematic" in site,
+                contacts=contacts,
             )
             verdict = "VIOLATIONS" if markers else "CLEAN"
         else:
