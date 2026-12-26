@@ -243,8 +243,9 @@ locations, seeds and net tags on wires remain outside the solver.
 
 Only a strictly improving proposal with no new mandatory deficit may
 produce a trial. The actual DRC marker multiset must shrink without new
-markers. For an LVS edit, DRC must stay clean and the named pin errors
-must strictly decrease. Preserve the rejected trial and the last accepted
+markers. For an LVS edit, DRC must stay clean and the combined multiset of
+pin, net and instance findings must strictly decrease. A different instance
+or a different terminal map counts as a new finding. Preserve the rejected trial and the last accepted
 revision. Stop on a regression, unsupported report, inconsistent final
 check, repeated finding or spent budget.
 
@@ -254,7 +255,7 @@ digest are recorded before the first action. Do not redraw a failed case.
 
 | Opt-in control | Two-plane exercise |
 | --- | --- |
-| `metal_gap` | Protrusion near the adjacent second-metal track |
+| `metal_gap` | Protrusion leaving one positive grid step between second-metal tracks. Requires a larger registered spacing. |
 | `via_shift` | Displaced cut with incomplete landing coverage |
 | `short_bridge` | A bridge between tracks, requiring a registered marker or supported LVS evidence |
 | `metal_open` or `via_open` | A broken track or missing via, requiring clean DRC followed by a named LVS mismatch |
@@ -265,8 +266,18 @@ a disconnected control wire. An `edit_limit` stop with residual findings
 is a successful stopping test and a failed layout.
 
 The [paired reader](LAYOUT_ASSURA_REPORTS.md) also supports repeated flat
-markers and selected reflected-device coordinates. A named schematic-side
+markers and selected reflected-device coordinates. A schematic-side
 unbound pin must agree with measured connectivity to trigger an LVS-only
-repair. Unsupported net/device grammars, ambiguous input or a missing
-report stop the campaign. Prior single-plane VM trials do not qualify this
-new profile.
+repair. The two-plane reader also recognizes a specific comparison with
+bad initial net bindings and unmatched MOS instances. It cross-checks the
+device reductions, terminal tables, net details and error summary. Each
+binding pair and each unmatched instance contributes a finding. Several
+findings can describe one physical fault.
+
+For a grouped repair, both sides must identify a common named boundary
+on exactly one measured short or open. A reduced group can hide its
+internal node. The solver does not guess a correspondence between
+extracted instance identifiers and schematic instance names. Unknown
+formats, ambiguous evidence and missing reports stop the campaign.
+The generic paired reader still refuses this mismatch format outside the
+experimental profile.

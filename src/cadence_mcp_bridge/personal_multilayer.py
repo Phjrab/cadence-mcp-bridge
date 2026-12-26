@@ -392,6 +392,32 @@ def proposals(s: State, f: Issue, marker: Box | None) -> Iterator[tuple[Board, D
                             yield from wire_change(i, tuple(z))
 
 
+def _bound_issue(current: State, schematic: Data, lvs: Data) -> Issue:
+    """Correlate the report to one physical component without guessing extracted names."""
+    check(set(lvs) == {"unbound_pins", "net_mismatches", "unmatched_instances"})
+    check(lvs["unbound_pins"] == [] and bool(lvs["net_mismatches"]))
+    known = set(schematic["ports"].values()) | {
+        v for table in schematic["terminals"].values() for v in table.values()
+    }
+    named: set[str] = set()
+    for row in lvs["net_mismatches"]:
+        check(set(row) == {"schematic", "layout"})
+        net = row["schematic"]
+        check(net == row["layout"] and net in known and net not in named)
+        named.add(net)
+    affected: dict[str, set[str]] = {"S": set(), "L": set()}
+    for dev in lvs["unmatched_instances"]:
+        check(set(dev) == {"side", "instance", "device", "pins"} and dev["side"] in affected)
+        check(isinstance(dev["pins"], dict) and len(dev["pins"]) >= 2)
+        affected[dev["side"]].update(dev["pins"].values())
+    # A collapsed series group can omit the intermediate net. The common boundary
+    # still has to occur in both terminal lists and on exactly one measured fault.
+    common = named & affected["S"] & affected["L"]
+    candidates = [issue for issue in current.issues if common.intersection(issue.net.split("+"))]
+    check(len(candidates) == 1 and len(current.issues) == 1)
+    return candidates[0]
+
+
 def calculate(d: Data) -> Data:
     check(set(d) == {"layout", "schematic", "result", "rules"})
     current = measure(read(d["layout"], d["schematic"], d["rules"]))
@@ -425,7 +451,10 @@ def calculate(d: Data) -> Data:
         # A named port alone cannot overrule a local geometry violation.
         check(all(f.kind in {"open", "short"} for f in current.issues))
         lvs = findings["lvs"]
-        check(set(lvs) == {"unbound_pins"} and lvs["unbound_pins"])
+        if set(lvs) == {"unbound_pins"}:
+            check(lvs["unbound_pins"])
+        else:
+            targets.append((_bound_issue(current, d["schematic"], lvs), None))
         for row in lvs["unbound_pins"]:
             check(set(row) == {"side", "pin"} and row["side"] == "S")
             pin = d["schematic"]["ports"][row["pin"]]

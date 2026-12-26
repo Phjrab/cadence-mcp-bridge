@@ -282,6 +282,21 @@ def markers(report: Doc) -> Counter[tuple[str, str, Box]]:
     return Counter((d["layer"], d["rule"], tuple(d["box"])) for d in report["markers"])
 
 
+def lvs_findings(report: Doc) -> Counter[tuple[Any, ...]]:
+    """Keep pin, net and device findings distinct in repeat and regression checks."""
+    result: Counter[tuple[Any, ...]] = Counter(
+        ("pin", d["side"], d["pin"]) for d in report["unbound_pins"]
+    )
+    result.update(
+        ("binding", d["schematic"], d["layout"]) for d in report.get("net_mismatches", ())
+    )
+    result.update(
+        ("instance", d["side"], d["instance"], d["device"], tuple(sorted(d["pins"].items())))
+        for d in report.get("unmatched_instances", ())
+    )
+    return result
+
+
 def accept(
     previous: Doc,
     child: Doc,
@@ -303,15 +318,13 @@ def accept(
     if markers(child) or not old_lvs or not new_lvs:
         return False
 
-    def pins(report: Doc) -> Counter[tuple[str, str]]:
-        return Counter((d["side"], d["pin"]) for d in report["unbound_pins"])
-
     for report in (old_lvs, new_lvs):
-        if not report["complete"] or report["total"] != len(report["unbound_pins"]):
+        findings = lvs_findings(report)
+        if not report["complete"] or report["total"] != findings.total() or report.get("markers"):
             return False
-        if report["verdict"] != ("MISMATCH" if pins(report) else "MATCH"):
+        if report["verdict"] != ("MISMATCH" if findings else "MATCH"):
             return False
-    return pins(new_lvs) < pins(old_lvs)
+    return lvs_findings(new_lvs) < lvs_findings(old_lvs)
 
 
 if __name__ == "__main__":

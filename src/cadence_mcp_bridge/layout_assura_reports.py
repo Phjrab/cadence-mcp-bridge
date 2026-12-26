@@ -387,9 +387,9 @@ def _lvs(
     return _compare(source, target, output, summary, detail)
 
 
-def _compare(
+def _comparison_status(
     source: str, target: str, output: list[str], summary: list[str], detail: list[str]
-) -> tuple[str, ...]:
+) -> str:
     engine, extract, compare, _ = _termination(output, lvs=True)
     total = _position(output, r"(?i)Total errors\b.*")
     top = _position(output, r"Top cell .+")
@@ -407,9 +407,13 @@ def _compare(
     if output[result] == phrase:
         _require(row == (source, target, "matched"))
         _require(summary[3:] == [phrase] and detail == [phrase])
-        return ()
+        return "matched"
     _fields(r"Compare errors, please see [^ ]+\.csm and [^ ]+\.cls files\.", output[result])
-    _require(row == (source, target, "matched, pin errs *"))
+    _require(row[:2] == (source, target))
+    if row[2] == "errors *":
+        _require(summary[3:] == ["Mismatch between Schematic and Layout", "1 cell with errors"])
+        return "errors"
+    _require(row[2] == "matched, pin errs *")
     _require(
         summary[3:]
         == [
@@ -417,6 +421,16 @@ def _compare(
             "1 cell matched with pin errors",
         ]
     )
+    return "pins"
+
+
+def _compare(
+    source: str, target: str, output: list[str], summary: list[str], detail: list[str]
+) -> tuple[str, ...]:
+    status = _comparison_status(source, target, output, summary, detail)
+    if status == "matched":
+        return ()
+    _require(status == "pins")
     return _lvs_detail(detail, source, target)
 
 

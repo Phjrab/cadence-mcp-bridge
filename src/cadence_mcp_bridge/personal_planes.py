@@ -189,7 +189,11 @@ def single_control(site: Data, baseline: Data, seed: str, mode: str) -> Data:
                 choices2.append((w, x, b, btm))
         require(choices2, "no_control_bridge")
         chosen, x, b, btm = gen.choice(choices2)
-        end = btm + step if mode == "short_bridge" else btm - metal["gap"] + step
+        # A conditional long-run spacing threshold may exceed the applicable
+        # short-edge minimum. Leave a positive, measurable one-grid gap.
+        if mode == "metal_gap":
+            require(metal["gap"] > step, "no_control_gap")
+        end = btm + step if mode == "short_bridge" else btm - step
         z["wires"].append(
             dict(id=new_id(z), layer="Metal2", net=chosen["net"], box=[x, b, x + width, end])
         )
