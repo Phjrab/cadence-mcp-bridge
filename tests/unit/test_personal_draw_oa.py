@@ -1,5 +1,7 @@
 """Host-only examples. No generated program is executed."""
 
+import math
+import re
 from copy import deepcopy
 
 import pytest
@@ -186,6 +188,92 @@ def _measured() -> tuple[Data, Data]:
         )
     )
     return site, plan
+
+
+def _measured_float(token: str) -> tuple[Data, Data]:
+    site, plan = _measured()
+    master = site["drawing_oa"]["variants"]["Tile"]
+    master["parameters"][0]["value"] = token
+    site["drawing_bindings"]["variants"]["Tile"]["parameters_sha256"] = sha(
+        dict(
+            parameters=sorted(master["parameters"], key=lambda p: p["name"]),
+            instance_properties=sorted(master["instance_properties"]),
+        )
+    )
+    return site, plan
+
+
+@pytest.mark.parametrize("value", [42.0, -0.0, 3.125e-15, -8.675309e-9, 0.17, 3.141592653589793])
+def test_measured_float_uses_a_checked_decimal_literal_and_native_readback(value: float) -> None:
+    token = format(value, ".17g")
+    site, plan = _measured_float(token)
+    before = deepcopy((site, plan))
+    create, reopen, rows = render(site, plan, 1)
+    assert before == (site, plan)
+    for tag in ("DOA_P", "DOA_O"):
+        assert f"{tag}|A|Width|float|g{token}" in rows
+    for program in (create, reopen):
+        assert b'pending["g17|A|Width"]=t' in program
+        assert b'sprintf(nil "g%.17g" value)' in program
+        assert b"unless(equal(value caddr(expected))" in program
+        literals = re.findall(rb'list\("Width" "float" (-?[0-9]+\.[0-9]+)\)', program)
+        assert len(literals) == 2
+        assert all(float(x).hex() == value.hex() for x in literals)
+    check_frames(rows, _frame(rows), _frame(rows, "reopen"))
+
+
+def test_distinct_measured_floats_cannot_share_receipts_or_parameter_pins() -> None:
+    a = 0.12345678901234566
+    b = math.nextafter(a, math.inf)
+    assert round(a * 1e12) == round(b * 1e12)
+    site, plan = _measured_float(format(a, ".17g"))
+    other, _ = _measured_float(format(b, ".17g"))
+    _, _, saved = render(site, plan, 1)
+    _, _, changed = render(other, plan, 1)
+    assert len(set(saved) - set(changed)) == 2
+    with pytest.raises(Refused, match="draw_oa_observation"):
+        check_frames(saved, _frame(saved), _frame(changed, "reopen"))
+    other["drawing_bindings"] = site["drawing_bindings"]
+    with pytest.raises(Refused, match="draw_oa_parameters"):
+        render(other, plan, 1)
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "NaN",
+        "Inf",
+        "-Inf",
+        "4e-999",
+        "1e-99",
+        "0009",
+        "9999",
+        "8E-22",
+        "2e+999",
+        "0.1234567890123456789",
+        " 4",
+        "1\n",
+        "4.5)",
+        '8" invoke()',
+        "0x1.02p-6",
+        "١",
+    ],
+)
+def test_extended_measured_float_rejects_lossy_or_unsafe_tokens(token: str) -> None:
+    site, plan = _measured_float(token)
+    with pytest.raises(Refused):
+        render(site, plan, 1)
+
+
+def test_native_float_requires_an_explicitly_measured_master() -> None:
+    site, plan = _site()
+    master = site["drawing_oa"]["variants"]["Tile"]
+    master["parameters"][0]["value"] = format(3.125e-15, ".17g")
+    site["drawing_bindings"]["variants"]["Tile"]["parameters_sha256"] = sha(
+        sorted(master["parameters"], key=lambda p: p["name"])
+    )
+    with pytest.raises(Refused):
+        render(site, plan, 1)
 
 
 def test_measured_pcell_reconciles_instance_and_complete_master() -> None:

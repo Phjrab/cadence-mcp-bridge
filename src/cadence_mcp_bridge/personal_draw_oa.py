@@ -72,14 +72,55 @@ def _target(site: Data, rev: int) -> tuple[_Target, list[_Target]]:
 
 
 class _MeasuredParameter(_Parameter):
-    """A pinned PCell default can be an empty string."""
+    """A measured master can expose empty defaults and binary64 values."""
+
+    def round_trip_literal(self) -> str | None:
+        """Accept a native 17-digit observation when the legacy format cannot retain it."""
+        if self.kind != "float" or not isinstance(self.value, str):
+            return None
+        token = self.value
+        if not re.fullmatch(r"-?(?:0|[1-9][0-9]{0,3})(?:\.[0-9]{1,20})?(?:e[+-][0-9]{2})?", token):
+            return None
+        value = float(token)
+        if token != format(value, ".17g") or abs(value * 1.0e12) >= 2**52:
+            return None
+        # Keep the established literal and integer receipt for ordinary decimals.
+        scaled = Decimal(token) * 10**12
+        if (
+            "." in token
+            and "e" not in token
+            and Decimal(str(value)) == Decimal(token)
+            and scaled == scaled.to_integral_value()
+            and format(value * 1.0e12, ".0f") == str(round(scaled))
+        ):
+            return None
+        plain = format(Decimal(repr(value)), "f")
+        if "." not in plain:
+            plain += ".0"
+        require(len(plain) <= 64 and format(float(plain), ".17g") == token, "draw_oa_precision")
+        return plain
 
     @model_validator(mode="after")
     def typed(self) -> Self:
-        if self.kind == "string" and self.value == "":
+        if (self.kind == "string" and self.value == "") or self.round_trip_literal() is not None:
             return self
         _Parameter.model_validate(self.model_dump())
         return self
+
+    def literal(self) -> str:
+        literal = self.round_trip_literal()
+        if literal is None:
+            return super().literal()
+        return f'list("{self.name}" "float" {literal})'
+
+    def readback(self) -> str:
+        if self.round_trip_literal() is not None:
+            return f"g{self.value}"
+        return super().readback()
+
+
+def _native_float(p: _Parameter) -> bool:
+    return isinstance(p, _MeasuredParameter) and p.round_trip_literal() is not None
 
 
 def _parameters(master: Data, bound: Data) -> list[_Parameter]:
@@ -100,7 +141,7 @@ def _parameters(master: Data, bound: Data) -> list[_Parameter]:
     params = sorted((model.model_validate(p) for p in data), key=lambda p: p.name)
     require(len({_name(p.name) for p in params}) == len(params), _INVALID)
     for p in params:
-        if p.kind == "float":
+        if p.kind == "float" and not _native_float(p):
             scaled = Decimal(p.value) * 10**12
             require(
                 scaled == scaled.to_integral_value()
@@ -142,7 +183,7 @@ def _row(*items: object) -> str:
     return "|".join(map(str, items))
 
 
-def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data]:
+def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data, list[str]]:
     oa = site["drawing_oa"]
     name, at, orient = pose["id"], pose["at"], pose["orientation"]
     device = site["drawing"]["instances"][name]
@@ -182,7 +223,8 @@ def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data]
     def literals(items: list[_Parameter]) -> str:
         return "list(" + " ".join(p.literal() for p in items) + ")"
 
-    return rows, f"list({literals(params)} {literals(overrides)})", master
+    native = [p.name for p in params if _native_float(p)]
+    return rows, f"list({literals(params)} {literals(overrides)})", master, native
 
 
 def _drawing(
@@ -214,11 +256,12 @@ def _drawing(
         rows.append(_row("DOA_R", tag, layer, purpose, net, *box))
 
     for pose in inventory["instances"]:
-        measured, params, master = _instance(site, pose, scale)
+        measured, params, master, native = _instance(site, pose, scale)
         rows.extend(measured)
         require(len(rows) <= 16384, "draw_oa_size")
         key = pose["id"]
         checks.append(f'devices["{key}"]={params}')
+        checks.extend(f'pending["g17|{key}|{param}"]=t' for param in native)
         args = f'cv master "{key}" {point(*pose["at"])} "{pose["orientation"]}" 1'
         actions.extend(
             [
@@ -311,7 +354,10 @@ procedure(doaParameters(obj params props tag pending)
    unless(equal(value caddr(expected)) error("parameter mismatch"))
    text=case(cadr(expected)
     ("int" when(fixp(value) sprintf(nil "%d" value)))
-    ("float" when(floatp(value) sprintf(nil "%.0f" value*1.0e12)))
+    ("float" when(floatp(value)
+      if(pending[sprintf(nil "g17|%s|%s" obj~>name car(expected))]
+       then sprintf(nil "g%.17g" value)
+       else sprintf(nil "%.0f" value*1.0e12))))
     ("string" when(stringp(value) value)))
    unless(text error("parameter type"))
    doaEmit(pending sprintf(nil "%s|%s|%s|%s|%s"
