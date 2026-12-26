@@ -2,10 +2,9 @@
 
 **On hold · experimental personal VM mode · disabled by default**
 
-The current review branch extends the earlier single-layer candidate.
-Registered multi-device placement, two-layer routing, vias and the expanded
-repair logic have synthetic coverage only. They require a fresh site
-registration and separate native qualification before release.
+The review branch adds registered multi-device placement, two-layer
+routing, vias and body-contact supplements. The verified subset is listed
+below. Other circuit topologies and repair classes require native trials.
 
 The ordinary bridge keeps its existing commands, settings and isolation
 requirements. A separate [personal VM profile](PERSONAL_VM.md) exposes six
@@ -18,8 +17,19 @@ finite grant. No installation data ships in this repository.
 Prior controlled VM trials covered **GPDK090, Assura and a transmission
 gate**. The demonstrated repair subset is **spacing, area and opens on
 single-layer rectangular wiring**. Results apply to the observed report
-formats and the registered device pair only. Qualification of each installed
-candidate through the public MCP interface is a separate release gate.
+formats and the registered device pair only.
+
+An installed candidate used the public MCP tools to build an **inverter**
+from an empty layout with a global ground label, a body-contact supplement,
+Metal1, Metal2 and vias. The same saved revision passed DRC, LVS and
+mandatory placement checks twice. A blind Metal2 open passed DRC and
+failed LVS. The frozen solver extended one wire and the repaired copy
+passed both checks twice with no mandatory placement failures.
+
+The separate spacing control stopped because it produced no Assura DRC
+marker. It provides no evidence of autonomous spacing repair on this
+two-layer layout. Qualification of each installed candidate through the
+public MCP interface remains a separate release gate.
 
 - Start from an empty layout, mirror the registered device, create pins and
   labels, save a fresh revision and compare the independently reopened view.
@@ -34,8 +44,8 @@ candidate through the public MCP interface is a separate release gate.
 
 ## Limits and rollout
 
-Inverter correction and rechecking were observed. **Autonomous inverter
-repair remains unproven.** Multilayer routing and OTA layout are unverified.
+Only the blind inverter open above demonstrated autonomous repair on a
+two-layer layout. Short repair, via repair and OTA layout remain unverified.
 **Current capacity is unverified**, including in the inverter trials.
 Minimum geometry checks alone cannot establish current or via capacity.
 Additional spacing optimization and rule review are deferred.
