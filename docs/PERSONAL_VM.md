@@ -121,6 +121,22 @@ Unresolved mandatory findings prevent qualification.
 
 ## Source registration and supported circuits
 
+For a detached body contact, the operator may register a device-local
+`bulk` record containing an implant `layer`, measured `box` and reviewed
+free `window`. Keep that window inside the device bounds and the applicable
+well, away from every other active region and incompatible implant. Set
+`geometry.rules.bulk_areas` to the reviewed minimum area in square database
+units per implant layer. Bind each matching report row as `area` locally.
+The planner adds a grid-aligned drawing rectangle only where needed, checks
+it on both reads, and leaves the MOS parameters and all pins unchanged.
+Missing clearance or insufficient room stops placement.
+
+For a child implant marker, the reader checks the reported local and world
+boxes against the independently reopened placement, orientation, master,
+parameters and body terminal. A unique match identifies the instance and
+its B terminal. An ambiguous placement or unregistered layer stops the run.
+These fixed shapes are outside the editable routing input.
+
 An implicit global ground may use a single trailing `!` on its registered
 name, for example `Return!`. Keep that exact name on the MOS terminals and
 omit it from the external port map. The router labels the ground track and

@@ -391,6 +391,8 @@ class Campaign:
             reserve(self.folder / f"readback-{rev}.json", g)
             item["readback"] = sha(g)
             result.update(rows=len(rows), observed=physical, plan_sha256=sha(z))
+            if self.multi and self.site["geometry"]["rules"].get("bulk_areas"):
+                result["bulk_contacts"] = personal_routing.bulk_contacts(self.site)
             if p.with_suffix(".proposal").exists():
                 decision = json.loads(read_local(p.with_suffix(".proposal")))
                 result.update(proposal=decision)
