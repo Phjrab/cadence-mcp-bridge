@@ -6,10 +6,12 @@ import re
 from copy import deepcopy
 from itertools import combinations
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from cadence_mcp_bridge.personal_draw_connectivity import check_wiring
 from cadence_mcp_bridge.personal_draw_data import (
     expand_plan,
+    local_geometry,
     transform,
     validate_spec,
 )
@@ -129,6 +131,55 @@ def _pin(value: object) -> str:
     return str(value)
 
 
+def child_connections(device: Data) -> dict[str, str]:
+    """Map each physical child terminal once, even when it has multiple access windows."""
+    links: dict[str, str] = {}
+    for contact in device["access"]:
+        term, net = contact["terminal"], contact["net"]
+        require(links.setdefault(term, net) == net, "draw_child_terminal")
+    require(bool(links), "draw_child_terminal")
+    return links
+
+
+def access_faces(device: Data, layers: Data, purpose: str) -> list[list[Any]]:
+    return [[p["terminal"], layers[p["layer"]], purpose, *p["box"]] for p in device["access"]]
+
+
+def check_master_geometry(
+    device: Data, master: Data, bound: Data, scale: int, contacts: list[list[Any]]
+) -> None:
+    witness = dict(
+        library=master["library"],
+        cell=master["cell"],
+        kind=bound["kind"],
+        scale=scale,
+        box=device["box"],
+        terminals=contacts,
+    )
+    require(sha(witness) == bound["geometry_sha256"], "draw_oa_master")
+
+
+def _check_children(site: Data, variants: Data) -> None:
+    # Compare local geometry, not the orientations and nets chosen by each parent.
+    seen: dict[tuple[str, ...], tuple[object, ...]] = {}
+    for device in site["drawing"]["instances"].values():
+        variant = device["variant"]
+        bound = variants[variant]
+        if bound["kind"] != "child":
+            continue
+        child_connections(device)
+        identity: tuple[str, ...] = (variant,)
+        if "drawing_oa" in site:
+            oa = site["drawing_oa"]
+            master = oa["variants"][variant]
+            identity = master["library"], master["cell"]
+            require(master["layout_sha256"] == bound["layout_sha256"], "draw_oa_child")
+            faces = access_faces(device, oa["layers"], master["purpose"])
+            check_master_geometry(device, master, bound, site["geometry"]["scale"], sorted(faces))
+        shape = (bound["layout_sha256"], bound["geometry_sha256"], local_geometry(device))
+        require(seen.setdefault(identity, shape) == shape, "draw_child_geometry")
+
+
 def _bindings(site: Data) -> Data:
     """No master, cell, technology or destination is selected by the client."""
     spec = site["drawing"]
@@ -147,6 +198,7 @@ def _bindings(site: Data) -> Data:
         and set(variants) == {r["variant"] for r in spec["instances"].values()},
         "draw_variant_coverage",
     )
+    _check_children(site, variants)
     for bank in spec.get("arrays", {}).values():
         for group in bank["groups"].values():
             for key in group["members"]:
@@ -272,7 +324,14 @@ def read_drawing(site: Data, guest: Data, verified: Data, target: str, rev: int)
     }
     masters = {
         name: {k: data[k] for k in ("geometry_sha256", "parameters_sha256")}
-        | ({"layout_sha256": data["layout_sha256"]} if data["kind"] == "child" else {})
+        | (
+            dict(
+                layout_sha256=data["layout_sha256"],
+                connections=child_connections(site["drawing"]["instances"][name]),
+            )
+            if data["kind"] == "child"
+            else {}
+        )
         for name, data in required.items()
     }
     for origin, frame in (("saved", "create-clean"), ("reopened", "reopen-clean")):

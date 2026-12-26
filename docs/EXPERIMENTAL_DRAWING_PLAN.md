@@ -175,6 +175,33 @@ ID. Missing, extra, duplicate or changed objects stop the operation. Each
 verification binds the same source, revision, layout, pack, deck and runset.
 Unsupported or incomplete reports cannot qualify a revision.
 
+### Child connections
+
+For every child occurrence, each master terminal needs at least one routed
+access window. Windows of one terminal must all name the same parent net.
+Two different terminals may connect to a single net. Register the mapping
+per occurrence, so repeated uses of one child may have different connections.
+A reused child keeps the same local outline, contact windows and obstructions.
+The renderer validates the geometry digest during registration and again
+before creating the copy. Two names for one native cell must agree on its
+revision and geometry.
+
+In each observation, the adapter supplies `masters[instance].connections`
+as a map from the observed child terminal name to the parent net name,
+alongside `geometry_sha256`, `parameters_sha256` and `layout_sha256`.
+Measure the selected master revision and its dependencies independently in
+each session. Copying the registered digest into an observation would miss
+a changed master with the same outline and pins.
+
+The native renderer creates one connection per child terminal on the new
+parent copy. Drawings with children use frame version 2, with one
+`DOA_C|instance|terminal|parent_net` row per connection. Both programs read
+the instance terminals and resolve the actual child terminal and parent net
+objects. Compare the captured rows and the independent mapping in both
+sessions. Reject an old frame, missing links or stale child evidence.
+Flat drawings keep version 1. The client plan format stays unchanged.
+The parent still needs its own physical verification and placement checks.
+
 ### Registered capacitor arrays
 
 The operator can register `drawing.arrays` for matched groups of identical

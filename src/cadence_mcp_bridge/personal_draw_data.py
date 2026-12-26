@@ -287,11 +287,15 @@ def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
     return ids
 
 
-def _array_signature(row: Data) -> tuple[object, ...]:
+def local_geometry(row: Data) -> tuple[object, ...]:
     # Local terminal windows are independent of each occurrence's net names.
     ports = sorted((r["terminal"], r["layer"], *r["box"]) for r in row["access"])
     obstacles = sorted((r["layer"], *r["box"]) for r in row["blockages"])
-    return row["variant"], row["box"], ports, obstacles
+    return row["box"], ports, obstacles
+
+
+def _array_signature(row: Data) -> tuple[object, ...]:
+    return row["variant"], local_geometry(row)
 
 
 def _array_units(
