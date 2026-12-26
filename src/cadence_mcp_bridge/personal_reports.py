@@ -230,7 +230,16 @@ def _markers(
     multilayer: bool = False,
     contacts: list[_Record] | None = None,
 ) -> list[_Record]:
-    active = ar._count_rows(tag, cfg.cell, cfg.drc_rows, cfg.rule_layers, output, repeated=True)
+    grouped: dict[int, int] = {}
+    active = ar._count_rows(
+        tag,
+        cfg.cell,
+        cfg.drc_rows,
+        cfg.rule_layers,
+        output,
+        repeated=True,
+        grouped=grouped if multilayer and contacts else None,
+    )
     counts = Counter(rule.row for rule, _ in active)
     blocks = [line for line in errors if not ar._SEPARATOR.fullmatch(line)]
     _require(len(blocks) == 10 * len(active) and (bool(active) or not errors))
@@ -240,14 +249,46 @@ def _markers(
     for i, (rule, message) in enumerate(active):
         block = blocks[i * 10 : i * 10 + 10]
         _require(block[0].startswith(f"Rule No. {rule.row} : {message}"))
-        _require(block[1] == "Real Error Count : 1; Flat Error Count : 1")
+        copies = grouped.get(rule.row, 1)
+        _require(block[1] == f"Real Error Count : 1; Flat Error Count : {copies}")
         _require(
             block[3:6]
-            == ["Cell Errors Real Errors Cell Placements Environments", "1 1 1 1", "[redacted]"]
+            == [
+                "Cell Errors Real Errors Cell Placements Environments",
+                f"1 1 {copies} 1",
+                "[redacted]",
+            ]
         )
         _require(block[7:9] == ["Shape Environments Status & Error Marker", "1 X1 Y1 X2 Y2"])
-        box = _coordinate(block[6], "1 1 ", cfg.dbu_per_um)
+        box = _coordinate(block[6], f"1 {copies} ", cfg.dbu_per_um)
         bulk = any(b["layer"] == rule.layer for b in contacts or [])
+        if copies > 1:
+            _require(bulk and block[2] != target)
+            name, view, lib, *_ = block[2].removeprefix("Cell Name : ").split()
+            instances = [r[1] for r in rows if r[0] == "LY06_INSTANCE" and r[2:4] == [lib, name]]
+            _require(view == "layout" and len(set(instances)) == len(instances) == copies)
+            worlds = []
+            for inst in instances:
+                (contact,) = (
+                    b for b in contacts or [] if b["layer"] == rule.layer and b["instance"] == inst
+                )
+                x, y, u, v = contact["original"]
+                world = (x, y, u, v)
+                _require(_terminal(cfg, rows, block, rule.layer, world, contacts) == inst)
+                _require((rule.row, world) not in seen)
+                seen.add((rule.row, world))
+                worlds.append(world)
+                markers.append(
+                    dict(
+                        layer=rule.layer,
+                        rule=rule.rule_id,
+                        box=list(world),
+                        instance=inst,
+                        object_ids=[inst + ".B"],
+                    )
+                )
+            _require(box in worlds)
+            continue
         marker: _Record = {"layer": rule.layer, "rule": rule.rule_id, "box": list(box)}
         if block[2] == target:
             _require(not bulk)

@@ -46,6 +46,7 @@ class _Mos(VariableModel):
     pins: Annotated[dict[BindingName, _Box], Field(min_length=4, max_length=4)]
     orient: Literal["R0", "MY"]
     bulk: _Bulk | None = None
+    well: _Bulk | None = None
 
 
 class _Schematic(VariableModel):
@@ -74,6 +75,7 @@ class _Rules(VariableModel):
     Metal2: _Metal
     via: _Cut
     device_gap: PositiveDBU
+    well_widths: Annotated[dict[BindingName, PositiveDBU], Field(max_length=2)] = {}
     bulk_areas: Annotated[
         dict[BindingName, Annotated[int, Field(gt=0, le=(2**31 - 1) ** 2)]],
         Field(max_length=2),
@@ -181,7 +183,16 @@ def _registration(site: Data) -> tuple[_Schematic, _Geometry]:
         and not {"Metal1", "Metal2", "Via"}.intersection(geo.rules.bulk_areas),
         "routing_bulk_layer",
     )
+    require(
+        set(geo.rules.well_widths) == {d.well.layer for d in sch.devices.values() if d.well}
+        and not ({"Metal1", "Metal2", "Via"} | set(geo.rules.bulk_areas)).intersection(
+            geo.rules.well_widths
+        ),
+        "routing_well_layer",
+    )
     for dev in sch.devices.values():
+        if dev.well:
+            _well_box(dev, geo.rules)
         if dev.bulk:
             _bulk_box(dev, geo.rules)
     return sch, geo
@@ -237,6 +248,39 @@ def _bulk_box(dev: _Mos, rules: _Rules) -> list[int]:
     return [left, bottom, left + width, bottom + height]
 
 
+def _well_box(dev: _Mos, rules: _Rules) -> list[int]:
+    """Extend the measured well only within its qualified device-local window."""
+    well = dev.well
+    if well is None:
+        raise Refused("routing_well_missing")
+    require(dev.bulk is not None, "routing_well_body")
+    g = rules.grid
+    width = _ceil(rules.well_widths[well.layer], g)
+    result = list(well.box)
+    body = _bulk_box(dev, rules)
+    require(all(v % g == 0 for v in (*well.box, *well.window)), "routing_well_grid")
+    for axis in (0, 1):
+        lo, hi = well.window[axis], well.window[axis + 2]
+        start, end = well.box[axis], well.box[axis + 2]
+        require(
+            dev.bounds[axis]
+            <= lo
+            <= start
+            <= body[axis]
+            < body[axis + 2]
+            <= end
+            <= hi
+            <= dev.bounds[axis + 2],
+            "routing_well_window",
+        )
+        require(hi - lo >= width, "routing_well_capacity")
+        if end - start < width:
+            edge = start - ((width - end + start) // (2 * g)) * g
+            result[axis] = max(lo, min(hi - width, edge))
+            result[axis + 2] = result[axis] + width
+    return result
+
+
 def bulk_contacts(site: Data) -> list[Data]:
     """Locked, plan-independent B implants in the same frame as measured contacts."""
     sch, geo = _registration(site)
@@ -253,6 +297,19 @@ def bulk_contacts(site: Data) -> list[Data]:
                 layer=dev.bulk.layer,
                 original=list(_shift(dev.bulk.box, dev.orient, at)),
                 box=list(_shift(_bulk_box(dev, geo.rules), dev.orient, at)),
+            )
+        )
+    for name, dev in sorted(sch.devices.items()):
+        if dev.well is None:
+            continue
+        at = channel.positions[name]
+        result.append(
+            dict(
+                id=f"bulk{len(result) + 1}",
+                instance=name,
+                layer=dev.well.layer,
+                original=list(_shift(dev.well.box, dev.orient, at)),
+                box=list(_shift(_well_box(dev, geo.rules), dev.orient, at)),
             )
         )
     return result
@@ -349,7 +406,12 @@ def validate(site: Data, z: Data) -> None:
     routes: list[_Wire | _Via] = [*layout.wires, *layout.vias]
     ids = [obj.id for obj in routes] + [p.id for p in layout.ports]
     ids.extend("label_" + p.id for p in layout.ports)
-    ids.extend(f"bulk{i + 1}" for i in range(sum(d.bulk is not None for d in sch.devices.values())))
+    ids.extend(
+        f"bulk{i + 1}"
+        for i in range(
+            sum(int(d.bulk is not None) + int(d.well is not None) for d in sch.devices.values())
+        )
+    )
     if sch.ground.endswith("!"):
         ids.append("global_return")
         x, y = c.track, c.levels[sch.ground]

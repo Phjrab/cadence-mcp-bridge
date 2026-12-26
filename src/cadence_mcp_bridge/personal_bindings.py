@@ -24,8 +24,11 @@ def bindings(site: Data) -> dict[tuple[str, str], str]:
                 layer in {"Metal1", "Metal2", "Via"}
                 or (
                     "schematic" in site
-                    and kind == "area"
-                    and layer in site.get("geometry", {}).get("rules", {}).get("bulk_areas", {})
+                    and kind in ("area", "width")
+                    and layer
+                    in site.get("geometry", {})
+                    .get("rules", {})
+                    .get("bulk_areas" if kind == "area" else "well_widths", {})
                 )
             ),
             "binding_value",
