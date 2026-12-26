@@ -406,9 +406,12 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
             target = f"{cfg.cell} layout {tag}"
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
             status = ar._comparison_status(source, target, output, summary, detail)
-            if status == "errors":
+            if status in ("errors", "fatal_pins"):
                 _require("schematic" in site)
-                mismatch = personal_mismatch.parse(detail, source, target)
+                ports = set(site["schematic"]["ports"]) if status == "fatal_pins" else None
+                mismatch = personal_mismatch.parse(detail, source, target, ports=ports)
+                if ports is not None:
+                    pins = [dict(p) for p in mismatch["unmatched_pins"]]
                 _require(bool(mismatch["net_mismatches"]) and bool(mismatch["unmatched_instances"]))
             elif status == "pins" and "schematic" in site and any(" MosBlk " in r for r in detail):
                 side, pin = personal_mismatch.grouped_pin(detail, source, target)

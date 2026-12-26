@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from decimal import Decimal
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -387,6 +388,24 @@ def _lvs(
     return _compare(source, target, output, summary, detail)
 
 
+def _parallel_reduction(rows: list[str]) -> None:
+    """Only a fully accounted comparison failure may include these reductions."""
+    _require(0 < len(rows) <= 32 and len(rows) % 4 == 0)
+    value = r"([0-9]{1,9}(?:\.[0-9]{1,12})?(?:[eE][+-]?[0-9]{1,2})?)"
+    for i in range(0, len(rows), 4):
+        _require(rows[i] == "** Parallel MOS combined:")
+        devices = []
+        for offset, prefix in enumerate(("1st device", "2nd device", "Resulting"), 1):
+            length, width, mult = _fields(
+                prefix + ": L = " + value + " W = " + value + r" m = ([1-9][0-9]?)",
+                rows[i + offset],
+            )
+            _require(Decimal(length) > 0 and Decimal(width) > 0)
+            devices.append((Decimal(length), Decimal(width) * int(mult)))
+        first, second, combined = devices
+        _require(first[0] == second[0] == combined[0] and first[1] + second[1] == combined[1])
+
+
 def _comparison_status(
     source: str, target: str, output: list[str], summary: list[str], detail: list[str]
 ) -> str:
@@ -399,7 +418,9 @@ def _comparison_status(
     )
     phrase = "Schematic and Layout Match"
     result = _position(output, r"(?:Schematic and Layout Match|Compare errors.*)")
-    _require(result == top + 1)
+    if result != top + 1:
+        _require(output[result] != phrase and _csm_columns(summary[2])[2] == "errors, *")
+        _parallel_reduction(output[top + 1 : result])
     _check_diagnostics(output, total, result)
     _require(_csm_columns(summary[0]) == ("Schematic", "Layout", "Status"))
     _fields("-+", summary[1])
@@ -410,6 +431,10 @@ def _comparison_status(
         return "matched"
     _fields(r"Compare errors, please see [^ ]+\.csm and [^ ]+\.cls files\.", output[result])
     _require(row[:2] == (source, target))
+    if row[2] == "errors, *":
+        _require(len(summary) == 6 and _csm_columns(summary[3]) == ("", "", "fatal pin errs *"))
+        _require(summary[4:] == ["Mismatch between Schematic and Layout", "1 cell with errors"])
+        return "fatal_pins"
     if row[2] == "errors *":
         _require(summary[3:] == ["Mismatch between Schematic and Layout", "1 cell with errors"])
         return "errors"

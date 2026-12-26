@@ -394,8 +394,11 @@ def proposals(s: State, f: Issue, marker: Box | None) -> Iterator[tuple[Board, D
 
 def _bound_issue(current: State, schematic: Data, lvs: Data) -> Issue:
     """Correlate the report to one physical component without guessing extracted names."""
-    check(set(lvs) == {"unbound_pins", "net_mismatches", "unmatched_instances"})
-    check(lvs["unbound_pins"] == [] and bool(lvs["net_mismatches"]))
+    merged = bool(lvs["unbound_pins"])
+    expected = {"unbound_pins", "net_mismatches", "unmatched_instances"}
+    if merged:
+        expected.update(("unmatched_pins", "unmatched_nets"))
+    check(set(lvs) == expected and bool(lvs["net_mismatches"]))
     known = set(schematic["ports"].values()) | {
         v for table in schematic["terminals"].values() for v in table.values()
     }
@@ -410,6 +413,20 @@ def _bound_issue(current: State, schematic: Data, lvs: Data) -> Issue:
         check(set(dev) == {"side", "instance", "device", "pins"} and dev["side"] in affected)
         check(isinstance(dev["pins"], dict) and len(dev["pins"]) >= 2)
         affected[dev["side"]].update(dev["pins"].values())
+    if merged:
+        check(lvs["unmatched_pins"] == lvs["unbound_pins"] and len(lvs["unbound_pins"]) == 2)
+        check(all(set(d) == {"side", "pin"} and d["side"] == "S" for d in lvs["unmatched_pins"]))
+        ports = {d["pin"] for d in lvs["unmatched_pins"]}
+        check(len(ports) == 2 and ports <= affected["S"] and ports.isdisjoint(named))
+        check(len(lvs["unmatched_nets"]) == 1)
+        internal = lvs["unmatched_nets"][0]
+        check(set(internal) == {"side", "net"} and internal["side"] == "L")
+        check(internal["net"] in affected["L"] and internal["net"] not in known)
+        check(len(current.issues) == 1)
+        fault = current.issues[0]
+        labels = {schematic["ports"][name] for name in ports}
+        check(fault.kind == "short" and set(fault.net.split("+")) == labels)
+        return fault
     # A collapsed series group can omit the intermediate net. The common boundary
     # still has to occur in both terminal lists and on exactly one measured fault.
     common = named & affected["S"] & affected["L"]
