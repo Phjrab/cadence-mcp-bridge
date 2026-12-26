@@ -9,10 +9,35 @@ from cadence_mcp_bridge.personal_registration import Data, require
 KINDS = {"spacing", "area", "width", "enclosure", "via_spacing", "short", "open"}
 
 
+def drawing_layers(site: Data) -> set[str]:
+    """Only registered conductors and via cuts can be named by the drawing reader."""
+    if "drawing" not in site:
+        return set()
+    spec = site["drawing"]
+    require(
+        type(spec) is dict
+        and type(spec.get("layers")) is dict
+        and type(spec.get("vias")) is dict
+        and 0 < len(spec["layers"]) <= 128
+        and len(spec["vias"]) <= 128,
+        "draw_report_layers",
+    )
+    names = set(spec["layers"])
+    for via in spec["vias"].values():
+        require(type(via) is dict and type(via.get("cut_layer")) is str, "draw_report_via")
+        names.add(via["cut_layer"])
+    require(
+        all(type(k) is str and re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,63}", k) for k in names),
+        "draw_report_layer",
+    )
+    return names
+
+
 def bindings(site: Data) -> dict[tuple[str, str], str]:
     rows = site.get("rule_bindings", [])
     require(type(rows) is list and 0 < len(rows) <= 4096, "rule_bindings_required")
     by_key: dict[tuple[str, str], str] = {}
+    extra_layers = drawing_layers(site)
     for entry in rows:
         require(type(entry) is dict and set(entry) == {"name", "kind", "layer"}, "binding_schema")
         name, layer, kind = (entry[k] for k in ("name", "layer", "kind"))
@@ -22,6 +47,7 @@ def bindings(site: Data) -> dict[tuple[str, str], str]:
             and kind in KINDS
             and (
                 layer in {"Metal1", "Metal2", "Via"}
+                or layer in extra_layers
                 or (
                     "schematic" in site
                     and kind in ("area", "width")
