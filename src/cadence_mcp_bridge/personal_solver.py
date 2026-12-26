@@ -294,6 +294,8 @@ def lvs_findings(report: Doc) -> Counter[tuple[Any, ...]]:
         ("instance", d["side"], d["instance"], d["device"], tuple(sorted(d["pins"].items())))
         for d in report.get("unmatched_instances", ())
     )
+    result.update(("unmatched_pin", d["side"], d["pin"]) for d in report.get("unmatched_pins", ()))
+    result.update(("internal", d["side"], d["net"]) for d in report.get("unmatched_nets", ()))
     return result
 
 

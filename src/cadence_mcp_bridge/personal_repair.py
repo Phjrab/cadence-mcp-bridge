@@ -89,7 +89,13 @@ def proposal(site: Data, item: Data, pin: str) -> tuple[Data, Data]:
             if report["total"]
             else {
                 key: item["lvs"][key]
-                for key in ("unbound_pins", "net_mismatches", "unmatched_instances")
+                for key in (
+                    "unbound_pins",
+                    "net_mismatches",
+                    "unmatched_instances",
+                    "unmatched_pins",
+                    "unmatched_nets",
+                )
                 if key in item["lvs"]
             },
         },

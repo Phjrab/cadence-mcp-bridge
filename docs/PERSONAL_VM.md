@@ -277,7 +277,16 @@ findings can describe one physical fault.
 For a grouped repair, both sides must identify a common named boundary
 on exactly one measured short or open. A reduced group can hide its
 internal node. The solver does not guess a correspondence between
-extracted instance identifiers and schematic instance names. Unknown
-formats, ambiguous evidence and missing reports stop the campaign.
+extracted instance identifiers and schematic instance names.
+
+A comparison that reports two lost external pins and one unmatched
+internal net can only produce a mismatch. Both pin lists, the internal
+net, the device terminal tables and the totals must agree. When a
+parallel-device reduction appears in the comparison log, its combined
+width and length must agree with the operands. A proposal requires the
+same two ports to be shorted in the independent readback. Each category
+retains its own count, including pins listed as both unmatched and unbound.
+
+Unknown formats, ambiguous evidence and missing reports stop the campaign.
 The generic paired reader still refuses this mismatch format outside the
 experimental profile.
