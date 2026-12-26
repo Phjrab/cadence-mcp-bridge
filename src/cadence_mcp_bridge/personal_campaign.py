@@ -28,7 +28,7 @@ from cadence_mcp_bridge.personal_registration import (
     sha,
 )
 from cadence_mcp_bridge.personal_repair import control, engine, proposal, related
-from cadence_mcp_bridge.personal_solver import accept
+from cadence_mcp_bridge.personal_solver import accept, lvs_findings
 
 _EDITS = ("place", "blind", "limit", "repair")
 _CHECKS = ("drc", "lvs", "repeat-drc", "repeat-lvs")
@@ -414,7 +414,7 @@ class Campaign:
             report = personal_reports.parse(self.site, g, readback, name, rev)
             require(
                 report["complete"]
-                and report["total"] == len(report["markers"]) + len(report["unbound_pins"]),
+                and report["total"] == len(report["markers"]) + lvs_findings(report).total(),
                 "incomplete_report",
             )
             semantic_markers(self.site, report)
@@ -545,7 +545,7 @@ class Campaign:
             if len(recent) == 3:
                 signatures = [
                     {(m["rule"], m["layer"], tuple(m["box"])) for m in r["markers"]}
-                    | {(v["side"], v["pin"]) for v in r["unbound_pins"]}
+                    | set(lvs_findings(r))
                     for r in recent
                 ]
                 if set.intersection(*signatures):

@@ -85,7 +85,13 @@ def proposal(site: Data, item: Data, pin: str) -> tuple[Data, Data]:
         else {key: geometry["rules"][key] for key in ("width", "grid", "area", "gap")},
         "result": {
             "drc": semantic_markers(site, report),
-            "lvs": None if report["total"] else {"unbound_pins": item["lvs"]["unbound_pins"]},
+            "lvs": None
+            if report["total"]
+            else {
+                key: item["lvs"][key]
+                for key in ("unbound_pins", "net_mismatches", "unmatched_instances")
+                if key in item["lvs"]
+            },
         },
     }
     payload = encode(request)

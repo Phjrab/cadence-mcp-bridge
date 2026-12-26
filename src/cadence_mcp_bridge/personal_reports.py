@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from cadence_mcp_bridge import layout_assura_reports as ar
-from cadence_mcp_bridge import personal_routing
+from cadence_mcp_bridge import personal_mismatch, personal_routing
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import ZERO_DIGEST
 from cadence_mcp_bridge.layout_reports import REPORT_LIMIT, _um
@@ -388,6 +388,7 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
         _stream(guest, "assura.stderr")
         markers: list[_Record] = []
         pins = []
+        mismatch: dict[str, list[_Record]] = {}
         if kind == "drc":
             ar._summary(_file(guest, ".sum"))
             markers = _markers(
@@ -404,18 +405,31 @@ def parse(site: _Record, guest: _Record, readback: _Record, kind: str, revision:
             source = f"{cfg.cell} schematic {cfg.schematic_library}"
             target = f"{cfg.cell} layout {tag}"
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
-            for pin in ar._compare(source, target, output, summary, detail):
-                _require(re.fullmatch(ar._NAME, pin) is not None)
-                (side,) = (line[0] for line in detail if line in ("S " + pin, "L " + pin))
+            status = ar._comparison_status(source, target, output, summary, detail)
+            if status == "errors":
+                _require("schematic" in site)
+                mismatch = personal_mismatch.parse(detail, source, target)
+                _require(bool(mismatch["net_mismatches"]) and bool(mismatch["unmatched_instances"]))
+            elif status == "pins" and "schematic" in site and any(" MosBlk " in r for r in detail):
+                side, pin = personal_mismatch.grouped_pin(detail, source, target)
                 pins.append({"side": side, "pin": pin})
-            verdict = "MISMATCH" if pins else "MATCH"
+            elif status == "pins":
+                for pin in ar._lvs_detail(detail, source, target):
+                    _require(re.fullmatch(ar._NAME, pin) is not None)
+                    (side,) = (line[0] for line in detail if line in ("S " + pin, "L " + pin))
+                    pins.append({"side": side, "pin": pin})
+                _require(bool(pins))
+            else:
+                _require(status == "matched")
+            verdict = "MATCH" if status == "matched" else "MISMATCH"
         # Bind both original fingerprints and the exact retained projections.
         digest = _fingerprint([inputs, guest["reports"], guest["capture"], guest["signals"]])
         return {
             "complete": True,
             "report_sha256": digest,
             "verdict": verdict,
-            "total": len(markers) + len(pins),
+            "total": len(markers) + len(pins) + sum(map(len, mismatch.values())),
+            **mismatch,
             "markers": markers,
             "unbound_pins": pins,
         }
