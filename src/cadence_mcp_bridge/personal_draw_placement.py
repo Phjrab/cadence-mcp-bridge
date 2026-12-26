@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import combinations
 
+from .personal_draw_arrays import check_arrays
 from .personal_draw_data import transform
 from .personal_registration import Data, Refused, require
 
@@ -100,8 +101,13 @@ def _inventory(spec: Data, plan: Data) -> dict[str, _Placed]:
     return placed
 
 
-def _dummies(groups: list[Data], placed: dict[str, _Placed]) -> None:
-    used: set[str] = set()
+def _dummies(groups: list[Data], placed: dict[str, _Placed], arrays: Data) -> None:
+    used = {
+        key
+        for bank in arrays.values()
+        if bank["border"] is not None
+        for key in bank["border"]["members"]
+    }
     code = "draw_dummy_pairs"
     for group in groups:
         left, a, b, right = (group[k] for k in ("left", "first", "second", "right"))
@@ -177,15 +183,42 @@ def _symmetry(spec: Data, plan: Data, placed: dict[str, _Placed]) -> int:
     return max_error
 
 
+def _measure_arrays(arrays: Data, placed: dict[str, _Placed]) -> Data:
+    if not arrays:
+        return {}
+    metrics = check_arrays(arrays, {k: (item.orientation, item.box) for k, item in placed.items()})
+    envelopes: list[list[int]] = []
+    for bank in arrays.values():
+        keys = {k for g in bank["groups"].values() for k in g["members"]}
+        if bank["border"] is not None:
+            keys.update(bank["border"]["members"])
+        boxes = [placed[k].box for k in keys]
+        bounds = [
+            min(b[0] for b in boxes),
+            min(b[1] for b in boxes),
+            max(b[2] for b in boxes),
+            max(b[3] for b in boxes),
+        ]
+        require(not any(_overlap(bounds, b) for b in envelopes), "draw_array_intrusion")
+        envelopes.append(bounds)
+        for key, item in placed.items():
+            if key not in keys and _overlap(bounds, item.box):
+                # Only an enclosing guard may surround the complete bank.
+                require(keys <= item.members, "draw_array_intrusion")
+    return {"arrays": metrics}
+
+
 def check_placement(spec: Data, plan: Data) -> Data:
     """Return aggregate DBU metrics only if every registered constraint holds."""
     try:
         placed = _inventory(spec, plan)
-        _dummies(spec["dummy_pairs"], placed)
+        arrays = spec.get("arrays", {})
+        _dummies(spec["dummy_pairs"], placed, arrays)
         max_error = _symmetry(spec, plan, placed)
         boxes = [item.box for item in placed.values()]
         return {
             **{field: len(plan[field]) for field in _ROLES},
+            **_measure_arrays(arrays, placed),
             "enclosed": sum(len(item.members) for item in placed.values()),
             "dummy_pairs": len(spec["dummy_pairs"]),
             "symmetry_pairs": len(plan["symmetry"]),

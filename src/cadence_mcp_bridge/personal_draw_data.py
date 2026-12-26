@@ -7,7 +7,7 @@ physical variants. Placement and connectivity checks consume this projection.
 from __future__ import annotations
 
 import re
-from itertools import pairwise
+from itertools import combinations, pairwise
 
 from cadence_mcp_bridge.personal_registration import Data, Refused, require
 
@@ -287,7 +287,132 @@ def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
     return ids
 
 
+def _array_signature(row: Data) -> tuple[object, ...]:
+    # Local terminal windows are independent of each occurrence's net names.
+    ports = sorted((r["terminal"], r["layer"], *r["box"]) for r in row["access"])
+    obstacles = sorted((r["layer"], *r["box"]) for r in row["blockages"])
+    return row["variant"], row["box"], ports, obstacles
+
+
+def _array_units(
+    group: Data,
+    instances: Data,
+    terminals: list[str],
+    used: set[str],
+    *,
+    dummy: bool = False,
+) -> set[str]:
+    role = "dummy" if dummy else "device"
+    members = _selection(group["members"], set(instances))
+    require(members.isdisjoint(used), "draw_array_members")
+    used.update(members)
+    nets = [_name(value) for value in _rows(group["nets"], 2, 2)]
+    require(dummy or nets[0] != nets[1], "draw_array_plates")
+    expected = dict(zip(terminals, nets, strict=True))
+    for key in members:
+        row = instances[key]
+        require(row["role"] == role, "draw_array_members")
+        actual = {shape["terminal"]: shape["net"] for shape in row["access"]}
+        require(actual == expected, "draw_array_plates")
+    return members
+
+
+def _array_directions(instances: Data, keys: set[str], policy: str) -> None:
+    """Check whether the allowed rotations can satisfy the registered pairing policy."""
+    choices = [set(instances[key]["orientations"]) for key in keys]
+    if policy == "same":
+        require(set.intersection(*choices), "draw_array_orientation")
+        return
+
+    # An opposite pair uses R0 and R180, or MX and MY. For each possible
+    # mix, Hall's condition on the four bins gives an exact feasibility test.
+    # Every subset must fit all units restricted to that subset.
+    pairs = len(keys) // 2
+    limits = []
+    for size in (1, 2, 3):
+        for subset in combinations(_ORIENTATIONS, size):
+            forced = sum(s.issubset(subset) for s in choices)
+            rotations = int("R0" in subset) + int("R180" in subset)
+            limits.append((forced, rotations, size - rotations))
+    require(
+        len(keys) % 2 == 0
+        and any(
+            all(forced <= direct * n + mirrors * (pairs - n) for forced, direct, mirrors in limits)
+            for n in range(pairs + 1)
+        ),
+        "draw_array_orientation",
+    )
+
+
+def _arrays(spec: Data) -> None:
+    """Bind unit values, ordered plate pairs and the entire optional dummy ring."""
+    arrays = _index(spec["arrays"], _PLACED // 2)
+    require(arrays, "draw_array_empty")
+    instances = spec["instances"]
+    used = {key for pair in spec["dummy_pairs"] for key in pair.values()}
+    for value in arrays.values():
+        bank = _record(
+            value,
+            "rows",
+            "columns",
+            "pitch",
+            "terminals",
+            "orientation",
+            "unit_value",
+            "groups",
+            "border",
+        )
+        rows, cols = _number(bank["rows"], 1), _number(bank["columns"], 1)
+        ring = bank["border"]
+        count = rows * cols
+        border_count = 0 if ring is None else 2 * (rows + cols + 2)
+        require(count + border_count <= 256, "draw_array_size")
+        terminals = [_name(n) for n in _rows(bank["terminals"], 2, 2)]
+        require(terminals[0] != terminals[1], "draw_array_plates")
+        unit_value = _number(bank["unit_value"], 1)
+        relation = _name(bank["orientation"])
+        require(relation in ("same", "opposite"), "draw_array_orientation")
+        groups = _index(bank["groups"], count)
+        require(len(groups) >= 2, "draw_array_groups")
+        active: set[str] = set()
+        odd = 0
+        for raw in groups.values():
+            group = _record(raw, "members", "nets", "total")
+            members = _array_units(group, instances, terminals, used)
+            require(_number(group["total"], 1) == len(members) * unit_value, "draw_array_value")
+            if relation == "opposite":
+                _array_directions(instances, members, relation)
+            odd += len(members) % 2
+            active.update(members)
+        require(len(active) == count, "draw_array_size")
+        if relation == "same":
+            require(odd == count % 2, "draw_array_pairs")
+            _array_directions(instances, active, relation)
+        sample = instances[min(active)]
+        box = sample["box"]
+        size = [box[i + 2] - box[i] for i in (0, 1)]
+        pitch = _point(bank["pitch"], spec["grid"])
+        require(all(p >= w for p, w in zip(pitch, size, strict=True)), "draw_array_pitch")
+        template = _array_signature(sample)
+        require(all(_array_signature(instances[k]) == template for k in active), "draw_array_unit")
+        if ring is not None:
+            ring = _record(ring, "members", "nets")
+            dummies = _array_units(ring, instances, terminals, used, dummy=True)
+            require(len(dummies) == border_count, "draw_array_border")
+            _array_directions(instances, dummies, relation)
+            example = instances[min(dummies)]
+            dummy_box = example["box"]
+            require([dummy_box[i + 2] - dummy_box[i] for i in (0, 1)] == size, "draw_array_border")
+            template = _array_signature(example)
+            require(
+                example["variant"] != sample["variant"]
+                and all(_array_signature(instances[k]) == template for k in dummies),
+                "draw_array_border",
+            )
+
+
 def _registration(spec: Data) -> set[tuple[str, str, str]]:
+    with_arrays = type(spec) is dict and "arrays" in spec
     _record(
         spec,
         "grid",
@@ -300,6 +425,7 @@ def _registration(spec: Data) -> set[tuple[str, str, str]]:
         "pins",
         "symmetry",
         "dummy_pairs",
+        *(("arrays",) if with_arrays else ()),
     )
     grid = _number(spec["grid"], 1)
     _box(spec["outline"], grid)
@@ -323,6 +449,8 @@ def _registration(spec: Data) -> set[tuple[str, str, str]]:
         roles = tuple(spec["instances"][k]["role"] for k in keys)
         require(roles == ("dummy", "dummy", "device", "device"), "draw_dummy_pair")
         pairs.add(keys)
+    if with_arrays:
+        _arrays(spec)
     return _symmetry(spec["symmetry"], ids, client=False)
 
 
