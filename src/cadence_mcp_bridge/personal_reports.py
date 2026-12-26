@@ -220,6 +220,38 @@ def _terminal(
     return inst[1]
 
 
+def _layer_boxes(layer: str, rows: list[list[str]], multilayer: bool) -> list[_Box]:
+    return [
+        _box(r[-4:])
+        for r in rows
+        if (r[0] == "LY06_RECT" and r[2:4] == [layer, "drawing"])
+        or (
+            multilayer
+            and r[0] == "LY06_VIA"
+            and len(r) == 10
+            and layer in ("Via", "Metal1", "Metal2")
+        )
+    ]
+
+
+def _top_shapes(lines: list[str], envelope: _Box, scale: int, rects: list[_Box]) -> list[_Box]:
+    boxes = [_coordinate(line, f"{i} X ", scale) for i, line in enumerate(lines, 1)]
+    _require(
+        envelope
+        == (
+            min(b[0] for b in boxes),
+            min(b[1] for b in boxes),
+            max(b[2] for b in boxes),
+            max(b[3] for b in boxes),
+        )
+    )
+    # An intersection with the combined boundary does not establish a
+    # corresponding shape for every individual marker.
+    for a, b, c, d in boxes:
+        _require(any(x <= c and y <= d and u >= a and v >= b for x, y, u, v in rects))
+    return boxes
+
+
 def _markers(
     cfg: _Site,
     tag: str,
@@ -242,20 +274,38 @@ def _markers(
     )
     counts = Counter(rule.row for rule, _ in active)
     blocks = [line for line in errors if not ar._SEPARATOR.fullmatch(line)]
-    _require(len(blocks) == 10 * len(active) and (bool(active) or not errors))
+    _require(bool(active) or not errors)
     target = f"Cell Name : {cfg.cell} layout {tag}"
     markers: list[_Record] = []
+    geometry: dict[str, list[_Box]] = {}
     seen = set()
-    for i, (rule, message) in enumerate(active):
-        block = blocks[i * 10 : i * 10 + 10]
-        _require(block[0].startswith(f"Rule No. {rule.row} : {message}"))
+    index = offset = 0
+    while index < len(active):
+        rule, message = active[index]
         copies = grouped.get(rule.row, 1)
-        _require(block[1] == f"Real Error Count : 1; Flat Error Count : {copies}")
+        _require(offset + 10 <= len(blocks))
+        size = 1
+        if blocks[offset + 1] != f"Real Error Count : 1; Flat Error Count : {copies}":
+            # A top-cell group consumes the entire contiguous rule run.
+            # A shared child error still has one real row, regardless of copies.
+            size = counts[rule.row]
+            _require(
+                size >= 2
+                and copies == 1
+                and blocks[offset + 2] == target
+                and active[index : index + size] == [(rule, message)] * size
+            )
+        block = blocks[offset : offset + 9 + size]
+        _require(len(block) == 9 + size)
+        index += size
+        offset += len(block)
+        _require(block[0].startswith(f"Rule No. {rule.row} : {message}"))
+        _require(block[1] == f"Real Error Count : {size}; Flat Error Count : {size * copies}")
         _require(
             block[3:6]
             == [
                 "Cell Errors Real Errors Cell Placements Environments",
-                f"1 1 {copies} 1",
+                f"{size} {size} {copies} 1",
                 "[redacted]",
             ]
         )
@@ -289,33 +339,28 @@ def _markers(
                 )
             _require(box in worlds)
             continue
-        marker: _Record = {"layer": rule.layer, "rule": rule.rule_id, "box": list(box)}
+        instance: str | None = None
         if block[2] == target:
             _require(not bulk)
-            _require(box == _coordinate(block[9], "1 X ", cfg.dbu_per_um))
-            a, b, c, d = box
-            rects = (
-                _box(r[-4:])
-                for r in rows
-                if (r[0] == "LY06_RECT" and r[2:4] == [rule.layer, "drawing"])
-                or (
-                    multilayer
-                    and r[0] == "LY06_VIA"
-                    and len(r) == 10
-                    and rule.layer in ("Via", "Metal1", "Metal2")
-                )
-            )
-            _require(any(x <= c and y <= d and u >= a and v >= b for x, y, u, v in rects))
+            if rule.layer not in geometry:
+                geometry[rule.layer] = _layer_boxes(rule.layer, rows, multilayer)
+            shapes = _top_shapes(block[9:], box, cfg.dbu_per_um, geometry[rule.layer])
         else:
             _require(bulk or (counts[rule.row] == 1 and (not multilayer or rule.layer == "Metal1")))
             instance = _terminal(cfg, rows, block, rule.layer, box, contacts if bulk else None)
-            if bulk:
+            shapes = [box]
+        for shape in shapes:
+            identity = rule.row, shape
+            _require(identity not in seen)
+            seen.add(identity)
+            marker: _Record = {"layer": rule.layer, "rule": rule.rule_id, "box": list(shape)}
+            if bulk and instance is not None:
                 marker["instance"] = instance
                 marker["object_ids"] = [instance + ".B"]
-        identity = rule.row, box
-        _require(identity not in seen)
-        seen.add(identity)
-        markers.append(marker)
+            markers.append(marker)
+    _require(
+        offset == len(blocks) and len(markers) == len(active) + sum(n - 1 for n in grouped.values())
+    )
     return markers
 
 
