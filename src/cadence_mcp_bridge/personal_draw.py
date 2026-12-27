@@ -10,6 +10,7 @@ from typing import Any
 
 from cadence_mcp_bridge.personal_draw_connectivity import check_terminal_metal, check_wiring
 from cadence_mcp_bridge.personal_draw_data import (
+    _box,
     expand_plan,
     local_geometry,
     transform,
@@ -19,6 +20,7 @@ from cadence_mcp_bridge.personal_draw_data import (
     validate_plan as validate_plan,
 )
 from cadence_mcp_bridge.personal_draw_identity import geometry_key
+from cadence_mcp_bridge.personal_draw_parallel import reduction_limit
 from cadence_mcp_bridge.personal_draw_placement import check_placement
 from cadence_mcp_bridge.personal_registration import (
     Data,
@@ -42,6 +44,7 @@ def code_digest() -> str:
         "personal_draw_arrays",
         "personal_draw_oa",
         "personal_draw_identity",
+        "personal_draw_parallel",
         "personal_campaign",
         "personal_reports",
         "personal_bindings",
@@ -146,17 +149,30 @@ def access_faces(device: Data, layers: Data, purpose: str) -> list[list[Any]]:
 
 
 def check_master_geometry(
-    device: Data, master: Data, bound: Data, scale: int, contacts: list[list[Any]]
-) -> None:
+    device: Data, master: Data, bound: Data, scale: int, contacts: list[list[Any]], grid: int
+) -> list[int]:
+    """Verify the native outline and return it for independent OA readback."""
+    box = _box(device["box"], grid)
+    if "measured_box" in master:
+        require(bound["kind"] == "child", "draw_oa_child")
+        measured = _box(master["measured_box"])
+        # Floor for lower coordinates and ceil for upper ones, including negatives.
+        envelope = [x // grid * grid for x in measured[:2]]
+        envelope.extend(-(-x // grid) * grid for x in measured[2:])
+        require(envelope == box, "draw_oa_envelope")
+        for shape in [*device["access"], *device.get("terminal_metal", [])]:
+            _box(shape["box"], grid, measured)
+        box = measured
     witness = dict(
         library=master["library"],
         cell=master["cell"],
         kind=bound["kind"],
         scale=scale,
-        box=device["box"],
+        box=box,
         terminals=contacts,
     )
     require(sha(witness) == bound["geometry_sha256"], "draw_oa_master")
+    return box
 
 
 def _check_children(site: Data, variants: Data) -> None:
@@ -178,7 +194,14 @@ def _check_children(site: Data, variants: Data) -> None:
             identity = master["library"], master["cell"]
             require(master["layout_sha256"] == bound["layout_sha256"], "draw_oa_child")
             faces = access_faces(device, oa["layers"], master["purpose"])
-            check_master_geometry(device, master, bound, site["geometry"]["scale"], sorted(faces))
+            check_master_geometry(
+                device,
+                master,
+                bound,
+                site["geometry"]["scale"],
+                sorted(faces),
+                site["drawing"]["grid"],
+            )
         shape = (bound["layout_sha256"], bound["geometry_sha256"], local_geometry(device))
         require(seen.setdefault(identity, shape) == shape, "draw_child_geometry")
 
@@ -235,6 +258,8 @@ def _bindings(site: Data) -> Data:
                     "draw_unqualified_child",
                 )
                 _pin(row["report_sha256"])
+    if "parallel_areas" in approved:
+        reduction_limit(site)
     return dict(approved)
 
 

@@ -188,6 +188,16 @@ The renderer validates the geometry digest during registration and again
 before creating the copy. Two names for one native cell must agree on its
 revision and geometry.
 
+A qualified child may have a native outline between placement grid lines.
+In that case the operator can register `measured_box` on the child entry
+in `drawing_oa.variants`. Use the observed local bounds in integer database
+units for both this field and the geometry digest. The device `box` must be
+the smallest enclosing grid rectangle, rounding lower edges down and upper
+edges up. Placement reserves that rectangle. All pin windows and terminal
+metal must be on grid inside the measured outline. Both native sessions
+compare the exact transformed outline. A plan cannot supply or override
+these measurements.
+
 A child wire often continues behind its pin. Marking the entire wire as a
 blockage would obstruct the pin itself. The operator can supply a nonempty
 `terminal_metal` list on a registered child device. Each entry has exactly
@@ -292,6 +302,26 @@ is `DemoCap`. Omit the field when the comparator emits no area reductions.
 The drawing request cannot select the model. All active array members
 must use the same registered variant because the log omits group identity.
 The reader caps the combined total at 256 possible merges per side.
+
+For a parent with separate loads and a qualified array child, the operator
+can register `drawing_bindings.parallel_areas` in the signed-off site.
+The [synthetic parent example](../tests/unit/test_personal_draw_parallel.py)
+shows the fields. Bind the original schematic digest, the device model,
+and the two electrode names in schematic order. Record each source unit
+once with its physical member, parent occurrence (null for a direct load),
+ordered parent nets and parameter digest. Each array occurrence must also
+provide its original site, the site digest, the qualified layout digest and
+the current matching LVS report digest. Check these against the actual
+retained child and the same decks and options before signing the parent site.
+
+The reader accounts separately for each owner, native geometry and ordered
+pair of nets. It requires complete coverage of direct units of that model
+and the registered child banks. Only a single array level with distinct,
+externally accessible electrode nets and no dummy border is supported here.
+The model label must match the native cell name. This mode cannot be mixed
+with an array defined directly in the parent. The drawing request cannot
+supply this inventory or select a merge count. A log with no instance names
+cannot identify which member participated in a particular merge.
 
 The reader accepts an area reduction only inside the top-cell comparison
 when the log and both native files agree on a match. Each group needs two

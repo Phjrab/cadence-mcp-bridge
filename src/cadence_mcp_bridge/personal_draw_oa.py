@@ -135,6 +135,7 @@ def _parameters(master: Data, bound: Data) -> list[_Parameter]:
         fields.update({"instance_properties", "nonrouting_pins"}.intersection(master))
     if kind == "child":
         fields.add("layout_sha256")
+        fields.update({"measured_box"}.intersection(master))
         require(master["layout_sha256"] == bound["layout_sha256"], "draw_oa_child")
     _keys(master, fields)
     require(master["purpose"] in ("pin", "drawing"), _INVALID)
@@ -201,9 +202,11 @@ def _instance(site: Data, pose: Data, scale: int) -> tuple[list[str], str, Data,
     params = _parameters(master, bound)
     contacts = _contacts(master, oa["layers"], device, site["drawing"]["grid"])
     overrides = [p for p in params if p.name in master.get("instance_properties", [])]
-    personal_draw.check_master_geometry(device, master, bound, scale, contacts)
+    outline = personal_draw.check_master_geometry(
+        device, master, bound, scale, contacts, site["drawing"]["grid"]
+    )
     rows = [
-        _row("DOA_I", name, library, cell, orient, *at, *transform(device["box"], at, orient)),
+        _row("DOA_I", name, library, cell, orient, *at, *transform(outline, at, orient)),
         *(
             _row("DOA_T", name, term, layer, purpose, *transform(box, at, orient))
             for term, layer, purpose, *box in contacts

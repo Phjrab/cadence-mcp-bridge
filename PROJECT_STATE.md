@@ -1,3 +1,11 @@
+## Experimental drawing plans for retained children
+
+The optional personal VM adapter can bind native child outlines separately
+from outward-rounded placement envelopes. Both OA sessions compare observed
+physical bounds. A registered parent can account for parallel loads and
+individual retained array banks using ordered source electrodes. Tests use
+synthetic fixtures. Default enablement and execution controls are unchanged.
+
 ## Layout edit MVP in development, 2026-11-11
 
 Base main: a713eb6b1db2a90652501bb71a3dacbe75c65460. Existing PR164/165/166 and
