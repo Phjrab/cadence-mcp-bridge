@@ -23,6 +23,7 @@ from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import ZERO_DIGEST
 from cadence_mcp_bridge.layout_reports import REPORT_LIMIT, _um
 from cadence_mcp_bridge.personal_bindings import drawing_layers
+from cadence_mcp_bridge.personal_draw_parallel import reduction_limit
 from cadence_mcp_bridge.variable_contracts import BindingName, Digest, VariableModel
 
 _Record = dict[str, Any]
@@ -437,7 +438,10 @@ def parse(
         area_limit = 0
         if cfg.parallel_area_model is not None:
             _require(drawing is True)
-            area_limit = _array_reduction_limit(site["drawing"], cfg.parallel_area_model)
+            if "parallel_areas" in site.get("drawing_bindings", {}):
+                area_limit = reduction_limit(site)
+            else:
+                area_limit = _array_reduction_limit(site["drawing"], cfg.parallel_area_model)
         contacts: list[_Record] = []
         if drawing:
             _require("geometry" in site and "drawing" in site)
