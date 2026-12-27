@@ -21,7 +21,7 @@ from typing import Any, Self
 from pydantic import model_validator
 
 from . import personal_draw
-from .personal_draw_data import _box, transform
+from .personal_draw_data import _box, enclosure_layers, transform
 from .personal_geometry import _Parameter, _Target
 from .personal_registration import Data, Refused, require, sha
 
@@ -45,8 +45,13 @@ def _target(site: Data, rev: int) -> tuple[_Target, list[_Target]]:
     _keys(oa, {"libraries", "technology", "variants", "layers"})
     _keys(oa["variants"], set(bound["variants"]))
     needed = set(spec["layers"]) | {v["cut_layer"] for v in spec["vias"].values()}
+    masks = enclosure_layers(spec)
+    needed.update(masks)
     _keys(oa["layers"], needed)
     require(len({_name(v) for v in oa["layers"].values()}) == len(needed), _INVALID)
+    if masks:
+        physical = [v.casefold() for v in oa["layers"].values()]
+        require(all(physical.count(oa["layers"][k].casefold()) == 1 for k in masks), _INVALID)
     _name(site["cell"])
     source, tech = _name(bound["source_library"]), _name(oa["technology"])
     names = {source, tech} | {_name(m["library"]) for m in oa["variants"].values()}

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import re
 
+from cadence_mcp_bridge.personal_draw_data import enclosure_layers, validate_spec
 from cadence_mcp_bridge.personal_registration import Data, require
 
 KINDS = {"spacing", "area", "width", "enclosure", "via_spacing", "short", "open"}
 
 
 def drawing_layers(site: Data) -> set[str]:
-    """Only registered conductors and via cuts can be named by the drawing reader."""
+    """Limit report layers to registered conductors, cuts and via enclosures."""
     if "drawing" not in site:
         return set()
     spec = site["drawing"]
@@ -26,6 +27,9 @@ def drawing_layers(site: Data) -> set[str]:
     for via in spec["vias"].values():
         require(type(via) is dict and type(via.get("cut_layer")) is str, "draw_report_via")
         names.add(via["cut_layer"])
+    if any("enclosures" in via for via in spec["vias"].values()):
+        validate_spec(spec)
+        names.update(enclosure_layers(spec))
     require(
         all(type(k) is str and re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,63}", k) for k in names),
         "draw_report_layer",
