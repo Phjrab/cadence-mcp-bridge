@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 from decimal import Decimal
+from fractions import Fraction
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -389,7 +390,7 @@ def _lvs(
 
 
 def _parallel_reduction(rows: list[str]) -> None:
-    """Only a fully accounted comparison failure may include these reductions."""
+    """Check each pair independently, including the resulting multiplicity."""
     _require(0 < len(rows) <= 32 and len(rows) % 4 == 0)
     value = r"([0-9]{1,9}(?:\.[0-9]{1,12})?(?:[eE][+-]?[0-9]{1,2})?)"
     for i in range(0, len(rows), 4):
@@ -401,13 +402,19 @@ def _parallel_reduction(rows: list[str]) -> None:
                 rows[i + offset],
             )
             _require(Decimal(length) > 0 and Decimal(width) > 0)
-            devices.append((Decimal(length), Decimal(width) * int(mult)))
+            devices.append((Decimal(length), Fraction(width) * int(mult)))
         first, second, combined = devices
         _require(first[0] == second[0] == combined[0] and first[1] + second[1] == combined[1])
 
 
 def _comparison_status(
-    source: str, target: str, output: list[str], summary: list[str], detail: list[str]
+    source: str,
+    target: str,
+    output: list[str],
+    summary: list[str],
+    detail: list[str],
+    *,
+    allow_reduced_match: bool = False,
 ) -> str:
     engine, extract, compare, _ = _termination(output, lvs=True)
     total = _position(output, r"(?i)Total errors\b.*")
@@ -418,8 +425,18 @@ def _comparison_status(
     )
     phrase = "Schematic and Layout Match"
     result = _position(output, r"(?:Schematic and Layout Match|Compare errors.*)")
+    _require(top < result < compare)
+    # A reduction can explain a comparison only inside its own top-cell section.
+    for i, line in enumerate(output):
+        if line.startswith(
+            ("** Parallel MOS combined", "1st device:", "2nd device:", "Resulting:")
+        ):
+            _require(top < i < result)
     if result != top + 1:
-        _require(output[result] != phrase and _csm_columns(summary[2])[2] == "errors, *")
+        if output[result] == phrase:
+            _require(allow_reduced_match is True)
+        else:
+            _require(_csm_columns(summary[2])[2] == "errors, *")
         _parallel_reduction(output[top + 1 : result])
     _check_diagnostics(output, total, result)
     _require(_csm_columns(summary[0]) == ("Schematic", "Layout", "Status"))

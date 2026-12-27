@@ -464,7 +464,9 @@ def parse(
             source = f"{cfg.cell} schematic {cfg.schematic_library}"
             target = f"{cfg.cell} layout {tag}"
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
-            status = ar._comparison_status(source, target, output, summary, detail)
+            status = ar._comparison_status(
+                source, target, output, summary, detail, allow_reduced_match=drawing
+            )
             if status in ("errors", "fatal_pins"):
                 _require(drawing or "schematic" in site)
                 ports = None
