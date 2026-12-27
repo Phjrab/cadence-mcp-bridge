@@ -92,7 +92,8 @@ instance interiors are refused. See the
 
 Use nonzero horizontal or vertical segments with square ends and widths
 divisible by twice the grid. Each segment expands to a rectangle. Each via
-expands to its registered bottom pad, top pad and cut. Pin boxes must be fully
+expands to its registered bottom pad, top pad, cut and any fixed ground
+contact enclosures. Pin boxes must be fully
 covered by their net on the specified layer. The
 [connectivity checks](../src/cadence_mcp_bridge/personal_draw_connectivity.py)
 test opens, shorts, layer rules, blockages, cut spacing and clock isolation.
@@ -283,13 +284,50 @@ evidence with the compiled inventory. This establishes geometric balance using
 box centers. Effective plate centers, electrical matching and parasitic balance
 require separate evidence. Connectivity, DRC and LVS still run for the cell.
 
+### Optional ground contact enclosures
+
+The operator may add `enclosures` to a registered `drawing.vias` template.
+Omit the field for a conventional three-rectangle via. For example, the
+[synthetic enclosure fixture](../tests/unit/test_personal_draw_enclosures.py)
+sets the role of `N` to `ground` and adds this field to `Jump`.
+
+```json
+{
+  "enclosures": [
+    {"layer": "DemoFoil", "box": [-3, -3, 3, 3], "space": 2, "net": "N"},
+    {"layer": "Border", "box": [-4, -4, 4, 4], "space": 3, "net": "N"}
+  ]
+}
+```
+
+Register one or two masks on distinct layers. Each local grid-aligned
+rectangle must contain the entire bottom pad. All entries in one template
+must name the same registered ground net. Keep the mask layers out of
+`drawing.layers` and all `cut_layer` fields. Map each mask to a dedicated
+physical layer in `drawing_oa.layers` when using the OA renderer.
+
+The client still submits only `net`, `via` and `at`. At the selected origin
+the compiler emits `V0_enclosure0` and, when present, `V0_enclosure1` after
+the first via's cut. Each carries the ground net for identification.
+Masks contribute no conductor area, electrical connections or additional
+cuts. Both landings still require real conductor contact. The larger of the
+two positive integer `space` values determines minimum same-layer spacing,
+even on the same net. Each mask also needs its own spacing from registered
+instance blockages on that layer.
+
+The physical identity includes each mask footprint. Save and independent
+reopen must match the exact tagged rectangles. Register report rules for
+these layers as needed. Local geometry checks cover the declared boxes and
+clearances only. Process qualification still requires independent DRC and LVS.
+
 ### Optional OA renderer
 
 An operator can use
 [`personal_draw_oa.render(site, plan, rev)`](../src/cadence_mcp_bridge/personal_draw_oa.py)
 inside the reviewed adapter. Register `drawing_oa` locally with a prebound
 `technology`, a `libraries` map for source, technology and masters, a
-one-to-one `layers` map including cuts, and `variants`. Each variant specifies
+one-to-one `layers` map including cuts and enclosures, and `variants`.
+Each variant specifies
 `library`, `cell`, terminal `purpose` and `parameters`. Fixed PCells require
 the complete typed list. Plain children and guard or dummy macros use an
 empty list. Children also bind `layout_sha256`.
@@ -322,7 +360,7 @@ scaled integers keep their existing representation. Reject missing rows,
 changed digits, or a different type in either session.
 
 If an existing terminal has additional rectangular faces on physical
-layers outside the registered routing and cut layers, the operator can
+layers outside the registered routing, cut and enclosure layers, the operator can
 register them under the primitive's `nonrouting_pins`. Each entry has a
 `terminal`, a physical `layer` and a local `box` inside the master bounds.
 Include these faces in the sorted terminal rows for `geometry_sha256`.

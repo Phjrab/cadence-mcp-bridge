@@ -2,7 +2,7 @@
 
 Instance and pin IDs are logical bindings. Rectangle IDs and enumeration order
 are incidental. Compare the union of metal on each net and layer, retaining
-separate bottom, top and cut footprints for the registered via connections.
+separate bottom, top, cut and optional process mask footprints for each layer.
 This key is for novelty only. Save/reopen must still compare the exact inventory.
 """
 
@@ -16,6 +16,7 @@ from functools import reduce
 from itertools import groupby
 from operator import or_
 
+from .personal_draw_data import MAX_RECTANGLES, check_rectangle_limit
 from .personal_registration import Data, Refused, encode, require
 
 type _Box = tuple[int, int, int, int]
@@ -96,9 +97,8 @@ def geometry_key(inventory: Data) -> str:
     )
     instances = _rows(inventory["instances"], 512, "id", "at", "orientation")
     pins = _rows(inventory["pins"], 256, "id", "net", "layer", "box")
-    rectangles = _rows(
-        inventory["rectangles"], 4096 + 3 * 1024, "id", "net", "layer", "box", "kind"
-    )
+    rectangles = _rows(inventory["rectangles"], MAX_RECTANGLES, "id", "net", "layer", "box", "kind")
+    check_rectangle_limit(rectangles, _INVALID)
     for rows in (instances, pins):
         require(len({row["id"] for row in rows}) == len(rows), _INVALID)
     for row in instances:
@@ -109,9 +109,9 @@ def geometry_key(inventory: Data) -> str:
     groups: dict[tuple[str, str, str], list[_Box]] = defaultdict(list)
     for row in rectangles:
         kind, net, layer = row["kind"], row["net"], row["layer"]
-        require(kind in ("wire", "bottom", "top", "cut"), _INVALID)
+        require(kind in ("wire", "bottom", "top", "cut", "enclosure"), _INVALID)
         box = _box(row["box"])
-        if kind != "cut":
+        if kind in ("wire", "bottom", "top"):
             groups["metal", net, layer].append(box)
         if kind != "wire":
             groups[kind, net, layer].append(box)

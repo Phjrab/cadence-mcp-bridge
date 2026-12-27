@@ -17,6 +17,7 @@ _PAIRS = 512
 _ROUTES = 2048
 _SEGMENTS = 4096
 _VIAS = 1024
+MAX_RECTANGLES = _SEGMENTS + 5 * _VIAS
 _PINS = 256
 _FIXED = 8192
 _LAYERS = 128
@@ -216,6 +217,33 @@ def _selection(raw: object, choices: set[str], minimum: int = 1) -> set[str]:
     return selected
 
 
+def enclosure_layers(spec: Data) -> set[str]:
+    """Dedicated, nonconducting process masks from validated via templates."""
+    return {m["layer"] for v in spec["vias"].values() for m in v.get("enclosures", [])}
+
+
+def check_rectangle_limit(rows: list[Data], code: str) -> None:
+    """Only registered masks can consume slots above the three-box via budget."""
+    require(len(rows) <= MAX_RECTANGLES, code)
+    masks = sum(row["kind"] == "enclosure" for row in rows)
+    require(masks <= 2 * _VIAS and len(rows) - masks <= _SEGMENTS + 3 * _VIAS, code)
+
+
+def _enclosures(spec: Data, raw: object, grid: int, bottom: list[int]) -> None:
+    layers: set[str] = set()
+    nets: set[str] = set()
+    for item in _rows(raw, 2, 1):
+        mask = _record(item, "layer", "box", "space", "net")
+        layer = _name(mask["layer"])
+        require(layer not in layers, "draw_mask_layer")
+        layers.add(layer)
+        _number(mask["space"], 1)
+        net = _name(mask["net"])
+        nets.add(net)
+        require(len(nets) == 1 and spec["nets"].get(net) == "ground", "draw_mask_net")
+        require(_inside(_box(mask["box"], grid), bottom), "draw_mask_enclosure")
+
+
 def _templates(spec: Data, grid: int) -> set[str]:
     layers = _index(spec["layers"], _LAYERS)
     for raw in layers.values():
@@ -224,7 +252,10 @@ def _templates(spec: Data, grid: int) -> set[str]:
             _number(n, 1)
     cuts: set[str] = set()
     for raw in _index(spec["vias"], _LAYERS).values():
-        via = _record(raw, "lower", "upper", "cut_layer", "cut", "bottom", "top", "space")
+        fields: tuple[str, ...] = ("lower", "upper", "cut_layer", "cut", "bottom", "top", "space")
+        if type(raw) is dict and "enclosures" in raw:
+            fields += ("enclosures",)
+        via = _record(raw, *fields)
         lower, upper, cut = _name(via["lower"]), _name(via["upper"]), _name(via["cut_layer"])
         require(
             lower != upper and lower in layers and upper in layers and cut not in layers,
@@ -236,10 +267,14 @@ def _templates(spec: Data, grid: int) -> set[str]:
         top = _box(via["top"], grid)
         opening = _box(via["cut"], grid)
         require(_inside(bottom, opening) and _inside(top, opening), "draw_via_enclosure")
-    return cuts
+        if "enclosures" in via:
+            _enclosures(spec, via["enclosures"], grid, bottom)
+    masks = enclosure_layers(spec)
+    require(masks.isdisjoint(layers) and masks.isdisjoint(cuts), "draw_mask_layer")
+    return cuts | masks
 
 
-def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
+def _instances(spec: Data, grid: int, nonconductors: set[str]) -> set[str]:
     instances = _index(spec["instances"], _PLACED)
     ids = set(instances)
     remaining = _FIXED
@@ -286,7 +321,7 @@ def _instances(spec: Data, grid: int, cuts: set[str]) -> set[str]:
         for shape in _rows(row["blockages"], remaining):
             obstacle = _record(shape, "layer", "box")
             layer = _name(obstacle["layer"])
-            require(layer in spec["layers"] or layer in cuts, "draw_blockage_layer")
+            require(layer in spec["layers"] or layer in nonconductors, "draw_blockage_layer")
             _box(obstacle["box"], grid, body)
             remaining -= 1
         contained = _selection(row["contains"], ids, 0)
@@ -450,8 +485,8 @@ def _registration(spec: Data) -> set[tuple[str, str, str]]:
     require(kinds <= {"signal", "sensitive", "clock", "supply", "ground"}, "draw_net_role")
     separation = _number(spec["separation"], 0)
     require(separation > 0 or not {"sensitive", "clock"} <= kinds, "draw_separation")
-    cuts = _templates(spec, grid)
-    ids = _instances(spec, grid, cuts)
+    nonconductors = _templates(spec, grid)
+    ids = _instances(spec, grid, nonconductors)
     for raw in _index(spec["pins"], _PINS).values():
         pin = _record(raw, "net", "layers", "direction")
         require(_name(pin["net"]) in nets, "draw_pin_net")
@@ -537,6 +572,15 @@ def _rectangles(spec: Data, plan: Data) -> list[Data]:
         template = spec["vias"][key]
         for kind, layer in (("bottom", "lower"), ("top", "upper"), ("cut", "cut_layer")):
             add(f"V{i}_{kind}", kind, net, template[layer], transform(template[kind], at, "R0"))
+        for j, mask in enumerate(template.get("enclosures", [])):
+            require(net == mask["net"], "draw_mask_net")
+            add(
+                f"V{i}_enclosure{j}",
+                "enclosure",
+                net,
+                mask["layer"],
+                transform(mask["box"], at, "R0"),
+            )
     return result
 
 

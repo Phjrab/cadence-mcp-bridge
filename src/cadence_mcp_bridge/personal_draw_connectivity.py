@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import chain
 
-from .personal_draw_data import transform
+from .personal_draw_data import check_rectangle_limit, enclosure_layers, transform
 from .personal_registration import Data, Refused, require
 
 type Box = tuple[int, int, int, int]
@@ -169,6 +169,7 @@ class _Board:
     terminals: dict[tuple[str, str], list[int]] = field(default_factory=dict)
     vias: list[tuple[int, int]] = field(default_factory=list)
     cuts: dict[str, list[tuple[Box, int]]] = field(default_factory=dict)
+    masks: dict[str, list[tuple[Box, int]]] = field(default_factory=dict)
     blocked: dict[str, list[Box]] = field(default_factory=dict)
     internal: list[_Metal] = field(default_factory=list)
     wires: int = 0
@@ -192,7 +193,8 @@ def _fixed(spec: Data, placed: list[Data], board: _Board) -> None:
         len(placed) == len(sources) <= 512 and {p["id"] for p in placed} == sources.keys(),
         "draw_instance_inventory",
     )
-    cut_layers = {v["cut_layer"] for v in spec["vias"].values()}
+    fixed_layers = set(spec["layers"]) | {v["cut_layer"] for v in spec["vias"].values()}
+    fixed_layers.update(enclosure_layers(spec))
     remaining = 8192
     for pose in placed:
         name, at, orientation = pose["id"], pose["at"], pose["orientation"]
@@ -219,12 +221,12 @@ def _fixed(spec: Data, placed: list[Data], board: _Board) -> None:
                 board.internal.append(_Metal(net, row["layer"], box))
         for row in member["blockages"]:
             layer = row["layer"]
-            require(layer in spec["layers"] or layer in cut_layers, "draw_blockage_layer")
+            require(layer in fixed_layers, "draw_blockage_layer")
             box = _box(transform(row["box"], at, orientation), spec)
             board.blocked.setdefault(layer, []).append(box)
 
 
-def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data) -> None:
+def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data, masks: list[Data]) -> None:
     require(
         (bottom["kind"], top["kind"], cut["kind"]) == ("bottom", "top", "cut")
         and bottom["net"] == top["net"] == cut["net"]
@@ -234,9 +236,19 @@ def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data) -> None:
     )
     a, b, c = (_box(row["box"], spec) for row in (bottom, top, cut))
     require(_inside(a, c) and _inside(b, c), "draw_via_enclosure")
-    # The expansion carries geometry, not a caller-selected contact recipe.
-    # All three boxes must be one translation of a single registered stack.
-    spaces: set[int] = set()
+    boxes = [_box(row["box"], spec) for row in masks]
+    for j, (row, box) in enumerate(zip(masks, boxes, strict=True)):
+        require(
+            row["id"] == f"V{len(board.vias)}_enclosure{j}"
+            and row["net"] == cut["net"]
+            and spec["nets"][row["net"]] == "ground"
+            and row["layer"] not in spec["layers"]
+            and _inside(box, a),
+            "draw_mask_binding",
+        )
+    # Every box, including all masks in registration order, must be one
+    # translation of the same stack with unambiguous per-layer spacings.
+    spaces: set[tuple[int, ...]] = set()
     for rule in spec["vias"].values():
         if (rule["lower"], rule["upper"], rule["cut_layer"]) != (
             bottom["layer"],
@@ -247,19 +259,32 @@ def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data) -> None:
         x, y = c[0] - rule["cut"][0], c[1] - rule["cut"][1]
         if x % spec["grid"] or y % spec["grid"] or max(abs(x), abs(y)) > _LIMIT:
             continue
+        registered = rule.get("enclosures", [])
+        if len(registered) != len(masks) or any(
+            (r["layer"], r["net"]) != (m["layer"], m["net"])
+            for r, m in zip(registered, masks, strict=True)
+        ):
+            continue
+        pairs = [(rule["bottom"], a), (rule["top"], b), (rule["cut"], c)]
+        pairs.extend((r["box"], box) for r, box in zip(registered, boxes, strict=True))
         if all(
             (local[0] + x, local[1] + y, local[2] + x, local[3] + y) == world
-            for local, world in ((rule["bottom"], a), (rule["top"], b), (rule["cut"], c))
+            for local, world in pairs
         ):
             require(type(rule["space"]) is int and rule["space"] >= 0, "draw_via_spacing")
-            spaces.add(rule["space"])
+            gaps = tuple(r["space"] for r in registered)
+            require(all(type(n) is int and n > 0 for n in gaps), "draw_mask_spacing")
+            spaces.add((rule["space"], *gaps))
     require(len(spaces) == 1, "draw_via_template")
     board.vias.append((board.add(spec, bottom, a), board.add(spec, top, b)))
-    board.cuts.setdefault(cut["layer"], []).append((c, spaces.pop()))
+    cut_gap, *mask_gaps = spaces.pop()
+    board.cuts.setdefault(cut["layer"], []).append((c, cut_gap))
+    for row, box, gap in zip(masks, boxes, mask_gaps, strict=True):
+        board.masks.setdefault(row["layer"], []).append((box, gap))
 
 
 def _drawn(spec: Data, rows: list[Data], board: _Board) -> None:
-    require(len(rows) <= 4096 + 3 * 1024, "draw_wiring_limit")
+    check_rectangle_limit(rows, "draw_wiring_limit")
     require(len({row["id"] for row in rows}) == len(rows), "draw_duplicate_rectangle")
     while board.wires < len(rows) and rows[board.wires]["kind"] == "wire":
         row = rows[board.wires]
@@ -269,26 +294,39 @@ def _drawn(spec: Data, rows: list[Data], board: _Board) -> None:
         require(dx != dy and min(dx, dy) % (2 * spec["grid"]) == 0, "draw_wire_geometry")
         board.centerline += abs(dx - dy)
         board.wires += 1
-    extra = len(rows) - board.wires
-    require(board.wires <= 4096 and extra <= 3 * 1024 and extra % 3 == 0, "draw_via_inventory")
-    for i in range(board.wires, len(rows), 3):
-        _via(spec, board, rows[i], rows[i + 1], rows[i + 2])
+    require(board.wires <= 4096, "draw_via_inventory")
+    i = board.wires
+    while i < len(rows):
+        require(len(board.vias) < 1024 and i + 3 <= len(rows), "draw_via_inventory")
+        end = i + 3
+        while end < len(rows) and rows[end]["kind"] == "enclosure":
+            require(end < i + 5, "draw_via_inventory")
+            end += 1
+        _via(spec, board, rows[i], rows[i + 1], rows[i + 2], rows[i + 3 : end])
+        i = end
+
+
+def _spacing(
+    layers: dict[str, list[tuple[Box, int]]], blocked: dict[str, _Index], reason: str
+) -> None:
+    for layer, shapes in layers.items():
+        shapes.sort()
+        largest = max(space for _, space in shapes)
+        for i, (box, space) in enumerate(shapes):
+            if layer in blocked:
+                limit = max(space, 1)
+                require(blocked[layer].nearest(box, limit) == limit, "draw_blockage")
+            for j in range(i + 1, len(shapes)):
+                other, gap = shapes[j]
+                if other[0] - box[2] > largest:
+                    break
+                require(_gap(box, other) >= max(1, space, gap), reason)
 
 
 def _clearances(spec: Data, board: _Board) -> int | None:
     blocked = {layer: _Index(list(enumerate(boxes))) for layer, boxes in board.blocked.items()}
-    for layer, cuts in board.cuts.items():
-        cuts.sort()
-        largest = max(space for _, space in cuts)
-        for i, (cut, space) in enumerate(cuts):
-            if layer in blocked:
-                limit = max(space, 1)
-                require(blocked[layer].nearest(cut, limit) == limit, "draw_blockage")
-            for j in range(i + 1, len(cuts)):
-                other, gap = cuts[j]
-                if other[0] - cut[2] > largest:
-                    break
-                require(_gap(cut, other) >= max(1, space, gap), "draw_via_spacing")
+    _spacing(board.cuts, blocked, "draw_via_spacing")
+    _spacing(board.masks, blocked, "draw_mask_spacing")
     clocks, sensitive = [], []
     for metal in chain(board.metal, board.internal):
         if metal.layer in blocked:
