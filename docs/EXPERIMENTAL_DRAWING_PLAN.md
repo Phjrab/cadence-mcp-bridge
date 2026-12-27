@@ -284,6 +284,23 @@ evidence with the compiled inventory. This establishes geometric balance using
 box centers. Effective plate centers, electrical matching and parasitic balance
 require separate evidence. Connectivity, DRC and LVS still run for the cell.
 
+### Parallel capacitor comparisons
+
+For a registered array, an operator may set `reports.parallel_area_model`
+to the exact local device label in the comparison log. A synthetic label
+is `DemoCap`. Omit the field when the comparator emits no area reductions.
+The drawing request cannot select the model. All active array members
+must use the same registered variant because the log omits group identity.
+The reader caps the combined total at 256 possible merges per side.
+
+The reader accepts an area reduction only inside the top-cell comparison
+when the log and both native files agree on a match. Each group needs two
+positive input areas and a result equal to their exact sum with multiplicity
+one. For a group of N members, at most N − 1 merges per side contribute to
+the limit. Unknown models, rounded sums that cannot be verified, misplaced
+records and incomplete groups stop acceptance. A verified area sum gives
+no measurement of effective capacitance or coupling.
+
 ### Optional ground contact enclosures
 
 The operator may add `enclosures` to a registered `drawing.vias` template.
