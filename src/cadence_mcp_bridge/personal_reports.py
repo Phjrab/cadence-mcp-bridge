@@ -44,6 +44,7 @@ class _Site(VariableModel):
     source_sha256: Digest
     pack_sha256: Digest
     cdf_fields: Annotated[tuple[_Field, ...], Field(max_length=32)]
+    parallel_area_model: BindingName | None = None
 
 
 def _require(condition: bool) -> None:
@@ -397,6 +398,26 @@ def _completed(g: _Record, kind: str, tag: str) -> None:
         _require(len(projection["native_files"]) == 2 and projection["native_verdict"] is None)
 
 
+def _array_reduction_limit(drawing: _Record, model: str) -> int:
+    """Each side can merge at most n-1 pairs per registered array group."""
+    _require(model.lower() != "mos")
+    pairs = 0
+    seen: set[str] = set()
+    for array in drawing["arrays"].values():
+        for group in array["groups"].values():
+            members = group["members"]
+            _require(type(members) is list and 1 <= len(members) <= 256)
+            _require(all(type(member) is str and member for member in members))
+            _require(len(set(members)) == len(members) and seen.isdisjoint(members))
+            seen.update(members)
+            pairs += len(members) - 1
+    _require(0 < pairs <= 256)
+    # The reduction log carries one device type and no group identifier.
+    variants = {drawing["instances"][name]["variant"] for name in seen}
+    _require(len(variants) == 1 and all(type(v) is str and v for v in variants))
+    return 2 * pairs
+
+
 def parse(
     site: _Record,
     guest: _Record,
@@ -413,6 +434,10 @@ def parse(
         _require(len({r.name for r in cfg.cdf_fields}) == len(cfg.cdf_fields))
         _require(len({r.row for r in cfg.rule_layers}) == len(cfg.rule_layers))
         _require(all(r.row <= cfg.drc_rows for r in cfg.rule_layers))
+        area_limit = 0
+        if cfg.parallel_area_model is not None:
+            _require(drawing is True)
+            area_limit = _array_reduction_limit(site["drawing"], cfg.parallel_area_model)
         contacts: list[_Record] = []
         if drawing:
             _require("geometry" in site and "drawing" in site)
@@ -465,7 +490,14 @@ def parse(
             target = f"{cfg.cell} layout {tag}"
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
             status = ar._comparison_status(
-                source, target, output, summary, detail, allow_reduced_match=drawing
+                source,
+                target,
+                output,
+                summary,
+                detail,
+                allow_reduced_match=drawing,
+                area_model=cfg.parallel_area_model,
+                area_limit=area_limit,
             )
             if status in ("errors", "fatal_pins"):
                 _require(drawing or "schematic" in site)

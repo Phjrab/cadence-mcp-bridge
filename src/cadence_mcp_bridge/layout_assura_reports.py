@@ -389,12 +389,30 @@ def _lvs(
     return _compare(source, target, output, summary, detail)
 
 
-def _parallel_reduction(rows: list[str]) -> None:
-    """Check each pair independently, including the resulting multiplicity."""
-    _require(0 < len(rows) <= 32 and len(rows) % 4 == 0)
+def _area_reduction(rows: list[str], value: str) -> None:
+    """This dialect prints two input areas and one result with unit multiplicity."""
+    (first,) = _fields("1st device: AREA = " + value, rows[1])
+    (second,) = _fields("2nd device: AREA = " + value, rows[2])
+    (combined,) = _fields("Resulting: AREA = " + value + " m = 1", rows[3])
+    a, b = Fraction(first), Fraction(second)
+    _require(a > 0 and b > 0 and a + b == Fraction(combined))
+
+
+def _parallel_reduction(
+    rows: list[str], *, area_model: str | None = None, area_limit: int = 0
+) -> None:
+    """Validate each four-line group without changing the MOS limit."""
+    _require(0 < len(rows) <= 4 * (8 + area_limit) and len(rows) % 4 == 0)
     value = r"([0-9]{1,9}(?:\.[0-9]{1,12})?(?:[eE][+-]?[0-9]{1,2})?)"
+    mos = areas = 0
     for i in range(0, len(rows), 4):
-        _require(rows[i] == "** Parallel MOS combined:")
+        if area_model is not None and rows[i] == f"** Parallel {area_model} combined":
+            areas += 1
+            _require(areas <= area_limit)
+            _area_reduction(rows[i : i + 4], value)
+            continue
+        mos += 1
+        _require(mos <= 8 and rows[i] == "** Parallel MOS combined:")
         devices = []
         for offset, prefix in enumerate(("1st device", "2nd device", "Resulting"), 1):
             length, width, mult = _fields(
@@ -415,6 +433,8 @@ def _comparison_status(
     detail: list[str],
     *,
     allow_reduced_match: bool = False,
+    area_model: str | None = None,
+    area_limit: int = 0,
 ) -> str:
     engine, extract, compare, _ = _termination(output, lvs=True)
     total = _position(output, r"(?i)Total errors\b.*")
@@ -428,16 +448,18 @@ def _comparison_status(
     _require(top < result < compare)
     # A reduction can explain a comparison only inside its own top-cell section.
     for i, line in enumerate(output):
-        if line.startswith(
-            ("** Parallel MOS combined", "1st device:", "2nd device:", "Resulting:")
-        ):
+        if line.startswith(("** Parallel", "1st device", "2nd device", "Resulting:")):
             _require(top < i < result)
     if result != top + 1:
         if output[result] == phrase:
             _require(allow_reduced_match is True)
         else:
             _require(_csm_columns(summary[2])[2] == "errors, *")
-        _parallel_reduction(output[top + 1 : result])
+        _parallel_reduction(
+            output[top + 1 : result],
+            area_model=area_model if allow_reduced_match and output[result] == phrase else None,
+            area_limit=area_limit,
+        )
     _check_diagnostics(output, total, result)
     _require(_csm_columns(summary[0]) == ("Schematic", "Layout", "Status"))
     _fields("-+", summary[1])
