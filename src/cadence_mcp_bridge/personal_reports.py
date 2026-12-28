@@ -419,6 +419,55 @@ def _array_reduction_limit(drawing: _Record, model: str) -> int:
     return 2 * pairs
 
 
+def _parent_summary(
+    site: _Record,
+    output: list[str],
+    summary: list[str],
+    detail: list[str],
+    revision: int,
+    target_library: str,
+) -> list[str]:
+    """Account for every hierarchical match before parsing the final top-cell row."""
+    comparisons = [i for i, line in enumerate(output) if re.match(r"(?i)comparing\b", line)]
+    if not comparisons:
+        return summary
+
+    # The log may flatten some children. Each explicit comparison must have
+    # exactly one matching row, in order, and a separately qualified master.
+    from cadence_mcp_bridge.personal_draw_oa import _name, _parameters, _target
+
+    target, _ = _target(site, revision)
+    binding = site["drawing_bindings"]
+    cfg = site["reports"]
+    _require(
+        target.library == target_library
+        and cfg["cell"] == site["cell"]
+        and cfg["source_sha256"] == binding["source_sha256"]
+        and cfg["pack_sha256"] == binding["pack_sha256"]
+    )
+    approved: dict[str, str] = {}
+    for key, bound in binding["variants"].items():
+        if bound["kind"] == "child":
+            master = site["drawing_oa"]["variants"][key]
+            _parameters(master, bound)
+            cell, library = _name(master["cell"]), _name(master["library"])
+            _require(cell != cfg["cell"] and library != binding["source_library"])
+            source = f"{cell} schematic {binding['source_library']}"
+            layout = f"{cell} layout {library}"
+            _require(approved.setdefault(source, layout) == layout)
+
+    count = len(comparisons)
+    top = ar._position(output, r"Top cell .+")
+    _require(0 < count <= len(approved) and comparisons == list(range(top - count, top)))
+    _require(len(summary) == count + 4 and detail == ["Schematic and Layout Match"])
+    for index, row in zip(comparisons, summary[2 : 2 + count], strict=True):
+        source, layout, status = ar._csm_columns(row)
+        _require(status == "matched" and approved.pop(source) == layout)
+        _require(output[index] == f"Comparing {source} vs {layout}")
+    # The unmodified projections, including child rows, remain in the digest.
+    return summary[:2] + summary[2 + count :]
+
+
 def parse(
     site: _Record,
     guest: _Record,
@@ -493,6 +542,8 @@ def parse(
             source = f"{cfg.cell} schematic {cfg.schematic_library}"
             target = f"{cfg.cell} layout {tag}"
             summary, detail = _file(guest, ".csm"), _file(guest, ".cls")
+            if drawing:
+                summary = _parent_summary(site, output, summary, detail, revision, tag)
             status = ar._comparison_status(
                 source,
                 target,
