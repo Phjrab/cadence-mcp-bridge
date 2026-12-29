@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,7 +23,21 @@ SPEC.loader.exec_module(campaign)
 def test_exact_delegation_allows_only_versioned_policy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    campaign = load_fixture(SCRIPT, tmp_path / "scripts" / SCRIPT.name)
+    # Match the two archived operator literals by digest. Only the isolated
+    # test copy uses the reserved example host names in the public policy.
+    fields = re.findall(r'"(?:ssh_alias|remote_host)": "[^"\n]+"', SCRIPT.read_text("utf-8"))
+    assert hashlib.sha256("\n".join(fields).encode()).hexdigest() == (
+        "e00fdf0b3218b5a28752b4617e2a58bdd188d1394d246a1f4aa2b865f7bc57b6"
+    )
+    alias, host = fields
+    campaign = load_fixture(
+        SCRIPT,
+        tmp_path / "scripts" / SCRIPT.name,
+        {
+            alias: '"ssh_alias": "example-vm.invalid"',
+            host: '"remote_host": "guest.example.invalid"',
+        },
+    )
 
     # Policy binding is a unit test; repository origin is a separately tested input.
     # A hosted checkout may omit the .git suffix or belong to a contributing fork.
@@ -39,6 +54,8 @@ def test_exact_delegation_allows_only_versioned_policy(
     policy = json.loads(
         (SCRIPT.parents[1] / campaign.POLICY.relative_to(campaign.ROOT)).read_bytes()
     )
+    assert policy["ssh_alias"] == "example-vm.invalid"
+    assert policy["remote_host"] == "guest.example.invalid"
     policy["remote_user"] = "operator"
     policy["managed_root"] = WORK + "/.cadence_mcp"
     policy_path = tmp_path / "policy.json"

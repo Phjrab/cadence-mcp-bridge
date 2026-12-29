@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,7 +22,9 @@ recovery = importlib.import_module("phase_i_ac_scalars_v2")
 def test_policy_pins_failed_v1_and_new_exact_files() -> None:
     policy = json.loads(recovery.POLICY.read_text(encoding="utf-8"))
     old = json.loads(recovery.old.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == recovery._sha(recovery.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        recovery.old.POLICY, recovery._sha(recovery.v1._canonical(old))
+    )
     assert policy["v1_scalar_files"] == old["files"]
     assert policy["v1_before_sha256"] == recovery.OLD_BEFORE_SHA256
     assert policy["v1_ocean_log_sha256"] == recovery.OLD_OCEAN_LOG_SHA256

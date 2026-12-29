@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,7 +22,9 @@ scalar = importlib.import_module("phase_n_ac_two_point_scalars_v1")
 def test_policy_pins_completed_ac_and_files() -> None:
     policy = json.loads(scalar.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(scalar.ac.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == scalar._sha(scalar.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        scalar.ac.POLICY, scalar._sha(scalar.v1._canonical(parent))
+    )
     assert policy["ac_result_sha256"] == scalar.AC_RESULTS
     assert policy["psf_tree_sha256"] == scalar.PSF_HASHES
     assert policy["spectre_attempt_count"] == 6

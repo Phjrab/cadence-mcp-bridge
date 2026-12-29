@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,9 @@ netlist_v1 = importlib.import_module("phase_d_netlist_v1")
 def test_policy_pins_copy_evidence_and_exact_files() -> None:
     policy = json.loads(netlist_v1.POLICY.read_text(encoding="utf-8"))
     prior = json.loads(netlist_v1.prior.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == netlist_v1._sha(netlist_v1.v1._canonical(prior))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        netlist_v1.prior.POLICY, netlist_v1._sha(netlist_v1.v1._canonical(prior))
+    )
     assert policy["copy_files"] == prior["files"]
     assert policy["copy_result_sha256"] == netlist_v1.COPY_RESULT_SHA256
     assert policy["copy_target_sha256"] == netlist_v1.TARGET_SHA256
@@ -39,7 +42,7 @@ def test_netlist_reservation_is_once_only(tmp_path: Path) -> None:
 def test_netlist_requires_successful_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     old = json.loads(netlist_v1.prior.POLICY.read_text(encoding="utf-8"))
     base = json.loads(netlist_v1.v1.POLICY.read_text(encoding="utf-8"))
-    digest = netlist_v1._sha(netlist_v1.v1._canonical(old))
+    digest = phase_parent(netlist_v1.prior.POLICY, netlist_v1._sha(netlist_v1.v1._canonical(old)))
     monkeypatch.setattr(netlist_v1.prior, "_authority", lambda: (old, digest, tmp_path, base))
 
     def fake_read(path: Path) -> dict[str, str]:

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,9 @@ role_v5 = importlib.import_module("phase_b_role_v5")
 def test_v5_policy_pins_bytes_and_v4_dependency() -> None:
     policy = json.loads(role_v5.POLICY.read_text(encoding="utf-8"))
     old = json.loads(role_v5.v4.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == role_v5._sha(role_v5.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        role_v5.v4.POLICY, role_v5._sha(role_v5.v1._canonical(old))
+    )
     assert policy["v4_files"] == old["files"]
     assert policy["operation_ids"] == list(role_v5.OPERATIONS.values())
     for name, path in role_v5.LOCAL_FILES.items():

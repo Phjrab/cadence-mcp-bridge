@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import assert_historical_policy, fixture_bytes
 from test_native_ac_tran import helper as load_native_fixture
 from test_native_ac_tran import native_input
@@ -201,7 +202,9 @@ def test_deployment_unknown_cannot_replay(tmp_path: Path, monkeypatch: pytest.Mo
 def test_fixed_policy_and_template_boundaries() -> None:
     parent = operator.campaign._read_json(operator.campaign.POLICY)
     policy = json.loads(operator.POLICY.read_text())
-    current = operator.expected_policy(operator.dc.digest(operator.campaign._canonical(parent)))
+    parent_sha = operator.dc.digest(operator.campaign._canonical(parent))
+    historical = phase_parent(operator.campaign.POLICY, parent_sha)
+    current = operator.expected_policy(historical)
     assert_historical_policy(policy, current, operator.LOCAL)
     assert policy["corrections_used"] == 1
     assert policy["prior_native_change_corrections_preserved"] == "3_of_3"

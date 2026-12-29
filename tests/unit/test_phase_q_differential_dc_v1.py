@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,9 @@ dc = importlib.import_module("phase_q_differential_dc_v1")
 def test_fixed_policy_and_remote_bytes() -> None:
     policy = json.loads(dc.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(dc.scalar.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == dc._sha(dc.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        dc.scalar.POLICY, dc._sha(dc.v1._canonical(parent))
+    )
     assert policy["candidate_bias_mv"] == [320, 702]
     assert policy["vdd_mv"] == 1000
     assert policy["input_vcm_mv"] == 500

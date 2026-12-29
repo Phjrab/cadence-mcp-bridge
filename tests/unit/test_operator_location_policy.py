@@ -85,7 +85,9 @@ def test_reviewed_archive_is_complete_and_bound_to_public_bytes():
 def test_no_policy_or_public_digest_substitution():
     raw = _api["POLICY"].read_bytes()
     manifest = _api["REDACTIONS"].read_bytes()
-    _, _, original, public = _api["ROW"].findall(manifest.decode())[0]
+    records, _ = _api["public_policy"](raw, manifest)
+    name, public = next(iter(records.items()))
+    original = json.loads(raw)["records"][name]
     for a, b in [
         (raw + b" ", manifest),
         (raw, manifest + b" "),

@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import assert_historical_policy, fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -167,7 +168,9 @@ def test_tran_rejects_invalid_waveforms(helper: Any, fault: str) -> None:
 def test_policy_and_native_readonly_boundary() -> None:
     policy = json.loads(operator.POLICY.read_text())
     parent = json.loads(operator.campaign.POLICY.read_text())
-    current = operator.expected_policy(operator.dc.digest(operator.campaign._canonical(parent)))
+    parent_sha = operator.dc.digest(operator.campaign._canonical(parent))
+    historical = phase_parent(operator.campaign.POLICY, parent_sha)
+    current = operator.expected_policy(historical)
     assert_historical_policy(policy, current, operator.LOCAL)
     for name in operator.FILES:
         assert b"\r" not in (operator.LOCAL / name).read_bytes()

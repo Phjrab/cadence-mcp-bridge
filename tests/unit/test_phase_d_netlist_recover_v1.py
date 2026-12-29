@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,7 +18,9 @@ recovery = importlib.import_module("phase_d_netlist_recover_v1")
 def test_recovery_policy_pins_observed_artifacts() -> None:
     policy = json.loads(recovery.POLICY.read_text(encoding="utf-8"))
     prior = json.loads(recovery.phase.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == recovery._sha(recovery.v1._canonical(prior))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        recovery.phase.POLICY, recovery._sha(recovery.v1._canonical(prior))
+    )
     assert policy["operation"] == recovery.phase.OPERATIONS["netlist"]
     assert len(policy["ocean_log_sha256"]) == 64
     assert len(policy["circuit_netlist_sha256"]) == 64
@@ -28,7 +31,7 @@ def test_recovery_requires_reserved_original_record(
 ) -> None:
     old = json.loads(recovery.phase.POLICY.read_text(encoding="utf-8"))
     base = json.loads(recovery.v1.POLICY.read_text(encoding="utf-8"))
-    digest = recovery._sha(recovery.v1._canonical(old))
+    digest = phase_parent(recovery.phase.POLICY, recovery._sha(recovery.v1._canonical(old)))
     monkeypatch.setattr(recovery.phase, "_authority", lambda: (old, digest, tmp_path, base))
 
     def fake_read(path: Path) -> dict[str, str]:

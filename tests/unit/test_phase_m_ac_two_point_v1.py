@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,9 @@ ac = importlib.import_module("phase_m_ac_two_point_v1")
 def test_policy_pins_existing_results_and_two_ac_points() -> None:
     policy = json.loads(ac.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(ac.scalar.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == ac._sha(ac.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        ac.scalar.POLICY, ac._sha(ac.v1._canonical(parent))
+    )
     assert policy["prior_scalar_result_sha256"] == ac.PRIOR_SCALAR_SHA256
     assert policy["candidate_ac_result_sha256"] == ac.PRIOR_AC_SHA256
     assert policy["bias_points_mv"] == [[300, 650], [310, 676]]

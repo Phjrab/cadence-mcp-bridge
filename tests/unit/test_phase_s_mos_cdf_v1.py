@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +21,9 @@ cdf = importlib.import_module("phase_s_mos_cdf_v1")
 def test_policy_and_remote_bytes_are_bound() -> None:
     policy = json.loads(cdf.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(cdf.scalars.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == cdf._sha(cdf.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        cdf.scalars.POLICY, cdf._sha(cdf.v1._canonical(parent))
+    )
     assert policy["oa_facts_result_sha256"] == cdf.OA_FACTS_SHA256
     assert policy["prior_scalar_result_sha256"] == cdf.SCALAR_SHA256
     assert policy["mos_master_counts"] == {"nmos1v": 8, "pmos1v": 6}

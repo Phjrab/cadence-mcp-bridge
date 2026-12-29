@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,9 @@ wide = importlib.import_module("phase_o_candidate_wideband_ac_v1")
 def test_policy_pins_completed_scalars_and_frequency_range() -> None:
     policy = json.loads(wide.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(wide.scalars.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == wide._sha(wide.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        wide.scalars.POLICY, wide._sha(wide.v1._canonical(parent))
+    )
     assert policy["prior_scalar_result_sha256"] == wide.SCALAR_RESULTS
     assert policy["candidate_bias_mv"] == [320, 702]
     assert policy["vdd_mv"] == 1000

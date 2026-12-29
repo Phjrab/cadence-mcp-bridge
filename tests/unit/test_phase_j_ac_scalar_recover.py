@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -32,7 +33,9 @@ def _sample_frame(output_gain: float = 8863.0) -> bytes:
 def test_policy_pins_v2_failure_and_existing_psf() -> None:
     policy = json.loads(recover.POLICY.read_text(encoding="utf-8"))
     old = json.loads(recover.previous.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == recover._sha(recover.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        recover.previous.POLICY, recover._sha(recover.v1._canonical(old))
+    )
     assert policy["private_artifact_sha256"] == recover.PRIVATE_HASHES
     assert policy["ac_psf_file_sha256"] == recover.PSF_FILES
     assert policy["ac_psf_tree_sha256"] == old["psf_tree_sha256"]

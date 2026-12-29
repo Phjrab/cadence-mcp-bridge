@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,7 +22,9 @@ reader = importlib.import_module("phase_r_differential_dc_scalars_v1")
 def test_policy_pins_both_completed_runs_and_remote_bytes() -> None:
     policy = json.loads(reader.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(reader.dc.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == reader._sha(reader.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        reader.dc.POLICY, reader._sha(reader.v1._canonical(parent))
+    )
     assert policy["dc_result_sha256"] == reader.DC_RESULTS
     assert policy["psf_tree_sha256"] == reader.PSF_HASHES
     assert policy["spectre_attempt_count"] == 9

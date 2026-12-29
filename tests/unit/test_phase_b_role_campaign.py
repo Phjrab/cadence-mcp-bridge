@@ -11,6 +11,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from phase_fixture import phase_parent
 from reference_fixture import WORK, historical_digest, load_fixture, render
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,9 +21,9 @@ phase_b = importlib.import_module("phase_b_role_campaign")
 
 def test_manifest_matches_reviewed_bytes_and_original_campaign() -> None:
     policy = json.loads(phase_b.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == phase_b._sha(
-        phase_b._canonical(json.loads(phase_b.parent.POLICY.read_text(encoding="utf-8")))
-    )
+    parent = json.loads(phase_b.parent.POLICY.read_bytes())
+    public_digest = phase_b._sha(phase_b._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(phase_b.parent.POLICY, public_digest)
     for name, path in phase_b.LOCAL_FILES.items():
         assert historical_digest(path) == policy["files"][name]
     assert policy["operation_ids"] == list(phase_b.OPERATIONS.values())
@@ -33,6 +34,11 @@ def test_manifest_matches_reviewed_bytes_and_original_campaign() -> None:
 
 def _render_campaign(tmp_path: Path) -> ModuleType:
     policy = json.loads(phase_b.POLICY.read_bytes())
+    parent = json.loads(phase_b.parent.POLICY.read_bytes())
+    public_digest = phase_b._sha(phase_b._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(phase_b.parent.POLICY, public_digest)
+    # Rebind only the isolated fixture to the parent mocked by the caller.
+    policy["parent_policy_sha256"] = public_digest
     policy["remote_root"] = WORK + "/.cadence_mcp"
     replacements = {}
     for name, path in phase_b.LOCAL_FILES.items():
