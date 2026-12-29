@@ -1,5 +1,7 @@
 # WP-14 remote evidence renewal collector implementation v1
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 ## Result
 
 This repository checkpoint implements the request-only contract in
@@ -26,8 +28,8 @@ process, remote file, deployment, Cadence process, or design operation was creat
 
 The collector accepts no arguments and compiles in all of the following:
 
-- SSH alias `cadence-vm`, expected hostname `cadence`, user `buet`, and canonical
-  remote root `/home/buet/cds_work/.cadence_mcp`;
+- SSH alias `example-vm.invalid`, expected hostname `guest.example.invalid`, user `example_operator`, and canonical
+  remote root `/example/workspace/.cadence_mcp`;
 - the exact ordered eleven-asset allowlist and required/file-or-absent rules from
   the PUBLIC v2 package;
 - Windows System32 OpenSSH, `BatchMode=yes`, strict host-key verification, one

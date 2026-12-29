@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Fixed read-only MOS operating-point diagnosis, Python 2.6."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json
@@ -9,7 +11,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/ade-pvt-diag-v1"
 RUNTIME = ROOT + "/ade-pvt-diag-v1"
 P = imp.load_source("diag_pvt_guard", ROOT + "/phase-campaign/ade-pvt-qual-v1/helper.py")

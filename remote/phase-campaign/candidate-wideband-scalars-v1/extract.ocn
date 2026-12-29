@@ -1,5 +1,6 @@
-resultPath = "/home/buet/cds_work/.cadence_mcp/wp14-candidate-wideband-ac-v1/psf"
-outputPath = "/home/buet/cds_work/.cadence_mcp/wp14-candidate-wideband-scalars-v1/scalars.txt"
+error("Operator locations missing. Use operator-setup render-reference.\n")
+resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-wideband-ac-v1/psf"
+outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-wideband-scalars-v1/scalars.txt"
 
 let((port wave xVec yVec sample index signal freq length lastIndex)
   port = outfile(outputPath)

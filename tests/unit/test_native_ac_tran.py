@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy, fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,7 +21,7 @@ operator = importlib.import_module("native_ac_tran")
 @pytest.fixture
 def helper() -> Any:
     base: Any = ModuleType("dc_test")
-    source = (operator.dc.LOCAL / "helper.py").read_text()
+    source = fixture_bytes(operator.dc.LOCAL / "helper.py").decode()
     exec(
         compile(source.replace("import imp\n", "").replace("import pwd\n", ""), "dc.py", "exec"),
         base.__dict__,
@@ -29,7 +30,7 @@ def helper() -> Any:
     base.guard = lambda: SimpleNamespace(finite=lambda text: _finite(text))
     module: Any = ModuleType("native_test")
     module.BASE = base
-    source = (operator.LOCAL / "helper.py").read_text()
+    source = fixture_bytes(operator.LOCAL / "helper.py").decode()
     source = source.replace("import imp\n", "")
     source = source.replace(
         'BASE = imp.load_source("native_dc_guard", ROOT + "/phase-campaign/ade-qual-v6/helper.py")',
@@ -166,9 +167,8 @@ def test_tran_rejects_invalid_waveforms(helper: Any, fault: str) -> None:
 def test_policy_and_native_readonly_boundary() -> None:
     policy = json.loads(operator.POLICY.read_text())
     parent = json.loads(operator.campaign.POLICY.read_text())
-    assert policy == operator.expected_policy(
-        operator.dc.digest(operator.campaign._canonical(parent))
-    )
+    current = operator.expected_policy(operator.dc.digest(operator.campaign._canonical(parent)))
+    assert_historical_policy(policy, current, operator.LOCAL)
     for name in operator.FILES:
         assert b"\r" not in (operator.LOCAL / name).read_bytes()
     for analysis in ("ac", "tran"):

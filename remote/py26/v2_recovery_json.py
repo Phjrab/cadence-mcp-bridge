@@ -2,6 +2,8 @@
 """Python 2.6-compatible evidence writer for the fixed V2 recovery."""
 
 from __future__ import print_function
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import datetime
 import fcntl
@@ -12,8 +14,8 @@ import sys
 
 VALIDATION_ID = "e55c7e81-cf20-4d5e-b2d9-67dae0ddcd1b"
 PLAN_SHA256 = "7dba36b1a98dd3a5e4e6d041d413a3e75fc39233d2bace750813bca5a0aeb023"
-EVIDENCE_ROOT = "/home/buet/cds_work/.cadence_mcp/write-validation/" + VALIDATION_ID
-AUDIT_PATH = "/home/buet/cds_work/.cadence_mcp/audit/write-events.jsonl"
+EVIDENCE_ROOT = "@VM_WORK_ROOT@/.cadence_mcp/write-validation/" + VALIDATION_ID
+AUDIT_PATH = "@VM_WORK_ROOT@/.cadence_mcp/audit/write-events.jsonl"
 HEX_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 FORENSIC_MARKER = "MCP_V2_FORENSIC|true|35|14|8|8|9|validated-v1"
 ROLLBACK_MARKER = "MCP_V2_ROLLBACK|true|35|14|8|8|8|absent"

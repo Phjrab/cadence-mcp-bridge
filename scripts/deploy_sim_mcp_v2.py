@@ -15,7 +15,7 @@ import phase_campaign as campaign
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "docs/policy/SIM_MCP_V2.json"
 DELEGATION = ROOT / ".codex/sim-mcp-v2-delegation.json"
-REMOTE_ROOT = "/home/buet/cds_work/.cadence_mcp"
+REMOTE_ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = REMOTE_ROOT + "/phase-campaign/sim-mcp-v2"
 STAGE = VERSION + ".stage"
 JOBS = REMOTE_ROOT + "/sim-mcp-v2-jobs"
@@ -221,4 +221,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

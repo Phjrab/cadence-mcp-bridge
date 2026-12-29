@@ -305,4 +305,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

@@ -15,6 +15,7 @@ from cadence_mcp_bridge.designs import RegistryBase, load_design_registry
 from cadence_mcp_bridge.environments import (
     EnvironmentProfile,
     load_environment,
+    profile_path_reason,
     qualify_environment,
 )
 from cadence_mcp_bridge.pdk_adapters import PdkRegistry, load_pdk_registry
@@ -87,8 +88,9 @@ def load_contracts(profile: Path, designs: Path, pdks: Path) -> ContractSnapshot
         environment, env_bytes = load_environment(_local_path(profile))
         registry, design_bytes = load_design_registry(_local_path(designs))
         adapters, pdk_bytes = load_pdk_registry(_local_path(pdks))
-    except (OSError, ValueError, RecursionError):
-        raise OnboardingRejected("onboarding_contract_invalid") from None
+    except (OSError, ValueError, RecursionError) as error:
+        reason = profile_path_reason(error) or "onboarding_contract_invalid"
+        raise OnboardingRejected(reason) from None
     if not registry.designs:
         raise OnboardingRejected("design_catalog_empty")
     for design in registry.designs:
@@ -243,7 +245,9 @@ def _export_client_config(
     ):
         raise OnboardingRejected("output_or_journal_invalid")
     # Freeze defaults explicitly, excluding inherited terminal CADENCE_MCP_* overrides.
-    config = BridgeConfig(**{k: f.default for k, f in BridgeConfig.model_fields.items()})
+    defaults = {k: f.default for k, f in BridgeConfig.model_fields.items()}
+    defaults["remote_root"] = snapshot.environment.paths.managed_root
+    config = BridgeConfig(**defaults)
     settings = config.model_dump(mode="json")
     settings.update(
         design_registry_path=str(design_path),

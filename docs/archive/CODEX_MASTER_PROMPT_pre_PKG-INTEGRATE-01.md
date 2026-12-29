@@ -1,5 +1,7 @@
 # Codex Master Execution Prompt — Cadence MCP Bridge
 
+> 공개본의 계정, 주소, 호스트와 경로는 예시다. 기록된 결과와 지문은 당시 원본을 가리킨다. 예시를 실제 접속이나 승인에 사용할 수 없다.
+
 > **대상 저장소:** `Phjrab/cadence-mcp-bridge`
 > **가시성:** GitHub Private
 > **기본 실행 환경:** Windows 11의 Codex Desktop
@@ -60,7 +62,7 @@ Codex는 작업을 시작할 때 다음 순서로 행동한다.
 
 # 1. 프로젝트 목표
 
-Windows 11 호스트에서 실행되는 Codex Desktop이 로컬 `stdio` MCP 서버를 통해, SSH 별칭 `cadence-vm`으로 CentOS 6.5 VM의 Cadence Virtuoso, Spectre, OCEAN, SKILL 자동화 기능을 **안전하고 재현 가능하게** 사용할 수 있도록 한다.
+Windows 11 호스트에서 실행되는 Codex Desktop이 로컬 `stdio` MCP 서버를 통해, SSH 별칭 `example-vm.invalid`으로 CentOS 6.5 VM의 Cadence Virtuoso, Spectre, OCEAN, SKILL 자동화 기능을 **안전하고 재현 가능하게** 사용할 수 있도록 한다.
 
 최종 구조는 다음과 같다.
 
@@ -71,7 +73,7 @@ Codex Desktop (Windows 11)
         ▼
 Windows Python MCP Server
         │
-        │ Windows OpenSSH, host alias: cadence-vm
+        │ Windows OpenSSH, host alias: example-vm.invalid
         ▼
 CentOS 6.5 i686 VM
         │
@@ -113,8 +115,8 @@ Cadence 환경 상태를 확인하고 Spectre smoke simulation을 제출한 뒤 
 | 클라이언트 | Codex Desktop |
 | 가상화 | VMware Workstation Pro |
 | VM 네트워크 | VMware NAT, VMnet8 |
-| Windows VMnet8 주소 | `192.168.85.1` |
-| SSH 별칭 | `cadence-vm` |
+| Windows VMnet8 주소 | `192.0.2.10` |
+| SSH 별칭 | `example-vm.invalid` |
 | SSH 인증 | 전용 공개키 인증 완료, 비밀번호 입력 없음 |
 | GitHub 소유자 | `Phjrab` |
 | 목표 저장소 | `Phjrab/cadence-mcp-bridge` |
@@ -122,34 +124,34 @@ Cadence 환경 상태를 확인하고 Spectre smoke simulation을 제출한 뒤 
 프로젝트 경로는 현재 Codex workspace를 우선 사용한다. 새 경로를 선택해야 한다면 레거시 도구의 문자 인코딩 문제를 줄이기 위해 다음을 선호한다.
 
 ```text
-C:\work\cadence-mcp-bridge
+C:\Example\Workspace
 ```
 
-사용자 프로필 경로에 한글이 포함되어 있으므로, 새 스크립트에서 불필요하게 사용자 이름을 하드코딩하지 않는다.
+사용자 프로필 경로에 한글이 포함될 수 있으므로, 새 스크립트에서 불필요하게 사용자 이름을 하드코딩하지 않는다.
 
 ## 2.2 CentOS VM
 
 | 항목 | 검증값 |
 |---|---|
-| hostname | `cadence` |
-| SSH 사용자 | `buet` |
-| IP | `192.168.85.128` |
+| hostname | `guest.example.invalid` |
+| SSH 사용자 | `example_operator` |
+| IP | `192.0.2.11` |
 | OS | `CentOS release 6.5 (Final)` |
 | 아키텍처 | `i686` |
 | 로그인 shell | `/bin/bash` |
 | Python | `Python 2.6.6` |
-| 원격 프로젝트 루트 | `/home/buet/cds_work` |
-| MCP 원격 루트 | `/home/buet/cds_work/.cadence_mcp` |
+| 원격 프로젝트 루트 | `/example/workspace` |
+| MCP 원격 루트 | `/example/workspace/.cadence_mcp` |
 | `CDS_LIC_FILE` | 설정됨. 실제 값은 절대 출력하거나 저장하지 않는다. |
 | `LM_LICENSE_FILE` | 설정되지 않음 |
 
 ## 2.3 Cadence 실행 파일
 
 ```text
-Virtuoso: /home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-Spectre : /home/buet/cadence/MMSIM121/tools/bin/spectre
-OCEAN   : /home/buet/cadence/IC615/tools/dfII/bin/ocean
-lmutil  : /home/buet/cadence/IC615/tools/bin/lmutil
+Virtuoso: /example/eda/bin/virtuoso
+Spectre : /example/eda/bin/spectre
+OCEAN   : /example/eda/bin/ocean
+lmutil  : /example/eda/bin/lmutil
 ```
 
 버전:
@@ -164,10 +166,10 @@ Spectre : 12.1.0.347.isr3
 Windows PowerShell에서 다음이 성공했다.
 
 ```powershell
-ssh cadence-vm 'echo "USER=$USER"; echo "HOME=$HOME"; echo "PWD=$PWD"'
-ssh cadence-vm 'cd ~/cds_work && command -v virtuoso; command -v spectre; command -v ocean'
-ssh cadence-vm 'cd ~/cds_work && virtuoso -W; spectre -W'
-ssh cadence-vm 'if [ -n "$CDS_LIC_FILE" ]; then echo "CDS_LIC_FILE=SET"; else echo "CDS_LIC_FILE=UNSET"; fi'
+ssh example-vm.invalid 'echo "USER=$USER"; echo "HOME=$HOME"; echo "PWD=$PWD"'
+ssh example-vm.invalid 'cd ~/cds_work && command -v virtuoso; command -v spectre; command -v ocean'
+ssh example-vm.invalid 'cd ~/cds_work && virtuoso -W; spectre -W'
+ssh example-vm.invalid 'if [ -n "$CDS_LIC_FILE" ]; then echo "CDS_LIC_FILE=SET"; else echo "CDS_LIC_FILE=UNSET"; fi'
 ```
 
 ## 2.5 검증 완료된 Spectre headless smoke test
@@ -218,8 +220,8 @@ spectre_console.log
 - systemd를 전제로 하지 않는다. CentOS 6.5는 SysV 계열이다.
 - 최신 Python, Node.js, MCP SDK를 CentOS에 설치하지 않는다.
 - 원격 runner는 Bash와 CentOS 기본 명령, 필요 시 Python 2.6 표준 라이브러리만 사용한다.
-- 원격 파일은 `/home/buet/cds_work/.cadence_mcp` 아래에만 설치한다.
-- `/home/buet/cadence`, PDK, 공용 library, 시스템 디렉터리에 쓰지 않는다.
+- 원격 파일은 `/example/workspace/.cadence_mcp` 아래에만 설치한다.
+- `/example/eda`, PDK, 공용 library, 시스템 디렉터리에 쓰지 않는다.
 
 ## 3.2 MCP 권한 경계
 
@@ -260,7 +262,7 @@ Codex나 모델이 생성한 임의 shell, SKILL, OCEAN 문자열을 그대로 �
 - MCP 서버는 Windows 로컬 `stdio`만 사용한다.
 - 첫 릴리스에서 HTTP listener를 열지 않는다.
 - CentOS에 MCP TCP 포트를 열지 않는다.
-- Windows에서 `ssh cadence-vm`을 통해서만 원격 기능을 호출한다.
+- Windows에서 `ssh example-vm.invalid`을 통해서만 원격 기능을 호출한다.
 - SSH 호스트 키가 변경되면 자동 수락하지 않고 중단한다.
 
 ## 3.5 설계 데이터 쓰기
@@ -487,8 +489,8 @@ Windows SSH backend는 다음 원칙을 따른다.
 
 - `subprocess`에 문자열 shell command가 아니라 argv list를 전달한다.
 - `shell=True`를 사용하지 않는다.
-- SSH 대상은 설정된 alias `cadence-vm`으로 고정한다.
-- 원격 실행 파일은 `/home/buet/cds_work/.cadence_mcp/bin/cadence-runner`로 고정한다.
+- SSH 대상은 설정된 alias `example-vm.invalid`으로 고정한다.
+- 원격 실행 파일은 `/example/workspace/.cadence_mcp/bin/cadence-runner`로 고정한다.
 - 허용된 runner subcommand와 검증된 단일 토큰 인자만 전달한다.
 - `BatchMode=yes`로 비밀번호 대기를 금지한다.
 - `StrictHostKeyChecking=yes`로 호스트 키 자동 변경 수락을 금지한다.
@@ -533,7 +535,7 @@ unknown
 원격 job 디렉터리 예:
 
 ```text
-/home/buet/cds_work/.cadence_mcp/jobs/<job-id>/
+/example/workspace/.cadence_mcp/jobs/<job-id>/
 ├── request.json
 ├── status.json
 ├── pid
@@ -572,8 +574,8 @@ Windows와 CentOS의 시계/시간대가 다를 수 있다.
 ```json
 {
   "ssh": "ok",
-  "remote_host": "cadence",
-  "remote_user": "buet",
+  "remote_host": "guest.example.invalid",
+  "remote_user": "example_operator",
   "remote_root_accessible": true,
   "virtuoso": {
     "available": true,
@@ -720,7 +722,7 @@ Windows MCP 서버의 Python 프로젝트, 타입, 설정, 테스트 골격을 �
    - pytest, pytest-asyncio, Ruff, mypy
 5. lock file을 생성한다.
 6. 설정 모델을 만든다.
-   - SSH alias: `cadence-vm`
+   - SSH alias: `example-vm.invalid`
    - remote root
    - runner path
    - timeout
@@ -809,7 +811,7 @@ cancel <job-id>
 ### 원격 권한
 
 ```text
-/home/buet/cds_work/.cadence_mcp          700
+/example/workspace/.cadence_mcp          700
 bin/scripts                               700 또는 755 중 최소 필요 권한
 jobs                                      700
 job files                                 600 원칙
@@ -817,7 +819,7 @@ job files                                 600 원칙
 
 ### 수락 기준
 
-- `ssh -o BatchMode=yes cadence-vm '<runner> health'` 성공
+- `ssh -o BatchMode=yes example-vm.invalid '<runner> health'` 성공
 - smoke submit이 빠르게 `job_id` 상태를 반환
 - status가 queued/running/succeeded 흐름을 관찰 가능
 - result의 exit code가 0
@@ -865,7 +867,7 @@ Windows Python 코드가 비밀번호 없이 제한 runner만 호출하도록 �
 10. Korean Windows path/encoding과 remote ASCII protocol을 고려한다.
 11. log sanitizer로 토큰, license 값, Windows 사용자 경로를 필요 이상 노출하지 않는다.
 12. unit test에서 subprocess를 mock한다.
-13. integration test marker 아래 실제 `cadence-vm` health를 실행한다.
+13. integration test marker 아래 실제 `example-vm.invalid` health를 실행한다.
 
 ### 보안 테스트 입력
 
@@ -1139,7 +1141,7 @@ security(hardening): enforce isolation audit and retention controls
 1. 다음 후보를 read-only로 검사한다.
 
 ```text
-/home/buet/cds_work/cds.lib
+/example/workspace/cds.lib
 ```
 
 2. `ocean -help`, `virtuoso -help` 또는 해당 버전의 안전한 도움말로 headless 옵션을 확인한다.
@@ -1543,7 +1545,7 @@ user_action_required: <text|null>
 
 - private GitHub repository, 보호된 clean main branch, WP별 feature branch checkpoint
 - Windows Python MCP stdio server
-- passwordless strict SSH to `cadence-vm`
+- passwordless strict SSH to `example-vm.invalid`
 - restricted CentOS runner
 - health, submit, status, log, result, cancel tools
 - 실제 Spectre smoke E2E 성공

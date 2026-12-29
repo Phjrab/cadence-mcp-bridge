@@ -1,5 +1,7 @@
 # WP-14 fail-closed remote evidence renewal plan v1
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 ## Decision and boundary
 
 - Plan status: `REVIEW_ONLY_BLOCKED`.
@@ -39,7 +41,7 @@ or design mutation. WP-14 remains blocked and WP-15 does not start.
 
 1. Create a **new versioned, request-only collection contract** from the reviewed
    PUBLIC-policy version-2 package. It must fix the same remote identity
-   (`cadence-vm`, `cadence`, `buet`, canonical `.cadence_mcp` root) and the same
+   (`example-vm.invalid`, `guest.example.invalid`, `example_operator`, canonical `.cadence_mcp` root) and the same
    eleven managed assets. It must explicitly explain why the original collector's
    package-wide single-use claim makes its activation path and attempt unusable.
 2. Define a distinct versioned authorization and claim namespace for one new

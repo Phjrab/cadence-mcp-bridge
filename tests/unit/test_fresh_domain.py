@@ -67,6 +67,40 @@ def reserve(root, identity, amount=65536):
     return binding, accounting.reserve(str(root), identity, binding)
 
 
+@pytest.mark.parametrize("case", ["unreadable", "existing", "unexpected"])
+def test_fresh_rejection_is_specific_and_closed(fresh, monkeypatch, case, tmp_path, capsys):
+    from cadence_mcp_bridge import domain_provisioning
+    from cadence_mcp_bridge.__main__ import main
+
+    root, _, value = fresh
+    if case == "existing":
+        root.mkdir()
+        reason = "setup_fresh_root_must_be_absent"
+    else:
+        def denied(*args, **kwargs):
+            kwargs["onerror"](PermissionError("hidden"))
+
+        monkeypatch.setattr(setup.os, "walk", denied)
+        reason = "setup_history_unreadable"
+    with pytest.raises(ValueError, match=reason) as blocked:
+        setup.plan_fresh(value, "a" * 64)
+    message = setup.rejection_message(blocked.value).encode("ascii")
+    if case == "unexpected":
+        message += b"hidden"
+    monkeypatch.setattr(domain_provisioning.shutil, "which", lambda _: "mock-ssh")
+    monkeypatch.setattr(domain_provisioning, "run_fixed", lambda *a, **k: (1, b"", message))
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps(value), encoding="utf-8")
+    receipt = tmp_path / "receipt"
+    assert main(["domain", "plan-fresh", "--profile", str(profile), "--output", str(receipt),
+                 "--expected-helper-sha256", domain_provisioning.contents(True)[2]]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result.get("reason") == (None if case == "unexpected" else reason)
+    assert "hidden" not in json.dumps(result)
+    assert not result["execution_authorized"] and not receipt.exists()
+    assert root.exists() == (case == "existing")
+
+
 def test_fresh_zero_policy_two_batches_and_replay_never_reset(fresh):
     root, index, _ = fresh
     req = request(fresh)

@@ -15,9 +15,9 @@ from cadence_mcp_bridge.storage_runtime import reference_storage_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / ".codex"
-VERSION = "/home/buet/cds_work/.cadence_mcp/phase-campaign/storage-mgmt-v7"
-CONTROL = "/home/buet/cds_work/.cadence_mcp/storage-mgmt-v1"
-SPOOL = "/home/buet/cds_work/.cadence_mcp/storage-disposable-v1"
+VERSION = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/storage-mgmt-v7"
+CONTROL = "@VM_WORK_ROOT@/.cadence_mcp/storage-mgmt-v1"
+SPOOL = "@VM_WORK_ROOT@/.cadence_mcp/storage-disposable-v1"
 POLICY = ROOT / "docs/policy/STORAGE_MGMT_V1.json"
 CORRECTION = ROOT / "docs/policy/PHASE_CORRECTION_LIMIT_V5.json"
 SCAN = ROOT / "docs/policy/STORAGE_SCAN_V2.json"
@@ -31,7 +31,7 @@ SOURCES = tuple(POLICY_FILES.values()) + (
 
 
 def payloads() -> tuple[str, dict[str, bytes]]:
-    pin, runtime = reference_storage_bundle()
+    pin, runtime = reference_storage_bundle("@VM_WORK_ROOT@/.cadence_mcp")
     if runtime["run.sh"] != SOURCES[-1].read_bytes():
         raise ValueError("fixed storage launcher source drift")
     return pin, {**runtime, **{name: path.read_bytes() for name, path in POLICY_FILES.items()}}
@@ -213,6 +213,8 @@ def deploy() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     if len(sys.argv) != 2 or sys.argv[1] != "deploy":
         raise SystemExit("usage: storage_deploy.py deploy")
     try:

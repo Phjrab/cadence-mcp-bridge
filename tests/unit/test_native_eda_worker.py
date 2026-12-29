@@ -3,9 +3,10 @@
 import errno
 import os
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 from uuid import uuid4
 
 import pytest
@@ -16,6 +17,7 @@ from cadence_mcp_bridge import _native_copy as copying
 from cadence_mcp_bridge import _native_eda_worker as eda
 from cadence_mcp_bridge import _native_operations as operations
 from cadence_mcp_bridge import _native_rendering as rendering
+from cadence_mcp_bridge import _ota_mos_candidate_runtime as ota
 from cadence_mcp_bridge import _runner_bootstrap as installer
 from cadence_mcp_bridge import _shared_reservations as accounting
 from cadence_mcp_bridge import _storage_worker as storage
@@ -681,3 +683,139 @@ def test_live_occupancy_recheck_is_bounded_and_fails_closed(
         assert not isinstance(failed.value, storage.LiveEntryVanished)
     if mode in ("deadline", "allocated"):
         assert str(failed.value) == "native_worker_owned_process_limit"
+
+
+def inventory_worker() -> eda.EdaWorker:
+    return eda.EdaWorker(SimpleNamespace(storage=storage), None, None, None, None)
+
+
+@pytest.mark.parametrize("code", [errno.EACCES, errno.ENOENT, errno.EIO])
+def test_hidden_second_netlist_cannot_prove_uniqueness(tmp_path, monkeypatch, code):
+    nested = tmp_path / "branch"
+    nested.mkdir()
+    (tmp_path / "input.scs").touch()
+    (nested / "input.scs").touch()
+    real_scan = os.scandir
+
+    def scan(path):
+        if Path(path) == nested:
+            raise OSError(code, "synthetic directory failure")
+        return real_scan(path)
+
+    with monkeypatch.context() as guarded:
+        guarded.setattr(os, "scandir", scan)
+        with pytest.raises(OSError) as error:
+            inventory_worker().find_input(tmp_path.as_posix())
+        assert error.value.errno == code
+    with pytest.raises(ValueError, match="unique_effective_input_required"):
+        inventory_worker().find_input(tmp_path.as_posix())
+    (nested / "input.scs").unlink()
+    assert Path(inventory_worker().find_input(tmp_path.as_posix())) == tmp_path / "input.scs"
+
+
+@pytest.mark.parametrize("listed_dir", [True, False])
+def test_inconsistent_inventory_entry_kind(tmp_path, monkeypatch, listed_dir):
+    (tmp_path / "input.scs").touch()
+    hidden = tmp_path / "branch"
+    if listed_dir:
+        hidden.touch()
+    else:
+        hidden.mkdir()
+    dirs, files = (["branch"], []) if listed_dir else ([], ["branch"])
+    rows = [(tmp_path.as_posix(), dirs, files + ["input.scs"])]
+    monkeypatch.setattr(os, "walk", Mock(return_value=rows))
+    with pytest.raises(ValueError, match="netlist_inventory"):
+        inventory_worker().find_input(tmp_path.as_posix())
+
+
+def removed_entry():
+    return storage.LiveEntryVanished(errno.ENOENT, "removed during enumeration")
+
+
+@pytest.fixture
+def active_job(monkeypatch):
+    engine = inventory_worker()
+    sizes = Mock()
+    monkeypatch.setattr(engine, "size", sizes)
+    monkeypatch.setattr(eda.time, "sleep", Mock())
+    session = SimpleNamespace(check=Mock())
+
+    def run(owner, guard, *_):
+        guard.check()
+
+    owner = SimpleNamespace(
+        rt=SimpleNamespace(eda=engine),
+        legacy=SimpleNamespace(Source9MosJob=SimpleNamespace(run=run)),
+        owned="external/cell",
+        job="writer",
+        copy="copy",
+        scope={"valid_until_unix": time.time() + 60},
+        limit=32768 + 100,
+    )
+
+    def measure():
+        return ota._OtaJob.run(owner, session, None, None, None, None, None)
+
+    return measure, sizes, owner, session
+
+
+def test_writer_retry_charges_complete_tree_and_external_tree(active_job):
+    measure, sizes, _, _ = active_job
+    sizes.side_effect = [(8, 2, ""), removed_entry(), removed_entry(), (1, 72, ""), (20, 4, "")]
+    measure()
+    assert sizes.call_args_list == [
+        call("copy"),
+        call("writer", live=True),
+        call("writer", live=True),
+        call("writer", live=True),
+        call("external", live=True),
+    ]
+
+
+@pytest.mark.parametrize("writer", [(73, 2, ""), (1, 73, "")])
+def test_writer_retry_still_rejects_combined_excess(active_job, writer):
+    measure, sizes, _, _ = active_job
+    sizes.side_effect = [(8, 2, ""), removed_entry(), writer, (20, 4, "")]
+    with pytest.raises(ValueError, match="owned_process_limit"):
+        measure()
+
+
+def test_nested_retry_exhaustion_is_classified(active_job):
+    measure, sizes, _, _ = active_job
+    sizes.side_effect = [(8, 2, ""), removed_entry(), removed_entry(), removed_entry()]
+    with pytest.raises(storage.LiveEntryVanished) as error:
+        measure()
+    assert error.value.live_job_descendant
+    assert sizes.call_count == 1 + eda.LIVE_SCAN_ATTEMPTS
+
+
+@pytest.mark.parametrize("code", [errno.ENOENT, errno.EACCES, errno.EIO])
+def test_root_and_permission_errors_after_transient_are_fatal(active_job, code):
+    measure, sizes, _, _ = active_job
+    sizes.side_effect = [(8, 2, ""), removed_entry(), OSError(code, "unavailable")]
+    with pytest.raises(OSError) as error:
+        measure()
+    assert error.value.errno == code
+    assert sizes.call_count == 3
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_recheck_approval_during_writer_and_external_retry(active_job, monkeypatch, external):
+    measure, sizes, owner, _ = active_job
+    scans = [(8, 2, "")]
+    if external:
+        scans.append((1, 72, ""))
+    sizes.side_effect = [*scans, removed_entry()]
+    monkeypatch.setattr(eda.time, "sleep", lambda _: owner.scope.update(valid_until_unix=0))
+    with pytest.raises(ValueError, match="approval_expired"):
+        measure()
+    assert sizes.call_count == len(scans) + 1
+
+
+def test_session_revocation_cannot_be_retried_as_file_loss(active_job):
+    measure, sizes, _, session = active_job
+    sizes.side_effect = [(8, 2, ""), removed_entry()]
+    session.check.side_effect = [None, PermissionError("closed session")]
+    with pytest.raises(PermissionError, match="closed session"):
+        measure()
+    assert sizes.call_count == 2

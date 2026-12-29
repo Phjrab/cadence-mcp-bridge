@@ -1,6 +1,19 @@
 # Packaging and Release
 
-## Current 2.2.0 candidate preparation, 2026-12-15
+## 2.3.0 candidate preparation
+
+The package version is 2.3.0. Publication and installed field qualification
+are pending. Use the [change summary](releases/2.3.0/RELEASE_NOTES.md),
+[installation and rollback](releases/2.3.0/INSTALL.md) and
+[qualification checklist](releases/2.3.0/QUALIFICATION.md). Keep the
+published 2.2.0 artifacts and their original records intact.
+
+Verify the exact wheel, source archive, dependency lock, inventory, three
+release documents and release receipt against the reviewed manifest. Record
+the approved manifest digest independently. Keep candidate checks separate
+from historical results and require explicit approval before publication.
+
+## Historical 2.2.0 candidate preparation, 2026-12-15
 
 The latest published release remains v2.1.0. The 2.2.0 candidate starts at
 `63ab5b682becfb9d56a453070c2729e2ac10e5fc`. Use the

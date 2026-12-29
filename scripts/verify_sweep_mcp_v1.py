@@ -60,9 +60,9 @@ def load(path: Path) -> dict:
 
 def remote_facts() -> dict:
     command = (
-        "cat /home/buet/cds_work/.cadence_mcp/sim-mcp-v2-jobs/counter.json; echo; "
-        "df -B1 /home/buet/cds_work/.cadence_mcp | tail -1; "
-        "test ! -e /home/buet/cds_work/.cadence_mcp/sim-mcp-v2-jobs/active || exit 69; "
+        "cat @VM_WORK_ROOT@/.cadence_mcp/sim-mcp-v2-jobs/counter.json; echo; "
+        "df -B1 @VM_WORK_ROOT@/.cadence_mcp | tail -1; "
+        "test ! -e @VM_WORK_ROOT@/.cadence_mcp/sim-mcp-v2-jobs/active || exit 69; "
         "ps -eo comm | grep -Ec '^(spectre|ocean|virtuoso)$' || true"
     )
     done = subprocess.run((*deployment.SSH, command), capture_output=True, timeout=45, check=False)
@@ -214,6 +214,8 @@ async def verify(resume: bool) -> dict:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if sys.argv[1:] not in (["run"], ["resume"]):
             raise VerificationError("usage: verify_sweep_mcp_v1.py run|resume")

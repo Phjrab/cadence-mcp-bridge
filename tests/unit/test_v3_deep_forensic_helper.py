@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+from reference_fixture import exec_synthetic_helper
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER = PROJECT_ROOT / "remote" / "py26" / "v3_deep_forensic_json.py"
 
@@ -12,7 +14,7 @@ def _load_helper(tmp_path: Path):  # type: ignore[no-untyped-def]
     spec = importlib.util.spec_from_file_location("v3_deep_forensic_json", HELPER)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    exec_synthetic_helper(module)
 
     validation_root = tmp_path / "original-validation"
     validation_root.mkdir()

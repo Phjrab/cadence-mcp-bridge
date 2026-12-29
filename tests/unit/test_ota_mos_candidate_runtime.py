@@ -252,13 +252,13 @@ def wire(scope, fields, prior=None):
                 key + "_base64": base64.b64encode(raw).decode("ascii")
                 for key, raw in fields.items()
             },
-            "managed_root": "/home/buet/managed",
+            "managed_root": "/vm/managed",
             "previous_receipt_sha256": prior,
         }
     ), digest
 
 
-def supervisor():
+def supervisor(*, workspace=None):
     """Mirror C3's fixed assembler for the focused guest tests."""
     legacy_source = (ASSETS / "_registered_mos_edit_phase.py").read_bytes()
     assert legacy_source.endswith(ota._LEGACY_MAIN_SUFFIX)
@@ -266,6 +266,8 @@ def supervisor():
     skill = (ASSETS / "_ota_mos_candidate_skill.py").read_bytes()
     runtime = (ASSETS / "_ota_mos_candidate_runtime.py").read_bytes()
     sources = f"OTA_LEGACY_SOURCE = {body!r}\nOTA_SKILL_SOURCE = {skill!r}\n".encode("ascii")
+    if workspace:
+        runtime = runtime.replace(b"@VM_WORK_ROOT@", workspace.encode())
     guest = b"\n".join((sources, runtime))
     assert guest.isascii() and len(guest) <= 131072
     namespace = {"__name__": "ota_supervisor_local_check"}
@@ -280,7 +282,7 @@ def test_pinned_phase_wire_and_actual_legacy_assets(axis):
     for phase, prior in zip(ota.PHASES, (None, "d" * 64), strict=True):
         raw, digest = wire(scope, fields, prior)
         admitted = read_request(raw, digest, phase, 1900000000)
-        values = ota.skill_values(admitted, "/home/buet/managed/job/work")
+        values = ota.skill_values(admitted, "/vm/managed/job/work")
         assert values["@TARGET_LINKS@"].startswith('list(list("D" "out") list("G" "inp")')
         assert values["@AXISTOKEN@"] == axis
         assert values["@OTA_INVENTORY@"].count('list("D"') == 17
@@ -561,9 +563,14 @@ def test_retarget_and_failed_clone_are_charged_once(monkeypatch):
 
 
 def test_independent_capture_receipts_and_no_source_writes(tmp_path, monkeypatch):
+    workspace = "/vm/work"
+    for name in ("SOURCE_PATH", "CHILD_PATH", "CHILD_STATE"):
+        monkeypatch.setattr(ota, name, getattr(ota, name).replace("@VM_WORK_ROOT@", workspace))
     scope, fields = fixture("w")
     raw, digest = wire(scope, fields)
-    request = supervisor()["read_request"](raw, digest, ota.PHASES[0], 1900000000)
+    request = supervisor(workspace=workspace)["read_request"](
+        raw, digest, ota.PHASES[0], 1900000000
+    )
     baseline = scope["plan"]["baseline"]
     pin = request["pin"]
     analysis = dict(

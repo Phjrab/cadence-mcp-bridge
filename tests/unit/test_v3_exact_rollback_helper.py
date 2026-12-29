@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
 from pathlib import Path
+
+from reference_fixture import render
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER = PROJECT_ROOT / "remote" / "py26" / "v3_exact_rollback_json.py"
@@ -65,9 +68,7 @@ def _write_output(path: Path) -> None:
         for index in range(14):
             lines.append(f"MCP_V3_ROLLBACK_NET|{scope}|net{index}")
         for index in range(8):
-            lines.append(
-                f'MCP_V3_ROLLBACK_TERMINAL|{scope}|term{index}|"inputOutput"'
-            )
+            lines.append(f'MCP_V3_ROLLBACK_TERMINAL|{scope}|term{index}|"inputOutput"')
         if scope == "backup_before":
             lines.extend(
                 (
@@ -89,13 +90,9 @@ def _write_output(path: Path) -> None:
 def _set_synthetic_hashes(helper, plan: dict, output: Path) -> None:  # type: ignore[no-untyped-def]
     properties, records = helper.parse_output(str(output))
     expected = plan["expected_structural_fingerprints"]
-    expected["instance_summary_sha256"] = helper.summary_hash(
-        records["source_before"]["instance"]
-    )
+    expected["instance_summary_sha256"] = helper.summary_hash(records["source_before"]["instance"])
     expected["net_summary_sha256"] = helper.summary_hash(records["source_before"]["net"])
-    expected["terminal_summary_sha256"] = helper.summary_hash(
-        records["source_before"]["terminal"]
-    )
+    expected["terminal_summary_sha256"] = helper.summary_hash(records["source_before"]["terminal"])
     expected["target_property_summary_before_sha256"] = helper.summary_hash(
         [
             item["name"] + "|" + item["type"] + "|" + item["value"]
@@ -112,7 +109,10 @@ def _set_synthetic_hashes(helper, plan: dict, output: Path) -> None:  # type: ig
 
 def test_exact_rollback_finalize_records_all_fifteen_criteria(tmp_path: Path) -> None:
     helper = _load_helper(tmp_path)
-    plan = helper.load_plan(str(PLAN))
+    local = tmp_path / "fixture-plan.json"
+    local.write_bytes(render(PLAN.read_bytes()))
+    helper.PLAN_SHA256 = hashlib.sha256(local.read_bytes()).hexdigest()
+    plan = helper.load_plan(str(local))
     output = tmp_path / "skill.stdout"
     _write_output(output)
     _set_synthetic_hashes(helper, plan, output)
@@ -134,7 +134,7 @@ def test_exact_rollback_finalize_records_all_fifteen_criteria(tmp_path: Path) ->
             expected["backup"],
             helper.REPORT_SHA256,
             "operator",
-            "buet",
+            "operator",
             str(audit),
             str(manifest),
         ],

@@ -16,6 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from reference_fixture import render
 
 ROOT = Path(__file__).resolve().parents[2]
 COLLECTOR = ROOT / "scripts/collect-wp14-renewed-remote-preimages.py"
@@ -43,10 +44,10 @@ class Runtime:
     preserved: dict[Path, bytes]
 
 
-def _load_collector() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        f"wp14_renewal_collector_{time.time_ns()}", COLLECTOR
-    )
+def _load_collector(directory: Path) -> ModuleType:
+    local = directory / "collector.py"
+    local.write_bytes(render(COLLECTOR.read_bytes()))
+    spec = importlib.util.spec_from_file_location(f"wp14_renewal_collector_{time.time_ns()}", local)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -74,7 +75,7 @@ def _asset_allowlist(module: ModuleType) -> list[dict[str, str]]:
 
 @pytest.fixture
 def runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Runtime:
-    module = _load_collector()
+    module = _load_collector(tmp_path)
     repository = tmp_path / "repository"
     repository.mkdir()
 
@@ -218,7 +219,7 @@ def _activation_record(runtime: Runtime, **overrides: object) -> dict[str, objec
         "renewal_generation": "collection-renewal-v1",
         "contract_normalized_lf_sha256": module.CONTRACT_HASH,
         "package_normalized_lf_sha256": module.PACKAGE_HASH,
-        "collector_normalized_lf_sha256": module.normalized_hash(COLLECTOR),
+        "collector_normalized_lf_sha256": module.normalized_hash(Path(module.__file__)),
         "repository_implementation_commit": SYNTHETIC_COMMIT,
         "predecessor_evidence_normalized_lf_sha256": module.PREDECESSOR_EVIDENCE_HASH,
         "predecessor_collection_claim_sha256": hashlib.sha256(
@@ -251,8 +252,8 @@ def _authorize(runtime: Runtime, **overrides: object) -> dict[str, object]:
 def _valid_remote_output(runtime: Runtime, absent_index: int | None = None) -> bytes:
     module = runtime.module
     lines = [
-        "WP14_ID\tcadence\tbuet\t/home/buet/cds_work/.cadence_mcp\t"
-        "/home/buet/cds_work/.cadence_mcp\ttrue\tfalse\ttrue"
+        "WP14_ID\tcadence\toperator\t/vm/work/.cadence_mcp\t"
+        "/vm/work/.cadence_mcp\ttrue\tfalse\ttrue"
     ]
     for index, (repository_path, _, required) in enumerate(module.ASSETS):
         if index == absent_index:
@@ -262,7 +263,7 @@ def _valid_remote_output(runtime: Runtime, absent_index: int | None = None) -> b
         digest = hashlib.sha256(repository_path.encode()).hexdigest()
         mode = "700" if index < 7 else "600"
         lines.append(
-            f"WP14_ASSET\t{index}\tfile\t{digest}\t{mode}\tbuet\tregular_file\t1\tfalse\ttrue"
+            f"WP14_ASSET\t{index}\tfile\t{digest}\t{mode}\toperator\tregular_file\t1\tfalse\ttrue"
         )
     lines.append("WP14_END")
     return ("\n".join(lines) + "\n").encode()

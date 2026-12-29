@@ -13,6 +13,7 @@ from uuid import UUID, uuid5
 
 from pydantic import Field
 
+from cadence_mcp_bridge.operator_locations import DesignLibrary
 from cadence_mcp_bridge.operator_transport import run_fixed
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel
@@ -25,6 +26,7 @@ class SchematicSiteConfig(VariableModel):
     bindings: tuple[ReportLeaf, ...] = Field(min_length=1, max_length=32)
     model_include: str = Field(min_length=1, max_length=512)
     runtime_sha256: Digest
+    design_library: DesignLibrary | None = None
 
 
 class SchematicSite:
@@ -40,6 +42,25 @@ class SchematicSite:
             raise ValueError("schematic site evidence directory is unavailable")
         # Completed stages verify the original evidence from the journal. Historical
         # receiver bytes are needed only when exchange actually invokes that receiver.
+
+    @property
+    def design_library(self) -> str:
+        # A custom, pinned site can declare its own readback identity. The stock
+        # receiver independently checks the library against its resolved context.
+        if self.config.design_library is not None:
+            return self.config.design_library
+        from cadence_mcp_bridge.generic_schematic_operator import OperatorRelease
+
+        leaf = self.config.bindings[0]
+        if not leaf.path.is_absolute():
+            raise ValueError("schematic site assets require absolute paths")
+        try:
+            release = OperatorRelease.model_validate_json(leaf_bytes(leaf))
+        except ValueError as exc:
+            raise ValueError("design_library or pinned operator release required") from exc
+        if release.runtime_sha256 != self.config.runtime_sha256:
+            raise ValueError("schematic site and operator runtime disagree")
+        return release.location().design_library
 
     def _program(self) -> bytes:
         for leaf in (self.config.receiver, *self.config.bindings):
@@ -65,6 +86,7 @@ class SchematicSite:
             "evidence_root": str(self.evidence_root),
             "model_include": self.model_include,
             "runtime_sha256": self.config.runtime_sha256,
+            "design_library": self.design_library,
             "bindings": [leaf.model_dump(mode="json") for leaf in self.config.bindings],
         }
         payload = json.dumps(

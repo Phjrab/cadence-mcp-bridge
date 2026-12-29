@@ -122,7 +122,10 @@ def make_fixture(workspace, example):
         return str(uuid5(UUID(spec.operation_id), stage))
 
     frame = [f"GENERIC_READBACK|{native('reopen')}"]
-    frame.extend("|".join((*key, *value)) for key, value in expected_rows(spec.definition).items())
+    frame.extend(
+        "|".join((*key, *value))
+        for key, value in expected_rows(spec.definition, design_library="LIB").items()
+    )
     detached = artifact("detached.txt", "\n".join([*frame, "COMPLETE"]).encode())
     deck = artifact("circuit.scs", AC)
     trace = artifact(
@@ -160,6 +163,7 @@ def make_fixture(workspace, example):
             evidence_root=str(evidence),
             receiver=absolute_leaf(receiver),
             bindings=[bindings],
+            design_library="LIB",
             model_include="/synthetic/models.scs",
             runtime_sha256=bindings["sha256"],
         ),

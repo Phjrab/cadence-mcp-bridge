@@ -3,7 +3,7 @@
   "campaign_id": "AUTO-PHASE-01",
   "parent_policy_sha256": "1af76b66d64427e24206174f0335a2e5ea978406e49a7b8ab057b5f1ce05a771",
   "operation_ids": ["phaseb-role-v2-deploy", "phaseb-role-v2-read"],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/role-v2",
   "source_fingerprint_sha256": "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714",
   "installed_preflight_helper_sha256": "aade615a42d9b522bf43ed3e509b703c61ea144f4bd31988b21e88cd50ea68e3",

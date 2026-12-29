@@ -85,11 +85,12 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
 
     server = DesignContractServer(
         name="cadence-mcp-bridge",
-        title="Cadence MCP Bridge layout development",
+        title="Cadence MCP Bridge experimental layout",
         version=__version__,
         log_level="WARNING",
         instructions=(
-            "Use one registered version per context. Inspect the source, technology, "
+            "Experimental layout profile. Use one registered version per context. "
+            "Inspect the source, technology, "
             "schematic CDF and rule pack. Stop and identify missing prerequisites. "
             "Present the floorplan table and obtain user approval before forking. "
             "Plan, confirm the digest, apply once, then review the reopened diff. "

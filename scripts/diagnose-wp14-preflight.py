@@ -23,13 +23,13 @@ def main() -> int:
     # Reuses only bounded transport, not collector activation or collection operations.
     checks = [
         ("HOST", 'test "$(hostname)" = cadence'),
-        ("USER", 'test "$(id -un)" = buet'),
+        ("USER", 'test "$(id -un)" = @VM_USER@'),
         ("NO_CADENCE_PROCESS", "! ps -ef | grep -E '[v]irtuoso|[o]cean' >/dev/null"),
-        ("ROOT", "test -d /home/buet/cds_work/.cadence_mcp"),
-        ("RUNNER_EXECUTABLE", "test -x /home/buet/cds_work/.cadence_mcp/bin/cadence-runner"),
+        ("ROOT", "test -d @VM_WORK_ROOT@/.cadence_mcp"),
+        ("RUNNER_EXECUTABLE", "test -x @VM_WORK_ROOT@/.cadence_mcp/bin/cadence-runner"),
         (
             "SNAPSHOT_ABSENT",
-            "test ! -e /home/buet/cds_work/.cadence_mcp/deployment-snapshots/"
+            "test ! -e @VM_WORK_ROOT@/.cadence_mcp/deployment-snapshots/"
             "wp14-7d93fefb-runner-0.19.0",
         ),
     ]
@@ -42,7 +42,7 @@ def main() -> int:
         "profiles/actual-differential-amplifier-tb2-transient",
     ):
         checks.append(
-            ("PARENT_" + str(len(checks)), "test -d /home/buet/cds_work/.cadence_mcp/" + name)
+            ("PARENT_" + str(len(checks)), "test -d @VM_WORK_ROOT@/.cadence_mcp/" + name)
         )
     command = "set -f; export LC_ALL=C; " + "; ".join(
         "if "
@@ -72,4 +72,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     raise SystemExit(main())

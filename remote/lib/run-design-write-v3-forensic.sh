@@ -1,24 +1,25 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 VALIDATION_ID=0b9bf93c-11e9-416f-9e4a-69b1060fbd8e
-SOURCE_VIEW=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-V1_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST/schematic
-V2_TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2/schematic
-V2_BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP/schematic
-V3_TARGET_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic
-V3_BACKUP_VIEW=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic
-PDK_VIEW=/home/buet/cadence/gpdk090_v4.6/libs.oa22/gpdk090
+SOURCE_VIEW=@REF_SOURCE_VIEW@
+V1_VIEW=@REF_COPY_PREFIX@/schematic
+V2_TARGET_VIEW=@REF_COPY_PREFIX@_V2/schematic
+V2_BACKUP_VIEW=@REF_COPY_PREFIX@_V2_BACKUP/schematic
+V3_TARGET_VIEW=@REF_COPY_PREFIX@_V3/schematic
+V3_BACKUP_VIEW=@REF_COPY_PREFIX@_V3_BACKUP/schematic
+PDK_VIEW=@REF_TECH_LIBRARY@
 POLICY="$CADENCE_MCP_ROOT/config/design-write-policy.json"
 WRITE_HELPER="$CADENCE_MCP_ROOT/py26/write_validation_json.py"
 FORENSIC_HELPER="$CADENCE_MCP_ROOT/py26/v3_forensic_json.py"
 FORENSIC_SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v3-property-diff.il"
 EVIDENCE_ROOT="$CADENCE_MCP_ROOT/write-validation-v3/$VALIDATION_ID"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 
 [ "$#" -eq 0 ] || cadence_mcp_fail "invalid V3 forensic invocation" 64
 [ -x "$VIRTUOSO_BIN" ] || cadence_mcp_fail "Virtuoso is unavailable" 69
@@ -80,7 +81,7 @@ stdout_file="$runtime/skill.stdout"
 stderr_file="$runtime/skill.stderr"
 log_file="$runtime/skill.log"
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 180 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$FORENSIC_SCRIPT" \
         -log "$log_file" > "$stdout_file" 2> "$stderr_file"
 )

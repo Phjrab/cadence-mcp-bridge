@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from cadence_mcp_bridge import _environment_probe as probe
 from cadence_mcp_bridge.ssh_backend import OpenSshBackend
@@ -161,6 +161,20 @@ def _closed_json(data: bytes, *, maximum_bytes: int = probe.PROFILE_LIMIT) -> No
     if len(data) > maximum_bytes:
         raise ValueError("environment document too large")
     json.loads(data.decode("utf-8"), object_pairs_hook=pairs, parse_constant=constant)
+
+
+def profile_path_reason(error: BaseException) -> str | None:
+    """Translate only known profile validator codes, never input or field names."""
+    if isinstance(error, ValidationError) and error.title == EnvironmentProfile.__name__:
+        for item in error.errors(include_input=False):
+            cause = item.get("ctx", {}).get("error")
+            if item["loc"] == () and isinstance(cause, ValueError):
+                return {
+                    ("managed_root",): "environment_managed_root_mismatch",
+                    ("protection_overlap",): "environment_protected_roots_overlap",
+                    ("writable_root",): "environment_writable_root_invalid",
+                }.get(cause.args)
+    return None
 
 
 def load_environment(path: Path) -> tuple[EnvironmentProfile, bytes]:

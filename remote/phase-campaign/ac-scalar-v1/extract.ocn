@@ -1,6 +1,7 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; Read only the existing candidate AC PSF at two fixed frequency points.
-resultPath = "/home/buet/cds_work/.cadence_mcp/wp14-candidate-ac-v1/psf"
-outputPath = "/home/buet/cds_work/.cadence_mcp/wp14-ac-scalars-v1/scalars.txt"
+resultPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-candidate-ac-v1/psf"
+outputPath = "@VM_WORK_ROOT@/.cadence_mcp/wp14-ac-scalars-v1/scalars.txt"
 
 let((port wave xVec yVec sample index signal freq)
   port = outfile(outputPath)

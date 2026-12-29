@@ -6,7 +6,7 @@
     "phaseg-candidate-ac-v1-deploy",
     "phaseg-candidate-ac-v1-run"
   ],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/candidate-ac-v1",
   "scalar_result_sha256": "9c95e9ead00c4339632afcc5f672f9edefc5eef417ebbc4be9a1436f2633ed79",
   "candidate_dc_result_sha256": "560a44dd7475a213e96827bf0d63b05d30dff0263ce0d60c60aaa43746586725",

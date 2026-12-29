@@ -1,18 +1,19 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 PLAN="$CADENCE_MCP_ROOT/config/design-write-v3-exact-conditional-rollback-plan.json"
 HELPER="$CADENCE_MCP_ROOT/py26/v3_exact_rollback_json.py"
 SCRIPT="$CADENCE_MCP_ROOT/write/design-write-v3-exact-rollback.il"
-REPORT=/home/buet/cds_work/.cadence_mcp/write-validation-v3/0b9bf93c-11e9-416f-9e4a-69b1060fbd8e/deep-forensic-v1/v3-deep-forensic-report.json
-SOURCE=/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic
-TARGET=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic
-BACKUP=/home/buet/cds_work/MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3_BACKUP/schematic
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
+REPORT=@VM_WORK_ROOT@/.cadence_mcp/write-validation-v3/0b9bf93c-11e9-416f-9e4a-69b1060fbd8e/deep-forensic-v1/v3-deep-forensic-report.json
+SOURCE=@REF_SOURCE_VIEW@
+TARGET=@REF_COPY_PREFIX@_V3/schematic
+BACKUP=@REF_COPY_PREFIX@_V3_BACKUP/schematic
+VIRTUOSO_BIN=@REF_VIRTUOSO@
 
 [ "$#" -eq 2 ] || cadence_mcp_fail "invalid V3 exact rollback invocation" 64
 run_id=$1
@@ -61,7 +62,7 @@ log_file="$runtime/skill.log"
 manifest="$runtime/rollback-manifest.json"
 audit="$CADENCE_MCP_ROOT/audit/v3-rollback-events.jsonl"
 (
-    cd /home/buet/cds_work || exit 73
+    cd @VM_WORK_ROOT@ || exit 73
     timeout 180 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$SCRIPT" -log "$log_file" \
         > "$stdout_file" 2> "$stderr_file"
 )

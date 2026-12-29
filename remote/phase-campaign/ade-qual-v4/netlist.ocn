@@ -1,3 +1,4 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 ; Fixed native ADE L state load on the verified read-only source copy.
 ; Paths are job-owned. No state or cellview save is called.
 procedure(mcpAdeInstanceSignature(cv)
@@ -32,7 +33,7 @@ let((source copy same)
   unless(dbClose(source) && dbClose(copy) && same exit(1))
   printf("MCP_ADE_SOURCE_COPY|true\n"))
 envSetVal("asimenv.startup" "projectDir" 'string
-  "/home/buet/cds_work/.cadence_mcp/ade-qual-v4/project")
+  "@VM_WORK_ROOT@/.cadence_mcp/ade-qual-v4/project")
 envSetVal("asimenv.startup" "simulator" 'string "spectre")
 let((copy win asiSession sevSessionId)
   copy=dbOpenCellViewByType("MCP_WorkLib" "WP14_AUTO_PHASE_01_TB2" "schematic" "" "r")
@@ -42,7 +43,7 @@ let((copy win asiSession sevSessionId)
   sevSessionId=sevSession(win)
   unless(asiSession && sevSessionId exit(1))
   unless(asiLoadState(asiSession ?name "state1" ?option 'dir
-    ?stateDir "/home/buet/cds_work/.cadence_mcp/ade-qual-v4/state-root"
+    ?stateDir "@VM_WORK_ROOT@/.cadence_mcp/ade-qual-v4/state-root"
     ?lib "MCP_WorkLib" ?cell "WP14_AUTO_PHASE_01_TB2" ?simulator "spectre") exit(1))
   printf("MCP_ADE_STATE_LOAD|true\n")
   unless(sevNetlistFile(sevSessionId 'recreate) exit(1))

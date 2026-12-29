@@ -1,10 +1,12 @@
 # AUTO-PHASE-01 active operating policy
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 Effective 2026-09-29 for the user's explicit instruction in this task. The attached
 transition document is a scope specification; its presence in a checkout is not
 itself authority. This policy applies only to `Phjrab/cadence-mcp-bridge`, the
-registered `cadence-vm` target, and owned work under
-`/home/buet/cds_work/.cadence_mcp`. It replaces project-level repeated approval
+registered `example-vm.invalid` target, and owned work under
+`/example/workspace/.cadence_mcp`. It replaces project-level repeated approval
 for in-scope work, not external access controls or verification criteria.
 
 ## Sequence and decisions

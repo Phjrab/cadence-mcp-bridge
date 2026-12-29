@@ -1,18 +1,20 @@
 # 환경·기준선·확인된 사실의 범위
 
+> 공개본의 계정, 주소, 호스트와 경로는 예시다. 기록된 결과와 지문은 당시 원본을 가리킨다. 예시를 실제 접속이나 승인에 사용할 수 없다.
+
 ## 역사 환경 — 현재 동작 여부는 재검증
 
 | 항목 | 대화에서 확인된 값 | 취급 |
 |---|---|---|
 | Host | Windows 11, Codex Desktop, VMware Workstation Pro | 현재 workspace 기준으로 경로를 탐색 |
 | VM | CentOS 6.5, i686, Bash, Python 2.6.6 | in-place upgrade 금지 |
-| SSH alias | cadence-vm | hostname/IP 변경을 자동 수락하지 않음 |
-| 역사 VM 주소 | 192.168.85.128, VMnet8 | 현재 주소라고 가정하지 않음 |
+| SSH alias | example-vm.invalid | hostname/IP 변경을 자동 수락하지 않음 |
+| 역사 VM 주소 | 192.0.2.11, VMnet8 | 현재 주소라고 가정하지 않음 |
 | Virtuoso | IC6.1.5.500.15 / 32-bit | local help·실제 probe로 API 확인 |
 | Spectre | 12.1.0.347.isr3 | 최신 solver 옵션 자동 사용 금지 |
 | OCEAN | 설치 경로 확인 및 startup smoke 기록 | state load/netlist/PSF 기능 검증과 다름 |
-| PDK | gpdk090 v4.6, NN | 실제 model/deck/통계 지원은 기능별 검증 |
-| Source | MyDesignLib / Differential_Amplifier_TB2 / schematic | read-only source |
+| PDK | EXAMPLE_PDK v4.6, NN | 실제 model/deck/통계 지원은 기능별 검증 |
+| Source | example_source_lib / ExampleSourceCell / schematic | read-only source |
 | ADE | ADE L / state1 | 이름과 실행 당시 내용 일치를 따로 확인 |
 | 기준 run | tran stop=4m, 27°C | compatibility snapshot 역사값 |
 | 현재 연구 | VDD=1.0 V | 승인 없이 변경하지 않음 |
@@ -20,12 +22,12 @@
 역사적인 승인 경로:
 
 ```text
-/home/buet/cds_work
-/home/buet/cds_work/.cadence_mcp
-/home/buet/cds_work/MCP_WorkLib
-/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-/home/buet/cadence/MMSIM121/tools/bin/spectre
-/home/buet/cadence/IC615/tools/dfII/bin/ocean
+/example/workspace
+/example/workspace/.cadence_mcp
+/example/workspace/example_work_lib
+/example/eda/bin/virtuoso
+/example/eda/bin/spectre
+/example/eda/bin/ocean
 ```
 
 이 경로는 현재 operator config를 복구할 단서다. core에 새로 하드코딩하거나 모든 하위 파일에 새 쓰기 권한을 부여하는 목록이 아니다.

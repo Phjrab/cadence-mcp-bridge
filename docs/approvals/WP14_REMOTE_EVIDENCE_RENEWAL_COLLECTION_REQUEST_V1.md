@@ -1,5 +1,7 @@
 # WP-14 remote evidence renewal collection request v1
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 ## Record and authority
 
 - Contract ID: `WP14_REMOTE_EVIDENCE_RENEWAL_COLLECTION_REQUEST`.
@@ -56,8 +58,8 @@ design evidence, approvals, recovery files and historical state entries.
 
 The proposed future collector is argument-free, operator-only and not an MCP
 tool. It accepts no caller path, command, environment override, design identifier,
-property or value. Its compiled target remains alias `cadence-vm`, hostname
-`cadence`, user `buet`, and canonical root `/home/buet/cds_work/.cadence_mcp`.
+property or value. Its compiled target remains alias `example-vm.invalid`, hostname
+`guest.example.invalid`, user `example_operator`, and canonical root `/example/workspace/.cadence_mcp`.
 Use only Windows System32 OpenSSH, BatchMode, strict host-key verification and
 the reviewed fixed identity/preimage command. No old-runner execution is needed.
 
@@ -79,7 +81,7 @@ the remote destination is the fixed root followed by that same relative path.
 | 9 | `config/runner-lineage.json` | file or absent |
 | 10 | `profiles/actual-differential-amplifier-tb2-transient/profile.json` | file or absent |
 
-Present files must be regular, owned by `buet`, have one hard link, mode `600`
+Present files must be regular, owned by `example_operator`, have one hard link, mode `600`
 or `700`, no symlink/reparse escape, and canonical containment below the fixed
 root. SHA-256 covers exact remote bytes, never normalized text. Allowed absence
 must be proved at the exact destination; dangling links are not absence. Reject

@@ -14,8 +14,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/native-mcp-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/native-mcp-v1"
-JOBS = "/home/buet/cds_work/.cadence_mcp/native-mcp-v1-jobs"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/native-mcp-v1"
+JOBS = "@VM_WORK_ROOT@/.cadence_mcp/native-mcp-v1-jobs"
 POLICY = ROOT / "docs/policy/NATIVE_MCP_V1.json"
 DELEGATION = ROOT / ".codex/native-mcp-v1-delegation.json"
 JOURNAL = ROOT / ".codex/native-mcp-v1-deploy.json"
@@ -171,6 +171,8 @@ def deploy() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in ("deploy", "postflight"):
             raise ValueError("usage: deploy_native_mcp_v1.py deploy|postflight")

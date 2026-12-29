@@ -75,7 +75,11 @@ OFFLINE_MODELS: dict[str, type[BaseModel]] = {
 
 
 def add_layout_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
-    parser = subparsers.add_parser("layout", help="Registered development layout revisions.")
+    parser = subparsers.add_parser(
+        "layout", help="Experimental layout tools and local schema checks.",
+        description="Experimental layout interface. Native actions require a registered "
+        "development context. Offline checks do not enable native execution.",
+    )
     actions = parser.add_subparsers(dest="layout_action", required=True)
     schema = actions.add_parser("schema", help="Local typed request schemas; no VM contact.")
     schema.add_argument(

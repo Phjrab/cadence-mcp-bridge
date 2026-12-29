@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from reference_fixture import WORK, load_fixture
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/phase_campaign.py"
 SPEC = importlib.util.spec_from_file_location("phase_campaign", SCRIPT)
@@ -21,6 +22,8 @@ SPEC.loader.exec_module(campaign)
 def test_exact_delegation_allows_only_versioned_policy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    campaign = load_fixture(SCRIPT, tmp_path / "scripts" / SCRIPT.name)
+
     # Policy binding is a unit test; repository origin is a separately tested input.
     # A hosted checkout may omit the .git suffix or belong to a contributing fork.
     def repository_identity(
@@ -33,7 +36,11 @@ def test_exact_delegation_allows_only_versioned_policy(
         )
 
     monkeypatch.setattr(campaign.subprocess, "run", repository_identity)
-    policy = json.loads(campaign.POLICY.read_text(encoding="utf-8"))
+    policy = json.loads(
+        (SCRIPT.parents[1] / campaign.POLICY.relative_to(campaign.ROOT)).read_bytes()
+    )
+    policy["remote_user"] = "operator"
+    policy["managed_root"] = WORK + "/.cadence_mcp"
     policy_path = tmp_path / "policy.json"
     policy_path.write_text(json.dumps(policy), encoding="utf-8")
     digest = hashlib.sha256(campaign._canonical(policy)).hexdigest()
@@ -49,7 +56,10 @@ def test_exact_delegation_allows_only_versioned_policy(
         ),
         encoding="utf-8",
     )
-    elapsed_policy = json.loads(campaign.ELAPSED_POLICY.read_text(encoding="utf-8"))
+    elapsed_policy = json.loads(
+        (SCRIPT.parents[1] / campaign.ELAPSED_POLICY.relative_to(campaign.ROOT)).read_bytes()
+    )
+    elapsed_policy["parent_policy_sha256"] = digest
     elapsed_policy_path = tmp_path / "elapsed-policy.json"
     elapsed_policy_path.write_text(json.dumps(elapsed_policy), encoding="utf-8")
     elapsed_digest = hashlib.sha256(campaign._canonical(elapsed_policy)).hexdigest()
@@ -149,18 +159,19 @@ def test_completed_operation_cannot_repeat(tmp_path: Path) -> None:
 def test_fixed_transport_records_private_output_and_blocks_replay(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    campaign = load_fixture(SCRIPT, tmp_path / "scripts" / SCRIPT.name)
     monkeypatch.setattr(campaign, "_load_authority", lambda: "digest")
     monkeypatch.setattr(campaign, "_state_root", lambda: tmp_path)
     calls: list[list[str]] = []
 
     def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         calls.append(argv)
-        return subprocess.CompletedProcess(argv, 0, b"buet\ncadence\n0.18.0\n", b"")
+        return subprocess.CompletedProcess(argv, 0, b"operator\ncadence\n0.18.0\n", b"")
 
     monkeypatch.setattr(campaign.subprocess, "run", fake_run)
     result = campaign.run("identity")
     assert result["state"] == "succeeded"
-    assert (tmp_path / "identity-1.output").read_bytes() == b"buet\ncadence\n0.18.0\n"
+    assert (tmp_path / "identity-1.output").read_bytes() == b"operator\ncadence\n0.18.0\n"
     assert len(calls) == 1
     assert calls[0][-2:] == ["cadence-vm", campaign.REMOTE_COMMANDS["identity"]]
     with pytest.raises(campaign.CampaignError, match="already completed"):

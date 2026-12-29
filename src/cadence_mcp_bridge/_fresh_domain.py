@@ -511,9 +511,19 @@ def main():
     print(json.dumps(result, sort_keys=True))
 
 
+def rejection_message(failure):
+    # This fixed channel never returns a path, exception message or inventory.
+    if isinstance(failure, ValueError):
+        if failure.args == ("setup_history_unreadable",):
+            return "SETUP_HISTORY_UNREADABLE\n"
+        if failure.args == ("setup_fresh_root_must_be_absent",):
+            return "SETUP_FRESH_ROOT_MUST_BE_ABSENT\n"
+    return "STANDARD_VM_DOMAIN_SETUP_REJECTED\n"
+
+
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        sys.stderr.write("STANDARD_VM_DOMAIN_SETUP_REJECTED\n")
+    except Exception as failure:
+        sys.stderr.write(rejection_message(failure))
         sys.exit(1)

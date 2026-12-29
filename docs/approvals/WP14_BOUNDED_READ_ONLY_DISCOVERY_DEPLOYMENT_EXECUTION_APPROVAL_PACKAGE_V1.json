@@ -71,8 +71,8 @@
     "ready_now": false,
     "authority_class": "OPS",
     "principal": "operator_only",
-    "ssh_alias": "cadence-vm",
-    "remote_root": "/home/buet/cds_work/.cadence_mcp",
+    "ssh_alias": "example-vm.invalid",
+    "remote_root": "/example/workspace/.cadence_mcp",
     "accepted_arguments": [],
     "exact_assets_only": true,
     "atomic_install": "same_directory_temporary_file_then_rename",
@@ -115,7 +115,7 @@
     "oa_timeout_seconds": 30,
     "private_stream_max_bytes": 65536,
     "public_output_max_bytes": 16384,
-    "runtime_write_root": "/home/buet/cds_work/.cadence_mcp/wp14-role-discovery",
+    "runtime_write_root": "/example/workspace/.cadence_mcp/wp14-role-discovery",
     "runtime_files": [
       {"name": "runner.lock", "purpose": "single-operation lock"},
       {"name": "before.json", "purpose": "private bounded preflight fingerprint snapshot"},
@@ -124,8 +124,8 @@
       {"name": ".result.<positive_decimal_pid>.tmp", "purpose": "bounded redacted temporary or blocked-result evidence that can remain after failure"}
     ],
     "fixed_target": {
-      "library": "MyDesignLib",
-      "cell": "Differential_Amplifier_TB2",
+      "library": "example_source_lib",
+      "cell": "ExampleSourceCell",
       "view": "schematic",
       "oa_open_mode": "r",
       "expected_instances": 35,

@@ -3,7 +3,7 @@
   "campaign_id": "AUTO-PHASE-01",
   "parent_policy_sha256": "b337ab3d91b9f90c45f09989deef902e9681b88cea42b3904529bb093a28c953",
   "operation_ids": ["phasee-copied-dc-v2-deploy", "phasee-copied-dc-v2-resume-baseline", "phasee-copied-dc-v2-candidate"],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/dc-v2",
   "v1_files": {
     "run.sh": "b87d9a9db7ed3459094b88ac6fd0b1b149728befd0119ea9299b137ac7d3701e",

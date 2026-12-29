@@ -503,9 +503,13 @@ def verify(workspace: Path, examples: Path) -> dict[str, object]:
         from importlib.resources import files
 
         for name, source in SOURCES.items():
-            assert (native_output / name).read_bytes() == files("cadence_mcp_bridge").joinpath(
-                source
-            ).read_bytes().replace(b"\r\n", b"\n")
+            template = files("cadence_mcp_bridge").joinpath(source).read_bytes()
+            expected = template.replace(b"\r\n", b"\n")
+            if name == "storage.py":
+                assert b"@VM_WORK_ROOT@" in expected
+                expected = expected.replace(b"@VM_WORK_ROOT@", remote_workspace.encode("ascii"))
+            assert b"@VM_WORK_ROOT@" not in expected
+            assert (native_output / name).read_bytes() == expected
         assert store.path.read_bytes() == before
 
         reader_path = workspace / (design_id + "-reader.json")
