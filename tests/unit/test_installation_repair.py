@@ -16,6 +16,24 @@ from cadence_mcp_bridge import bootstrap
 from cadence_mcp_bridge.__main__ import main
 
 
+def test_apply_requires_existing_domain_lock_before_mutation(monkeypatch):
+    lock = "/synthetic/.cadence_mcp/run.lock"
+    plan = {"schema_version": 2, "recipe_id": "standard-vm-model-trust-v1",
+            "scope": {"resource_lock": lock}}
+    request = {"plan": plan, "expected_plan_sha256": repair.digest(plan),
+               "operator_authority": "synthetic"}
+    monkeypatch.setitem(sys.modules, "fcntl", object())
+    monkeypatch.setattr(repair, "completion_inventory", lambda _: plan)
+
+    def missing(path):
+        assert path == lock
+        raise FileNotFoundError
+
+    monkeypatch.setattr(repair, "open_fixed", missing)
+    with pytest.raises(FileNotFoundError):
+        repair.mutate(request)
+
+
 def test_export_is_exclusive_and_never_contacts_vm(tmp_path, monkeypatch, capsys):
     def denied(*args, **kwargs):
         raise AssertionError("export contacted a process")

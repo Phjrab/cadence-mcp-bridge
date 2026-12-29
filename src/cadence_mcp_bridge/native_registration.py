@@ -156,6 +156,17 @@ class RegistrationProbeRequest(VariableModel):
 def prepared(
     context: ExecutionContext, request: RegistrationProbeRequest
 ) -> tuple[dict[str, Any], dict[str, Any], str]:
+    # Mirror the collector's lexical gate before reading a baseline or starting transport.
+    environment = context.contracts.environment
+    paths = environment.paths
+    for field, source_path in (
+        ("source_cell", request.source_cell), ("source_state", request.source_state)
+    ):
+        path = PurePosixPath(source_path)
+        if not path.is_relative_to(paths.workspace_root) or any(
+            path.is_relative_to(root) for root in (paths.managed_root, *paths.protected_roots)
+        ):
+            raise OperationRejected(f"registration_{field}_scope")
     design = context.contracts.designs.profile(request.validation_request.design_id)
     contract = next(
         (
@@ -196,7 +207,6 @@ def prepared(
     rendering.effective_input(  # type: ignore[no-untyped-call]
         raw, parameters, [(m.path, m.section) for m in request.model_includes], inputs, static_sha
     )
-    environment = context.contracts.environment
     remote = dict(
         hostname=environment.host.hostname,
         user=environment.host.user,

@@ -27,6 +27,7 @@ from cadence_mcp_bridge.environments import (
     EnvironmentRejected,
     load_environment,
     prepare_environment,
+    profile_path_reason,
     qualify_environment,
 )
 from cadence_mcp_bridge.errors import ConfigurationError, InvalidInputError
@@ -614,8 +615,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                     enrollment_result = operator_observe(
                         context, arguments.request.resolve(), arguments.output.resolve()
                     )
-        except (OSError, ValueError, KeyError):
-            print(json.dumps({"status": "blocked", "reason": "native_registration_invalid"}))
+        except (OSError, ValueError, KeyError) as failure:
+            reason = "native_registration_invalid"
+            if isinstance(failure, OperationRejected) and failure.reason in {
+                "registration_source_cell_scope", "registration_source_state_scope",
+            }:
+                reason = failure.reason
+            print(json.dumps({"status": "blocked", "reason": reason}))
             return 1
         print(json.dumps(enrollment_result, sort_keys=True))
         return 0
@@ -1107,13 +1113,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     result_limit_v19=arguments.domain_action == "plan-result-limit-v19",
                     result_limit_v20=arguments.domain_action == "plan-result-limit-v20",
                 )
-        except (OSError, ValueError):
+        except (OSError, ValueError) as failure:
+            detail = {"action": "verify helper hashes, host, retained ledger and current lock"}
+            if isinstance(failure, domain_provisioning.FreshPlanRejected):
+                detail = {"reason": failure.reason, "action": failure.action}
             print(
                 json.dumps(
                     {
                         "status": "OPERATOR_DOMAIN_SETUP_REJECTED",
                         "execution_authorized": False,
-                        "action": "verify helper hashes, host, retained ledger and current lock",
+                        **detail,
                     }
                 )
             )
@@ -1315,7 +1324,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "status": "blocked",
                         "reason": failure.reason
                         if isinstance(failure, EnvironmentRejected)
-                        else "environment_contract_or_probe_failed",
+                        else profile_path_reason(failure) or "environment_contract_or_probe_failed",
                         "execution_authorized": False,
                     }
                 )
