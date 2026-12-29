@@ -1,7 +1,7 @@
 """In-process MCP with a synthetic site driver and replacement report parser.
 
 The campaign, journal, drawing checks, inventory comparison, marker-to-object
-lookup, repair acceptance and MCP transport are real. No native tool is run.
+lookup, revision acceptance and MCP transport are real. No native tool is run.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from cadence_mcp_bridge.personal_registration import Data, Grant, Refused, sha
 from cadence_mcp_bridge.personal_server import create_server
 
 _PREFIX = "cadence_personal_"
-_AUTO = {"inspect", "status", "result", "apply", "verify", "stop"}
+_COMMON = {"inspect", "status", "result", "verify", "stop"}
 _MANUAL = {"drawing_inputs", "preview", "draw"}
 
 
@@ -244,7 +244,7 @@ async def test_manual_cycle_and_restart_keep_history_and_pins(
     driver = _Driver(site)
     async with _open(tmp_path, grant, site, driver) as client:
         tools = {t.name.removeprefix(_PREFIX): t for t in (await client.list_tools()).tools}
-        assert set(tools) == _AUTO | _MANUAL
+        assert set(tools) == _COMMON | _MANUAL
         for name in _MANUAL:
             tool = tools[name]
             assert tool.annotations is not None
@@ -277,7 +277,7 @@ async def test_manual_cycle_and_restart_keep_history_and_pins(
         assert answer["plan_sha256"] == preview["plan_sha256"]
         assert answer["next"] == "drc" and answer["parent"] is None
         drc = await _run(client, "verify")
-        assert drc["next"] == "repair"
+        assert drc["next"] == "repair" and "proposal" not in drc
         assert drc["report"]["markers"] == [
             dict(
                 rule="Fictional.Breadth",
@@ -303,8 +303,12 @@ async def test_manual_cycle_and_restart_keep_history_and_pins(
         assert (await _run(client, "verify"))["next"] == "lvs"
         mismatch = await _run(client, "verify")
         assert mismatch["report"]["unbound_pins"] == [dict(side="layout", pin="Stop")]
-        assert mismatch["next"] == "repair"
+        assert mismatch["next"] == "repair" and "proposal" not in mismatch
         token = (await _call(client, "inspect"))["target"]
+        await _reject(client, "apply", _request(token))
+        await _reject(client, "repair", _request(token))
+        await _reject(client, "verify", _request(token))
+        assert (await _call(client, "inspect"))["target"] == token and len(driver.calls) == 5
         await _reject(client, "draw", _request(token, _plan(1)))
         third = await _run(client, "draw", _request(token, _plan(3)))
         assert third["parent"] == 2 and third["layout_sha256"] == sha(3)
@@ -329,6 +333,41 @@ async def test_manual_cycle_and_restart_keep_history_and_pins(
             assert prior["result"] == expected
         await _reject(client, "verify", _request(final["target"]))
         assert len(driver.calls) == 10
+
+
+async def test_explicit_revision_after_lvs_cannot_introduce_a_drc_regression(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def regression(
+        site: Data, guest: Data, raw: Data, kind: str, rev: int, *, drawing: bool
+    ) -> Data:
+        report = _parse(site, guest, raw, kind, rev, drawing=drawing)
+        if rev == 3 and kind == "drc":
+            marker = dict(rule="Fictional.Breadth", layer="Metal1", box=[10, 5, 12, 7])
+            report.update(
+                markers=[marker], verdict="VIOLATIONS", total=1, report_sha256=sha(marker)
+            )
+        return report
+
+    monkeypatch.setattr(personal_reports, "parse", regression)
+    grant, site = _fixture()
+    driver = _Driver(site)
+    async with _open(tmp_path, grant, site, driver) as client:
+        for rev in (1, 2, 3):
+            token = (await _call(client, "inspect"))["target"]
+            await _run(client, "draw", _request(token, _plan(rev)))
+            drc = await _run(client, "verify")
+            if rev == 2:
+                assert drc["next"] == "lvs"
+                mismatch = await _run(client, "verify")
+                assert mismatch["report"]["verdict"] == "MISMATCH"
+                assert "proposal" not in mismatch and mismatch["next"] == "repair"
+        assert drc["report"]["markers"][0]["object_ids"] == ["route.W0_0"]
+        assert drc["next"] == "stopped" and drc["reason"] == "rejected_regression"
+        info = await _call(client, "inspect")
+        assert info["accepted_revision"] == 2 and info["revisions"] == 3
+        await _reject(client, "verify", _request(info["target"]))
+        assert len(driver.calls) == 7
 
 
 async def test_rejections_before_reserving_an_operation(tmp_path: Path) -> None:
@@ -365,7 +404,7 @@ def _auto_marker(site: Data, guest: Data, raw: Data, kind: str, rev: int) -> Dat
 
 
 @pytest.mark.parametrize("mode", ["plain", "control", "opted_in"])
-async def test_automatic_discovery_and_apply_cannot_switch_to_manual_repairs(
+async def test_fixed_revision_cannot_switch_to_a_drawing_after_a_finding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     monkeypatch.setattr(personal_reports, "parse", _auto_marker)
@@ -373,14 +412,28 @@ async def test_automatic_discovery_and_apply_cannot_switch_to_manual_repairs(
     if mode == "control":
         grant = grant.model_copy(update={"controls": "blind_and_limit"})
     driver = Site(site)
+    # A retained internal placement can still be inspected and checked over MCP.
+    prior = Campaign(tmp_path, grant, site, driver)
+    operation = str(uuid4())
+    try:
+        prior.submit(operation, prior.inspect()["target"], "apply")
+    finally:
+        prior.close()
+    assert prior.lookup(operation, True)["result"]["next"] == "drc"
     async with _open(tmp_path, grant, site, driver) as client:
-        expected = _AUTO | _MANUAL if mode == "opted_in" else _AUTO
+        expected = _COMMON | _MANUAL if mode == "opted_in" else _COMMON
         assert {t.name for t in (await client.list_tools()).tools} == {
             _PREFIX + t for t in expected
         }
-        assert (await _run(client, "apply"))["next"] == "drc"
-        assert (await _run(client, "verify"))["next"] == "repair"
+        initial = await _call(client, "inspect")
+        await _reject(client, "apply", _request(initial["target"]))
+        assert await _call(client, "inspect") == initial
+        finding = await _run(client, "verify")
+        assert finding["next"] == "stopped" and finding["reason"] == "verification_findings"
+        assert finding["report"]["markers"][0]["object_ids"] and "proposal" not in finding
         before = await _call(client, "inspect")
+        for action in ("apply", "repair", "verify"):
+            await _reject(client, action, _request(before["target"]))
         if mode == "opted_in":
             await _reject(client, "draw", _request(before["target"], _plan(2)))
             await _reject(client, "preview", dict(target=before["target"], plan=_plan(2)))

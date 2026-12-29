@@ -11,7 +11,7 @@ the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
-| **2.3.0** | Unpublished release candidate. Native qualification pending. | [Candidate installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
+| **2.3.0** | Unpublished release candidate. Native qualification pending. | [Candidate installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
 | **2.2.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0). Use its own assets. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
@@ -44,9 +44,12 @@ unrestricted OA/PSF access or license bypass.
   the client. See [setup and migration](docs/INSTALL.md) and the
   [issue #214 setup notes](docs/INSTALL.md#setup-checks-for-issue-214).
 - **Experimental layout tools are off by default.** A separate personal VM
-  process can preview a registered drawing locally, then create a fresh copy
-  and check its independent readback with an approved site adapter. The
-  ordinary server does not expose these tools. See [opt-in and limits](docs/PERSONAL_VM.md),
+  process with an approved site adapter can preview a registered plan, draw a
+  fresh copy, reopen it independently and run DRC and LVS. Supported reports
+  identify violation types and locations or name connectivity mismatches.
+  A person or agent reviews the findings, decides how to revise the plan and
+  submits the complete plan for a new copy. The ordinary server does not
+  expose these tools. See [opt-in and limits](docs/PERSONAL_VM.md),
   [drawing plans](docs/EXPERIMENTAL_DRAWING_PLAN.md) and the
   [synthetic adapter](examples/personal_vm/README.md).
 - **Verification.** A saved layout still needs DRC and LVS, both repeated on
@@ -216,8 +219,10 @@ upgrade; uninstalling keeps every journal and remote result, ledger and history.
 - Cancellation works only for pending jobs; running simulators are not terminated.
 - Device changes on `main` are limited to the registered editable fields and the owned copy.
   General transistor editing and unconstrained multidimensional search remain outside that scope.
-- The package supplies no site backend, process data or general PEX service.
-  Experimental layout creation and DRC/LVS require a separate registered adapter.
+- **2.3.0 does not support** automatic DRC/LVS repair (including shorts,
+  via errors, opens and spacing violations), wire current-capacity verification,
+  parasitic extraction (PEX) or post-layout simulation. The package supplies
+  no site backend or process data.
 - General phase margin, offset, slew, arbitrary PVT, other PDKs and cloud or multi-user EDA are
   not claimed.
 - Claude app use is not qualified. A read-only check in the Claude Desktop Code tab is recorded

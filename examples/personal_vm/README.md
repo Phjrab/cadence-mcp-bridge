@@ -4,7 +4,9 @@ This example teaches the [personal profile](../../docs/PERSONAL_VM.md)
 contract. It runs locally without a VM, license, process kit or verification
 engine. All devices, paths, rule names and grid counts in the generated
 registration are fictional. The adapter cannot connect to a host, write an OA
-library or execute the generated programs.
+library or execute the generated programs. Use this example to check
+registration, discovery and inspection. It has no `drawing` registration,
+so its MCP session cannot start a layout or run DRC or LVS.
 
 ## Install in a separate environment
 
@@ -44,8 +46,7 @@ The command creates `toy-personal-vm` exclusively and refuses to overwrite it.
   `rule_bindings` entry maps a name and layer to a semantic kind.
   `reports.rule_layers` binds the same names and layers to numbered rows.
 - `registration.json` pins the installed adapter bytes and canonical site
-  JSON. It specifies a finite budget for a single clean layout and both
-  verification passes. The fixed toy site rejects a changed design even if
+  JSON. It specifies a finite budget. The fixed toy site rejects a changed design even if
   someone recomputes the registration hash.
 - `personal.toml` starts disabled. Review the files and change only
   `experimental_personal_vm = false` to `experimental_personal_vm = true`
@@ -59,29 +60,32 @@ arguments.
 <example-python> -I -B -m cadence_mcp_bridge.personal_server --settings toy-personal-vm/personal.toml
 ```
 
-## Run the clean control
+## Inspect the synthetic registration
 
-1. Call `cadence_personal_inspect` without arguments. Expect `place`.
-2. Call `cadence_personal_apply` with the current `target` and a new UUIDv4
-   string as `operation`. Poll `cadence_personal_status` with that operation,
-   then fetch `cadence_personal_result`. Continue only on `complete`.
-3. Inspect before every new action. Use `cadence_personal_verify` with
-   a new operation and the latest target for each of `drc`, `lvs`,
-   `repeat-drc` and `repeat-lvs`. Check status and result after each.
-4. Expect `CLEAN`, `MATCH`, `CLEAN`, `MATCH` on the same layout fingerprint,
-   followed by an inspected phase of `complete`. Preserve the journal.
-   Disable the setting when finished. Use a fresh directory for another run.
+1. Check that the personal catalog lists `cadence_personal_inspect`,
+   `cadence_personal_status`, `cadence_personal_result`,
+   `cadence_personal_verify` and `cadence_personal_stop`.
+2. Call `cadence_personal_inspect()`. A fresh registration reports `place`.
+   Inspect the source digest and limits. There is no saved revision to verify.
+3. End this exercise here. Preserve the journal and disable the setting.
+   Use a fresh directory for another exercise.
 
-The adapter recomputes the plan, compares both generated programs and models
-save and reopen by serializing an inventory in memory. It supplies paired
-handwritten streams to the bridge's report reader. Counters describe the
-modeled inventory and report bytes. Backup, preservation, process and monitor
-fields are synthetic. This exercise provides no physical verification,
-repair qualification, disk enforcement or current-capacity evidence.
+## Drawing requires a separate registered site
 
-The [SDK test](../../tests/unit/test_personal_example.py) runs the full sequence
-and checks that a missing projection stops the campaign. Run it from the
-checkout root with the project's development dependencies.
+For a site with a validated `drawing` and grant `controls` set to `none`,
+follow the [drawing workflow](../../docs/EXPERIMENTAL_DRAWING_PLAN.md).
+Read `cadence_personal_drawing_inputs()`, preview the complete plan with
+`cadence_personal_preview(target, plan)` and submit even the first copy
+with `cadence_personal_draw(operation, target, plan)`. A person or agent
+can review supported findings and submit a revised plan for a new copy.
+
+The toy adapter's inventory and report streams are synthetic. They provide
+no physical verification or disk enforcement. Automatic DRC/LVS repair,
+wire current-capacity verification, parasitic extraction and post-layout
+simulation are unsupported.
+
+Run the [offline example test](../../tests/unit/test_personal_example.py)
+from the checkout root with the project's development dependencies.
 
 ```text
 uv run --locked python -m pytest -q tests/unit/test_personal_example.py

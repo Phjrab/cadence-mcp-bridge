@@ -1,5 +1,11 @@
 # Development layout interface
 
+This guide covers the development interface. Experimental drawing, DRC, LVS
+and violation reporting in the separate [personal profile](PERSONAL_VM.md)
+are off by default. Automatic DRC/LVS repair, wire current-capacity
+verification, parasitic extraction and post-layout simulation are unsupported
+in 2.3.0.
+
 The existing `serve-operator` launch advertises six additional tools:
 `cadence_layout_inspect`, `cadence_layout_fork`, `cadence_layout_plan`,
 `cadence_layout_apply`, `cadence_layout_diff`, and `cadence_layout_select`.
@@ -99,10 +105,11 @@ forking and show the placement diff before routing.”
    fork for each subsequent edit. Reconcile an uncertain outcome by its
    original ID before doing anything else.
 5. **DRC.** Require a completed run on that exact revision and review the
-   rule counts and markers. Correct a failure on a fresh fork and repeat
-   verification. Stop on a repeated unsuccessful correction.
+   violation types, counts and marker locations. A person or agent decides
+   how to revise the plan. Draw on a fresh fork and repeat verification.
+   Stop on a repeated unsuccessful correction.
 6. **LVS.** Only after clean DRC, compare against the pinned schematic. Review
-   mismatched nets and devices. Any repair changes the revision and requires
+   mismatched nets and devices. Any redraw changes the revision and requires
    another DRC check. Halt on repeated failure or missing evidence.
 7. **Report.** Include revision and plan identifiers, observed area and units
    if available, source preservation, deck and option digests, engine versions,

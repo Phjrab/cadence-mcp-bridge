@@ -90,6 +90,10 @@ Experimental personal VM layout tools are **off by default**. Leave
 `experimental_personal_vm = false` for ordinary use. Enabling them requires
 a separate installation, private site adapter, registration, finite grant
 and explicit opt-in. See [personal VM setup](../../PERSONAL_VM.md).
+Opt-in covers drawing, DRC, LVS and reporting. A person or agent chooses
+any change and submits a revised plan for a fresh copy. Automatic repair,
+wire current-capacity verification, parasitic extraction and post-layout
+simulation are unsupported.
 This installation does not activate a native runtime or authorize VM work.
 
 ## Rollback

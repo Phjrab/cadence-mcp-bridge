@@ -12,9 +12,10 @@ from test_personal_routing import _assert_connected, synthetic_site
 
 from cadence_mcp_bridge import personal_multilayer as ml
 from cadence_mcp_bridge import personal_planes as planes
-from cadence_mcp_bridge import personal_reports, personal_routing
+from cadence_mcp_bridge import personal_repair, personal_reports, personal_routing
 from cadence_mcp_bridge.personal_campaign import Campaign
 from cadence_mcp_bridge.personal_registration import Data, Grant, Refused, sha
+from cadence_mcp_bridge.personal_solver import accept
 
 
 def toy(mode: str = "none", count: int = 2) -> tuple[Grant, Data]:
@@ -83,33 +84,21 @@ def stub(site: Data, g: Data, raw: Data, kind: str, rev: int) -> Data:
 
 
 def run(
-    folder: Path, mode: str, monkeypatch: pytest.MonkeyPatch, *, regression: bool = False
-) -> tuple[Data, list[Data]]:
+    folder: Path, mode: str, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Data, list[Data], Data, Data]:
     grant, s = toy(mode)
-
-    def parse(site: Data, g: Data, raw: Data, kind: str, rev: int) -> Data:
-        ans = stub(site, g, raw, kind, rev)
-        if regression and rev == 3 and kind == "drc":
-            ans.update(
-                verdict="VIOLATIONS",
-                total=1,
-                markers=[
-                    dict(rule="Toy_spacing", layer="Metal2", box=g["test_plan"]["wires"][-1]["box"])
-                ],
-            )
-        return ans
-
-    monkeypatch.setattr(personal_reports, "parse", parse)
+    monkeypatch.setattr(personal_reports, "parse", stub)
     site = Site(s)
     history = []
-    for _ in range(24):
+    for _ in range(9):
         session = Campaign(folder, grant, s, site)
         info = session.inspect()
-        if info["phase"] in ("stopped", "complete"):
+        if info["phase"] == "stopped":
             session.close()
             break
+        assert info["phase"] in {"place", "blind", "drc", "lvs", "repeat-drc", "repeat-lvs"}
         key = str(uuid4())
-        action = "apply" if info["phase"] in ("place", "blind", "repair", "limit") else "verify"
+        action = "apply" if info["phase"] in ("place", "blind") else "verify"
         session.submit(key, info["target"], action)
         session.close()
         answer = session.lookup(key, True)
@@ -119,48 +108,67 @@ def run(
     for req in site.calls:
         if req["kind"] == "repeat-lvs":
             _assert_connected(s, req["plan"])
-    return info, history
+    return info, history, s, session.state["items"][-1]
 
 
 @pytest.mark.parametrize(
     "mode", ["via_open", "metal_open", "short_bridge", "via_shift", "metal_gap", "blind_and_limit"]
 )
 def test_full_rechecks(tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    info, log = run(tmp_path, mode, monkeypatch)
-    if mode == "blind_and_limit":
-        assert (info["phase"], info["reason"], info["edits"]) == ("stopped", "edit_limit", 1)
-        assert [r["report"]["total"] for r in log if r["kind"] == "drc"] == [0, 2, 1, 0, 2, 1]
-        assert info["revisions"] == 6 and info["checks"] == 12
+    info, log, site, control = run(tmp_path, mode, monkeypatch)
+    assert (info["phase"], info["reason"], info["edits"]) == ("stopped", "verification_findings", 0)
+    assert info["revisions"] == 2 and info["accepted_revision"] == 2
+    assert [x["kind"] for x in log[:5]] == ["oa", "drc", "lvs", "repeat-drc", "repeat-lvs"]
+    assert not log[4]["mandatory_failures"]
+    assert [x["report"]["verdict"] for x in log[1:5]] == ["CLEAN", "MATCH", "CLEAN", "MATCH"]
+    assert all(x["layout_sha256"] == log[0]["layout_sha256"] for x in log[:5])
+    assert log[5]["kind"] == "oa" and log[5]["layout_sha256"] != log[0]["layout_sha256"]
+    assert all(x["layout_sha256"] == log[5]["layout_sha256"] for x in log[5:])
+    assert all("proposal" not in x for x in log)
+    if mode in {"via_open", "metal_open"}:
+        assert info["checks"] == 6 and len(log) == 8
+        assert [x["report"]["verdict"] for x in log[6:]] == ["CLEAN", "MISMATCH"]
+        assert log[-1]["report"]["unbound_pins"]
     else:
-        assert info["phase"] == "complete" and info["revisions"] == 3
-        assert [x["kind"] for x in log[-5:]] == ["oa", "drc", "lvs", "repeat-drc", "repeat-lvs"]
-        assert not log[-1]["mandatory_failures"]
-        if mode in {"via_open", "metal_open"}:
-            assert [x["report"]["verdict"] for x in log[6:8]] == ["CLEAN", "MISMATCH"]
-    for i, x in enumerate(log):
-        if "proposal" in x:
-            p = x["proposal"]
-            assert log[i + 1]["kind"] == "drc" and log[i + 1]["layout_sha256"] == x["layout_sha256"]
-            assert p["solver_sha256"] == info["solver_sha256"] and p["input_sha256"] == sha(
-                p["input"]
-            )
-            assert set(p["input"]) == {"schematic", "layout", "rules", "result"}
-            assert set(p["input"]["schematic"]) == {"terminals", "ports"}
-            assert all(set(w) == {"layer", "box"} for w in p["input"]["layout"]["wires"])
-            assert all(
-                set(m) == {"rule", "layer", "box"} and not m["rule"].startswith("Toy")
-                for m in p["input"]["result"]["drc"]
-            )
-        if x.get("report", {}).get("markers"):
-            assert all(m["object_ids"] for m in x["report"]["markers"])
+        assert info["checks"] == 5 and len(log) == 7
+        assert log[-1]["kind"] == "drc" and log[-1]["report"]["verdict"] == "VIOLATIONS"
+        markers = log[-1]["report"]["markers"]
+        assert markers and all(m["object_ids"] for m in markers)
+        if mode == "blind_and_limit":
+            assert log[-1]["report"]["total"] == 2
+
+    # Exercise the isolated calculation separately. Its result never enters the campaign.
+    original = deepcopy(control)
+    candidate, p = personal_repair.proposal(site, control, info["solver_sha256"])
+    assert control == original
+    assert p["solver_sha256"] == info["solver_sha256"] and p["input_sha256"] == sha(p["input"])
+    assert set(p["input"]) == {"schematic", "layout", "rules", "result"}
+    assert set(p["input"]["schematic"]) == {"terminals", "ports"}
+    assert all(set(w) == {"layer", "box"} for w in p["input"]["layout"]["wires"])
+    assert all(
+        set(m) == {"rule", "layer", "box"} and not m["rule"].startswith("Toy")
+        for m in p["input"]["result"]["drc"]
+    )
+    if mode == "blind_and_limit":
+        assert len(planes.audit(site, candidate)) == 1
+    else:
+        _assert_connected(site, candidate)
+        assert not planes.audit(site, candidate)
 
 
 def test_recheck_rejects_new_finding_instead_of_accepting_child(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    info, log = run(tmp_path, "via_open", monkeypatch, regression=True)
-    assert info["reason"] == "rejected_regression" and info["accepted_revision"] == 2
-    assert log[-1]["kind"] == "drc" and info["revisions"] == 3
+    info, log, site, control = run(tmp_path, "via_open", monkeypatch)
+    assert info["accepted_revision"] == 2 and log[-1]["kind"] == "lvs"
+    candidate, _ = personal_repair.proposal(site, control, info["solver_sha256"])
+    worse = dict(
+        complete=True,
+        verdict="VIOLATIONS",
+        total=1,
+        markers=[dict(rule="Toy_spacing", layer="Metal2", box=candidate["wires"][-1]["box"])],
+    )
+    assert not accept(control["drc"], worse, control["flags"], planes.audit(site, candidate))
 
 
 @pytest.mark.parametrize("count", range(1, 9))

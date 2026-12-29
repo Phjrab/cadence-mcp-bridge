@@ -34,10 +34,12 @@ from cadence_mcp_bridge.personal_registration import (
     reserve,
     sha,
 )
-from cadence_mcp_bridge.personal_repair import control, engine, proposal, related
+from cadence_mcp_bridge.personal_repair import control, engine, related
 from cadence_mcp_bridge.personal_solver import accept, lvs_findings
 
-_EDITS = ("place", "blind", "limit", "repair")
+_FIXED_STEPS = ("place", "blind", "limit")
+# Preserve the journal phase name for a caller-supplied replacement drawing.
+_EDITS = (*_FIXED_STEPS, "repair")
 _CHECKS = ("drc", "lvs", "repeat-drc", "repeat-lvs")
 
 
@@ -246,7 +248,7 @@ class Campaign:
             require(
                 action == "stop"
                 and phase in _EDITS + _CHECKS
-                or (action == "apply" and phase in _EDITS and not self.state.get("drawing"))
+                or (action == "apply" and phase in _FIXED_STEPS and not self.state.get("drawing"))
                 or (
                     action == "draw"
                     and (phase == "place" or (phase == "repair" and self.state.get("drawing")))
@@ -276,7 +278,7 @@ class Campaign:
                 self._stop(s, "operator_stop")
                 result: Data = {"stopped": True}
             else:
-                result = self._step(s, key, p, cmd.get("drawing"))
+                result = self._step(s, key, cmd.get("drawing"))
             status = "complete"
         except Exception as exc:
             # Do not publish native stdout, paths or arbitrary exception text.
@@ -304,7 +306,7 @@ class Campaign:
         elapsed = (now() - datetime.fromisoformat(s["start"])).total_seconds()
         require(0 <= elapsed < self.grant.seconds, "deadline")
 
-    def _prepare(self, s: Data, p: Path) -> Data:
+    def _prepare(self, s: Data) -> Data:
         items = s["items"]
         phase = s["phase"]
         require(len(items) < self.grant.max_revisions, "revision_limit")
@@ -336,14 +338,7 @@ class Campaign:
                 )
                 require(len(self.audit(self.site, z)) == 2, "control_unverified")
         else:
-            require(phase == "repair" and s["edits"] < self._limit(s), "edit_limit")
-            parent = len(items)
-            previous = items[-1]
-            z, decision = proposal(self.site, previous, self.enrolled["solver"])
-            reserve(p.with_suffix(".proposal"), decision)
-            before = set(previous["flags"])
-            require(set(self.audit(self.site, z)) <= before, "mandatory_regression")
-            s["edits"] += 1
+            raise Refused("unexpected_phase")
         revision = len(items) + 1
         item = dict(
             revision=revision,
@@ -359,7 +354,7 @@ class Campaign:
     def _limit(self, s: Data) -> int:
         return 1 if s["case"] == "limit" else self.grant.max_edits
 
-    def _step(self, s: Data, key: str, p: Path, plan: Data | None = None) -> Data:
+    def _step(self, s: Data, key: str, plan: Data | None = None) -> Data:
         self._time(s)
         require(
             sha(self.site) == self.grant.site_sha256
@@ -373,7 +368,7 @@ class Campaign:
             s["drawing"] = True
             item = personal_draw.prepare(self.site, s, plan, self.grant)
         elif kind == "oa":
-            item = self._prepare(s, p)
+            item = self._prepare(s)
         else:
             item = s["items"][-1]
             require(s["checks"] < self.grant.max_checks, "check_limit")
@@ -497,9 +492,6 @@ class Campaign:
             result.update(rows=len(rows), observed=physical, plan_sha256=sha(z))
             if self.multi and self.site["geometry"]["rules"].get("bulk_areas"):
                 result["bulk_contacts"] = personal_routing.bulk_contacts(self.site)
-            if p.with_suffix(".proposal").exists():
-                decision = json.loads(read_local(p.with_suffix(".proposal")))
-                result.update(proposal=decision)
             s["phase"] = "drc"
         else:
             readback = json.loads(read_local(self.folder / f"readback-{rev}.json", 32 << 20))
@@ -663,7 +655,9 @@ class Campaign:
                 if recent[0]["total"] < recent[1]["total"] < recent[2]["total"]:
                     self._stop(s, "increasing")
                     return
-            if s["edits"] >= self._limit(s):
+            if not s.get("drawing"):
+                self._stop(s, "verification_findings")
+            elif s["edits"] >= self._limit(s):
                 self._stop(s, "edit_limit")
             else:
                 s["phase"] = "repair"

@@ -38,7 +38,6 @@ class PersonalServer(MCPServer):
             "cadence_personal_inspect": set(),
             "cadence_personal_status": {"operation"},
             "cadence_personal_result": {"operation"},
-            "cadence_personal_apply": {"operation", "target"},
             "cadence_personal_verify": {"operation", "target"},
             "cadence_personal_stop": {"operation", "target"},
             "cadence_personal_drawing_inputs": set(),
@@ -67,7 +66,9 @@ def create_server(session: Campaign) -> MCPServer:
         log_level="WARNING",
         instructions="EXPERIMENTAL single-user VM. Inspect before each step. Copy only. "
         "Current capacity unverified. Use the returned target and one fresh UUIDv4. "
-        "Check status and result before advancing. Never resubmit an unresolved action.",
+        "Check status and result before advancing. Never resubmit an unresolved action. "
+        "Automatic correction is unsupported. For a drawing revision, review the findings "
+        "and supply a complete revised plan.",
     )
     read = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
     write = ToolAnnotations(
@@ -86,13 +87,8 @@ def create_server(session: Campaign) -> MCPServer:
 
     @server.tool(name="cadence_personal_result", annotations=read, structured_output=True)
     async def result(operation: str) -> dict[str, Any]:
-        """Read the completed observation, proposal or paired verification findings."""
+        """Read the completed observation or verification findings and reported locations."""
         return session.lookup(operation, True)
-
-    @server.tool(name="cadence_personal_apply", annotations=write, structured_output=True)
-    async def apply(operation: str, target: str) -> dict[str, Any]:
-        """Build and independently reopen a fresh copy for place, blind, repair or limit."""
-        return session.submit(operation, target, "apply")
 
     @server.tool(name="cadence_personal_verify", annotations=write, structured_output=True)
     async def verify(operation: str, target: str) -> dict[str, Any]:
@@ -120,7 +116,7 @@ def create_server(session: Campaign) -> MCPServer:
 
         @server.tool(name="cadence_personal_draw", annotations=write, structured_output=True)
         async def draw(operation: str, target: str, plan: dict[str, Any]) -> dict[str, Any]:
-            """Validate and draw a plan in a fresh copy. Poll its status before verification."""
+            """Draw a complete caller-supplied plan in a fresh copy. Poll before verification."""
             return session.submit(operation, target, "draw", plan)
 
     return server

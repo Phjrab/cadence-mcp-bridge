@@ -14,7 +14,7 @@ from test_personal_geometry import _guest, synthetic_site
 
 from cadence_mcp_bridge import _personal_guard as guard
 from cadence_mcp_bridge import personal_campaign as module
-from cadence_mcp_bridge import personal_reports
+from cadence_mcp_bridge import personal_repair, personal_reports
 from cadence_mcp_bridge.personal_registration import Data, Grant, Refused, enable, reserve, sha
 from cadence_mcp_bridge.personal_server import create_server
 
@@ -171,7 +171,9 @@ def synthetic_check(site: Data, g: Data, raw: Data, kind: str, rev: int) -> Data
     )
 
 
-async def test_sdk_three_branches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_sdk_reports_control_findings_and_preserves_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(personal_reports, "parse", synthetic_check)
     seeds = iter(["0" * 32, "1" * 32])
     monkeypatch.setattr(secrets, "token_hex", lambda n: next(seeds))
@@ -189,44 +191,52 @@ async def test_sdk_three_branches(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
             for bad in ("path", "command", "profile", "options", "deck", "report", "seed"):
                 assert (await client.call_tool("cadence_personal_inspect", {bad: "x"})).is_error
-            for _ in range(22):
+            for expected in ("place", "drc", "lvs", "repeat-drc", "repeat-lvs", "blind", "drc"):
                 current = await call("inspect")
                 phase = current["phase"]
-                if phase == "stopped":
-                    break
+                assert phase == expected
                 op = str(uuid4())
-                name = "apply" if phase in ("place", "repair", "blind", "limit") else "verify"
                 args = dict(operation=op, target=current["target"])
-                await call(name, **args)
+                assert (await client.call_tool("cadence_personal_apply", args)).is_error
+                assert await call("inspect") == current
+                if phase in ("place", "blind"):
+                    # Internal fixed fixtures seed observations for the read/verify tools.
+                    session.submit(op, current["target"], "apply")
+                else:
+                    await call("verify", **args)
                 for _ in range(500):
                     if (await call("status", operation=op))["status"] != "pending":
                         break
                     await asyncio.sleep(0.01)
                 answer = await call("result", operation=op)
                 assert answer["status"] == "complete", answer
-                assert (await call(name, **args))["status"] == "complete"
-                if phase == "repair":
-                    request = answer["result"]["proposal"]["input"]
-                    assert set(request) == {"layout", "schematic", "rules", "result"}
-                    assert all(
-                        "object_ids" not in d and d["rule"] in {"spacing", "area"}
-                        for d in request["result"]["drc"]
-                    )
+                assert "proposal" not in answer["result"]
+                if phase in ("place", "blind"):
+                    assert session.submit(op, current["target"], "apply")["status"] == "complete"
+                else:
+                    assert (await call("verify", **args))["status"] == "complete"
                 if phase == "drc" and answer["result"]["report"]["markers"]:
                     assert all(m["object_ids"] for m in answer["result"]["report"]["markers"])
-            assert current["reason"] == "edit_limit"
-            assert current["checks"] == 12 and current["revisions"] == 6 and current["edits"] == 1
-            assert len(site.calls) == 18
+            current = await call("inspect")
+            assert current["phase"] == "stopped" and current["reason"] == "verification_findings"
+            assert current["checks"] == 5 and current["revisions"] == 2 and current["edits"] == 0
+            assert len(site.calls) == 7
     finally:
         session.close()
     restart = module.Campaign(tmp_path, grant, s, site)
     try:
         assert restart.inspect() == current
-        assert restart.state["items"][-1]["drc"]["total"] == 1
-        assert len(restart.state["items"]) == 6
+        baseline, control = restart.state["items"]
+        assert baseline["qualified"] and control["drc"]["total"] == 2
         with pytest.raises(Refused):
             restart.submit(str(uuid4()), current["target"], "apply")
-        assert len(site.calls) == 18
+        # Keep the anonymous solver input contract covered independently of MCP.
+        _, proposal = personal_repair.proposal(s, control, current["solver_sha256"])
+        request = proposal["input"]
+        assert set(request) == {"layout", "schematic", "rules", "result"}
+        assert {d["rule"] for d in request["result"]["drc"]} == {"spacing", "area"}
+        assert all("object_ids" not in d for d in request["result"]["drc"])
+        assert restart.inspect() == current and len(site.calls) == 7
     finally:
         restart.close()
 

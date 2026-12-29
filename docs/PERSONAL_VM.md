@@ -6,6 +6,19 @@ settings, tool list and protection requirements. The personal server has a
 separate process, private directory, journal and installation. Do not use this
 profile on a shared host or where kernel-enforced isolation is required.
 
+## Supported workflow in 2.3.0
+
+Drawing a registered plan, running DRC and LVS, and reporting violations are
+experimental and **off by default**. When a supported report identifies a
+violation, a person or agent reviews the type and location, decides on a
+change and submits a complete revised plan for a fresh copy. Retain both
+revisions and their reports. See the [drawing workflow](EXPERIMENTAL_DRAWING_PLAN.md).
+
+**Unsupported** features include automatic DRC/LVS repair (including shorts,
+via errors, opens and spacing violations), wire current-capacity verification,
+parasitic extraction (PEX) and post-layout simulation. Earlier trials and
+planning documents do not extend this support boundary.
+
 ## Local setup
 
 1. Use a dedicated, non-editable installation of the reviewed wheel with its
@@ -15,7 +28,7 @@ profile on a shared host or where kernel-enforced isolation is required.
    registration files are refused. Keep site data out of the repository.
 2. Ask the operator to provision the private site registration described below.
    Confirm source identity, copy destinations, reviewed rules, permissions,
-   current-capacity exclusion, controls and cumulative budgets together.
+   current-capacity exclusion and cumulative budgets together.
 3. Create a separate `personal.toml` next to the local `registration.json`.
    The only permitted key is `experimental_personal_vm`. Leave it false until
    the user explicitly enables this campaign. Neither MCP nor an environment
@@ -39,24 +52,26 @@ experimental_personal_vm = false
 ## Operator contract
 
 The wheel supplies the MCP protocol, placement and OA generation, independent
-readback checks, guest backup and space helpers, Assura parsing, solver and
+readback checks, guest backup and space helpers, Assura parsing and campaign
 transition logic. A site adapter is trusted executable code. It supplies
 machine-specific transport and enforces preconditions at the point of use.
 No universal site adapter, PDK, deck, rule values, credentials or VM settings
 are bundled. Missing registration or missing adapter prevents startup.
 
 The local JSON object must have exactly the fields of
-[`Grant`](../src/cadence_mcp_bridge/personal_registration.py).
+[`Grant`](../src/cadence_mcp_bridge/personal_registration.py). The table
+summarizes selected fields. Registration cannot enable automatic correction.
 
 | Fields | Local meaning |
 | --- | --- |
 | `campaign` | Fresh identifier for the private append-only journal |
 | `adapter_sha256`, `site_sha256` | Lowercase SHA-256 of installed module bytes and canonical JSON of the approved site |
-| `max_revisions`, `max_checks`, `max_edits` | All saved copies, all verification starts including repeats, and repairs per case |
+| `max_revisions`, `max_checks` | Limits on saved copies and verification starts, including repeats |
+| `max_edits` | Limit on caller-supplied revisions after the first drawing |
+| `controls` | Must be `none` for the MCP drawing tools |
 | `seconds`, `check_seconds` | Non-renewing wall time from first submission and engine time per verification |
 | `max_bytes` | Cumulative storage ceiling including previous retained work |
-| `controls` | `none` for ordinary operation or one of the specific local controls below |
-| `current_capacity` | Only `UNVERIFIED` is supported |
+| `current_capacity` | `UNVERIFIED` records that no capacity check is available |
 
 The adapter exports two functions.
 
@@ -99,27 +114,49 @@ It cannot qualify a real adapter.
 
 ## MCP workflow
 
+The personal server always lists inspect, status, result, verify and stop.
+It adds drawing inputs, preview and draw only when the site has a validated
+`drawing` registration and the grant has `controls` set to `none`. Check
+discovery and the inspected phase before proceeding. Seeing `place` alone
+does not establish that the campaign can draw.
+
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
 | `cadence_personal_inspect` | none | Read scope, target token, phase, commitments, limits, counts and stop reason |
-| `cadence_personal_apply` | `operation`, `target` | Place, create an authorized control or save one proposed repair to a fresh copy |
+| `cadence_personal_drawing_inputs` | none | Read the registered drawing specification and digests |
+| `cadence_personal_preview` | `target`, `plan` | Check the proposed plan locally |
+| `cadence_personal_draw` | `operation`, `target`, `plan` | Draw the supplied plan on a fresh copy and check independent readback |
 | `cadence_personal_verify` | `operation`, `target` | Start the next fixed check for the current reopened revision |
 | `cadence_personal_status` | `operation` | Poll an existing job |
 | `cadence_personal_result` | `operation` | Fetch its measured result and evidence digests |
 | `cadence_personal_stop` | `operation`, `target` | Stop between jobs and retain all work |
 
-Use a fresh lowercase UUIDv4 and the exact inspected target for each new action.
+Use a fresh lowercase UUIDv4 for each new operation and the exact inspected
+target wherever required.
 Replay of the same request returns its status. Stale targets and conflicting
 IDs are refused. Inspect after every result. A pending intent without a receipt
 requires operator reconciliation. Do not start a replacement job.
 
-Placement starts from an empty view with fixed dimensions, R0 or MY placement,
-terminal figures and labels. A new process must reopen the complete saved
-inventory. Run DRC again after every edit. Only a clean DRC permits LVS.
-After an initial match, both checks must pass again on that same revision.
-Unresolved mandatory findings prevent qualification.
+In `place`, read the drawing inputs and preview a complete
+[drawing plan](EXPERIMENTAL_DRAWING_PLAN.md). Even the first copy requires
+`cadence_personal_draw(operation, target, plan)`. Pass the reviewed plan
+itself. The preview digest alone is insufficient. If drawing tools are
+absent, stop and review registration with the operator.
 
-## Source registration and supported circuits
+Check the independent reopen. Use `cadence_personal_verify` once per check.
+Only a clean DRC permits LVS. After a match, repeat both checks on the same
+revision. Unresolved mandatory findings prevent qualification.
+
+If inspection returns `repair`, the campaign is waiting for a person or
+agent to supply a complete revised plan. Review the report, preview the
+changes and call the same draw tool for a fresh copy. Restart checks at DRC.
+If the campaign stopped, retain the evidence and respect the stop reason.
+
+## Background on registered geometry and reports
+
+The following planner details describe existing adapter data and report
+formats. They provide no separate MCP action for initial placement. For
+caller-supplied drawings, use the [plan and site registration requirements](EXPERIMENTAL_DRAWING_PLAN.md#operator-registration-and-evidence).
 
 For a detached body contact, the operator may register a device-local
 `bulk` record containing an implant `layer`, measured `box` and reviewed
@@ -160,9 +197,9 @@ terminal. The same stem without the suffix cannot coexist in the cell.
 Local ground and power still require external ports. Other global nets
 are outside this profile.
 
-Start with the [installable offline example](../examples/personal_vm/README.md).
-It builds an independent toy adapter, writes a disabled registration and
-returns synthetic report pairs. A real operator supplies the machine-specific
+The [installable offline example](../examples/personal_vm/README.md)
+demonstrates registration and inspection with a synthetic adapter.
+It lacks a registered drawing. A real operator supplies the machine-specific
 transport, fixed worker and trusted schematic export. Do not use the example
 as a native worker.
 
@@ -201,7 +238,7 @@ metal rectangles and default R0 vias including their origin and footprint.
 These checks are synthetic until qualified on each installation.
 
 Without a `schematic` map the earlier registered transmission-gate geometry
-continues to use the single-plane planner and solver. That profile also
+uses the single-plane planner. That profile also
 checks the well, body contacts, outer rails and separation and span of
 signal and control wiring. Use a fresh registration for the new rule mapping.
 Keep existing campaign history intact.
@@ -225,68 +262,27 @@ and after every dispatch. The following names are fictional.
 
 Each local (name, layer) pair must occur exactly once and agree with
 `reports.rule_layers`. Kinds are `spacing`, `area`, `width`, `via_spacing`,
-`enclosure`, `short` and `open`. The solver sees only a semantic kind, layer
-and box for each marker. Unregistered findings stop the job. Original
-identifiers remain in the private inspection results for operator review.
+`enclosure`, `short` and `open`. For each supported marker, retain its kind,
+layer and location. Unregistered findings stop the job. Original identifiers
+remain in the private inspection results for operator review.
 
-## Repair and controls
+## Reviewing findings
 
-The [isolated solver](../src/cadence_mcp_bridge/personal_multilayer.py)
-reconstructs connectivity from anonymous rectangles and via locations,
-with device contacts and ports as anchors. It measures same-plane union
-area, gaps, width, via separation, landing coverage, shorts and opens.
-It can adjust a rectangle, remove a bridge, move or remove a via, or add
-a missing via at a supported same-net crossing. The only inputs are the
-current readback, terminal and port connectivity, reviewed geometry rules
-and current findings. The initial plan, previous layouts, injection
-locations, seeds and net tags on wires remain outside the solver.
+The [paired reader](LAYOUT_ASSURA_REPORTS.md) supports repeated flat markers
+and selected reflected-device coordinates. Compare a marker with the
+independently reopened geometry and its object references. Report the
+violation type, layer and location when supported. Do not infer a coordinate
+from a connectivity mismatch alone.
 
-Only a strictly improving proposal with no new mandatory deficit may
-produce a trial. The actual DRC marker multiset must shrink without new
-markers. For an LVS edit, DRC must stay clean and the combined multiset of
-pin, net and instance findings must strictly decrease. A different instance
-or a different terminal map counts as a new finding. Preserve the rejected trial and the last accepted
-revision. Stop on a regression, unsupported report, inconsistent final
-check, repeated finding or spent budget.
-
-Control selection belongs to the local grant. Ordinary campaigns use
-`none`. Controls start from the qualified first copy. Seeds and the solver
-digest are recorded before the first action. Do not redraw a failed case.
-
-| Opt-in control | Two-plane exercise |
-| --- | --- |
-| `metal_gap` | Protrusion leaving one positive grid step between second-metal tracks. Requires a larger registered spacing. |
-| `via_shift` | Displaced cut with incomplete landing coverage |
-| `short_bridge` | A bridge between tracks, requiring a registered marker or supported LVS evidence |
-| `metal_open` or `via_open` | A broken track or missing via, requiring clean DRC followed by a named LVS mismatch |
-| `blind_and_limit` | Two narrow extensions, then a separate trial limited to one edit |
-
-The older single-plane `blind_and_limit` control uses a spacing defect and
-a disconnected control wire. An `edit_limit` stop with residual findings
-is a successful stopping test and a failed layout.
-
-The [paired reader](LAYOUT_ASSURA_REPORTS.md) also supports repeated flat
-markers and selected reflected-device coordinates. A schematic-side
-unbound pin must agree with measured connectivity to trigger an LVS-only
-repair. The two-plane reader also recognizes a specific comparison with
-bad initial net bindings and unmatched MOS instances. It cross-checks the
-device reductions, terminal tables, net details and error summary. Each
-binding pair and each unmatched instance contributes a finding. Several
-findings can describe one physical fault.
-
-For a grouped repair, both sides must identify a common named boundary
-on exactly one measured short or open. A reduced group can hide its
-internal node. The solver does not guess a correspondence between
-extracted instance identifiers and schematic instance names.
-
-A comparison that reports two lost external pins and one unmatched
-internal net can only produce a mismatch. Both pin lists, the internal
-net, the device terminal tables and the totals must agree. When a
-parallel-device reduction appears in the comparison log, its combined
-width and length must agree with the operands. A proposal requires the
-same two ports to be shorted in the independent readback. Each category
-retains its own count, including pins listed as both unmatched and unbound.
+For supported LVS mismatches, compare the terminal tables, pin and net lists,
+device reductions and totals. Check parallel-device reductions against the
+reported operands. Keep unmatched and unbound pin counts separate. Several
+findings can describe one physical fault. A reduced group may hide internal
+nodes. Never infer a device correspondence from an ambiguous name.
 
 Unknown formats, ambiguous evidence and missing reports stop the campaign.
-The generic paired reader still refuses this mismatch format outside the
-experimental profile.
+Preserve the copy and its evidence. A person or agent can use a supported
+report to revise a plan within the authorized scope. Check the current phase
+and remaining budget before submitting it. The new revision requires its own
+independent reopen, mandatory placement checks and both verification passes.
+The generic paired reader retains its separate format limits.

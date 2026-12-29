@@ -47,7 +47,7 @@ def test_fresh_disabled_registration_and_local_binding(example: ModuleType) -> N
         example.site()
 
 
-async def test_toy_mcp_round_trip(example: ModuleType) -> None:
+async def test_toy_mcp_verifies_a_fixed_internal_placement(example: ModuleType) -> None:
     folder = Path.cwd() / "toy-personal-vm"
     settings = folder / "personal.toml"
     settings.write_text("experimental_personal_vm = true\n", encoding="ascii")
@@ -64,28 +64,42 @@ async def test_toy_mcp_round_trip(example: ModuleType) -> None:
                 return result.structured_content
 
             current = await call("inspect")
+            assert {t.name for t in (await client.list_tools()).tools} == {
+                "cadence_personal_" + name
+                for name in ("inspect", "status", "result", "verify", "stop")
+            }
             verdicts = []
             layout = None
             for phase in ("place", "drc", "lvs", "repeat-drc", "repeat-lvs"):
                 assert current["phase"] == phase, current
                 op = str(uuid4())
-                action = "apply" if phase == "place" else "verify"
                 args = {"operation": op, "target": current["target"]}
-                if phase == "place":
+                if phase in ("place", "drc"):
+                    tool = (
+                        "cadence_personal_apply" if phase == "place" else "cadence_personal_verify"
+                    )
                     for key in ("command", "site", "path", "deck", "options"):
-                        rejected = await client.call_tool(
-                            "cadence_personal_apply", args | {key: "x"}
-                        )
+                        rejected = await client.call_tool(tool, args | {key: "x"})
                         assert rejected.is_error
-                    assert (await call("inspect"))["operations"] == []
-                await call(action, **args)
+                    assert await call("inspect") == current
+                if phase == "place":
+                    assert (await client.call_tool("cadence_personal_apply", args)).is_error
+                    assert await call("inspect") == current and current["operations"] == []
+                    campaign.submit(op, current["target"], "apply")
+                else:
+                    await call("verify", **args)
                 async with asyncio.timeout(15):
                     while (await call("status", operation=op))["status"] == "pending":
                         await asyncio.sleep(0.005)
                 reply = await call("result", operation=op)
                 assert reply["status"] == "complete", reply
-                assert (await call(action, **args))["status"] == "complete"
+                if phase == "place":
+                    assert (await client.call_tool("cadence_personal_apply", args)).is_error
+                    assert campaign.submit(op, current["target"], "apply")["status"] == "complete"
+                else:
+                    assert (await call("verify", **args))["status"] == "complete"
                 answer = reply["result"]
+                assert "proposal" not in answer
                 if phase == "place":
                     assert answer["observed"]["vias"]
                     layout = answer["layout_sha256"]

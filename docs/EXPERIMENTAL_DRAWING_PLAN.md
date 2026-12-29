@@ -4,12 +4,13 @@ An agent can submit the complete placement and routing of one registered cell
 over MCP. Each accepted drawing creates a fresh copy. The agent reads the
 observed geometry and verification findings to prepare the next revision.
 
-[Personal VM mode](PERSONAL_VM.md) is disabled by default. The ordinary bridge
-has its own tool list. In an enabled personal campaign, `cadence_personal_apply`
-uses automatic placement and repair. The personal server offers the three
-additional tools below only when the operator has registered `drawing` and the
-grant has `controls` set to `none`. The first placement fixes the choice of
-`apply` or `draw` for all repairs in that campaign.
+[Personal VM mode](PERSONAL_VM.md) is disabled by default. Drawing, DRC,
+LVS and reporting are experimental. The ordinary bridge has its own tool
+list. Drawing inputs, preview and submission require a validated site
+`drawing` and a grant with `controls` set to `none`. If the three drawing
+tools are absent, stop. Inspection can still return the `place` phase.
+Automatic DRC/LVS repair, wire current-capacity verification, parasitic
+extraction and post-layout simulation are unsupported in 2.3.0.
 
 ## Agent workflow
 
@@ -19,6 +20,7 @@ opaque `target` exactly. The operator chooses the destination for each revision.
 
 | Tool | Required arguments | Effect |
 | --- | --- | --- |
+| `cadence_personal_inspect` | None | Read the phase, current target, pending operation and limits |
 | `cadence_personal_drawing_inputs` | None | Read version, logical `spec`, and SHA-256 digests of the spec, source and rule pack |
 | `cadence_personal_preview` | `target`, `plan` | Check the plan locally and return the expanded inventory, metrics and digests |
 | `cadence_personal_draw` | `operation`, `target`, `plan` | Submit one complete plan for creation, save and independent reopen |
@@ -32,24 +34,33 @@ the existing status. A changed request with the same ID is refused. Poll a
 pending operation and inspect again after its result. An intent without a
 receipt after restart blocks further work until the operator reconciles it.
 
-1. In `place`, read the inputs and preview a complete plan. Preview consumes
-   no revision and starts no native job. It reports placement and symmetry
+1. In `place`, call `cadence_personal_drawing_inputs()` and prepare the complete
+   plan from the returned `spec`. Call `cadence_personal_preview(target, plan)`.
+   Preview consumes no revision and starts no native job. It reports placement and symmetry
    metrics, conductor union area, wire centerline length and, where applicable,
    clock separation. Check the expanded inventory and `plan_sha256`.
-2. Submit the plan with `draw`. Check `observed`, the revision, parent and
-   layout digest in the receipt. A successful save and reopen lead to `drc`.
-3. Use `verify` once per check. A clean DRC permits `lvs`. A match leads to
+2. For the first copy and every revision, call
+   `cadence_personal_draw(operation, target, plan)` with the complete reviewed
+   plan. Poll `cadence_personal_status(operation)`, then read
+   `cadence_personal_result(operation)`. Check `observed`, `plan_sha256`,
+   `revision`, `parent` and `layout_sha256` in the nested `result`. Inspect
+   again and require `drc` before starting verification.
+3. Call `cadence_personal_verify(operation, target)` once per check. Poll and
+   inspect after each result. A clean DRC permits `lvs`. A match leads to
    `repeat-drc` and then `repeat-lvs` on the same revision. Both repeats must
    pass with no outstanding mandatory failures to reach `complete`.
-4. In `repair`, use the reopened inventory, marker boxes, layers, rule names,
-   related object IDs and supported LVS findings to prepare a revised plan.
-   Preview and submit the entire plan again. Each repair gets a fresh copy,
-   retains its parent and starts again at DRC. A previously submitted inventory
-   digest is refused.
+4. When a check reports a violation, preserve the report and failed copy.
+   Review the violation type, layer, marker location and related objects
+   against the reopened inventory. For LVS, review named mismatches. A person
+   or agent decides what to change. The journal phase `repair` means the
+   campaign is waiting for that revised plan. Preview and submit it with the
+   same drawing tools, a fresh operation ID and the latest target. Reopen
+   independently and restart verification at DRC. The server rejects geometry
+   that repeats any earlier drawing, even if the plan digest changes.
 
-A repair must remove findings. For a DRC repair the new marker set must be a
-strict subset of the parent's. For an LVS repair DRC must stay clean and the
-new LVS findings must form a strict subset. New mandatory failures, a
+For a revised plan following DRC findings, the new marker set must be a
+strict subset of the parent's. After an LVS mismatch, DRC must stay clean
+and the new LVS findings must form a strict subset. New mandatory failures, a
 regression or a changed final check stop the campaign. The campaign also
 stops on a finding common to three successive reports of the same kind,
 three strictly increasing totals of that kind, exhausted budgets or uncertain
@@ -144,9 +155,9 @@ host checks only.
 
 Follow the [personal server setup and approval process](PERSONAL_VM.md).
 The user explicitly enables `experimental_personal_vm` for the approved
-campaign. Agree on the source cell and copy destinations together with
-`max_revisions`, `max_edits`, `max_checks`, `seconds`, `check_seconds` and
-`max_bytes`. Wall time starts at the first submission. Repeated checks use
+campaign. Agree on the source cell, copy destinations and all limits in the
+registration, including revisions, plan changes, checks, time and storage.
+Wall time starts at the first submission. Repeated checks use
 the check budget. Restarting the server preserves prior consumption.
 Keep the returned spec, native captures, registration and journals private.
 
@@ -161,7 +172,7 @@ Keep the returned spec, native captures, registration and journals private.
   zero-count clean DRC and matching LVS reports for that layout with the
   registered pack, deck and runset digests.
 * Freeze the grant, adapter and canonical site digest before enrollment.
-  The journal records the solver and drawing checker fingerprints. A changed
+  The journal records the drawing checker fingerprint. A changed
   registration or checker requires review and a fresh campaign. Every custom
   operation recompiles the bound plan. The adapter must enforce actual source
   and destination separation, exclusive creation, verified backups, resource
@@ -462,5 +473,5 @@ the inventory to 16,384 rows.
 The [synthetic campaign](../tests/unit/test_personal_draw_campaign.py) uses
 a simulated driver and report parser. The OA tests inspect generated programs
 on the host. Native execution, process-specific rules, file identity and
-physical verification require independent site qualification. Current
-capacity remains `UNVERIFIED`.
+physical verification require independent site qualification. The
+`UNVERIFIED` current-capacity field records the lack of a capacity check.
