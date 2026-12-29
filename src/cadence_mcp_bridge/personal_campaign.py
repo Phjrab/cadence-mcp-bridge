@@ -29,6 +29,7 @@ from cadence_mcp_bridge.personal_registration import (
     Grant,
     Refused,
     digest,
+    encode,
     read_local,
     require,
     reserve,
@@ -39,7 +40,7 @@ from cadence_mcp_bridge.personal_solver import accept, lvs_findings
 
 _FIXED_STEPS = ("place", "blind", "limit")
 # Preserve the journal phase name for a caller-supplied replacement drawing.
-_EDITS = (*_FIXED_STEPS, "repair")
+_EDITS = (*_FIXED_STEPS, "repair", "manual")
 _CHECKS = ("drc", "lvs", "repeat-drc", "repeat-lvs")
 
 
@@ -261,15 +262,159 @@ class Campaign:
                 require(sha(self.site) == self.grant.site_sha256, "site_changed")
                 candidate = personal_draw.compile_plan(self.site, cmd["drawing"])
                 personal_draw.check_novel(self.state, candidate)
-            state = deepcopy(self.state)
-            if state["start"] is None:
-                state["start"] = now().isoformat()
-            p = self.folder / f"{len(self.jobs) + 1:04d}.intent"
-            reserve(p, cmd)
-            self.pending = operation
-            self.jobs[operation] = dict(request=cmd, status="pending")
-            self.pool.submit(self._task, cmd, p, state)
-            return dict(operation=operation, status="pending")
+            return self._enqueue(cmd)
+
+    def _enqueue(self, cmd: Data) -> Data:
+        """Called under the campaign lock after validating a fresh request."""
+        operation = cmd["operation"]
+        state = deepcopy(self.state)
+        if state["start"] is None:
+            state["start"] = now().isoformat()
+        p = self.folder / f"{len(self.jobs) + 1:04d}.intent"
+        reserve(p, cmd)
+        self.pending = operation
+        self.jobs[operation] = dict(request=cmd, status="pending")
+        self.pool.submit(self._task, cmd, p, state)
+        return dict(operation=operation, status="pending")
+
+    def _reference_trial(self, s: Data) -> bool:
+        """Only the registered single-gap qualification can await manual selection."""
+        if not (
+            self.multi
+            and not self.can_draw
+            and not s.get("drawing")
+            and self.grant.controls == "metal_gap"
+            and (self.grant.max_revisions, self.grant.max_checks, self.grant.max_edits) == (3, 9, 1)
+            and (s["case"], s["checks"], s["edits"], s["accepted"]) == ("blind", 5, 0, 2)
+            and len(s["items"]) == 2
+        ):
+            return False
+        first, second = s["items"]
+        report = second["drc"]
+        clean, broken = first["plan"], second["plan"]
+        if not (
+            first.get("qualified") is True
+            and not first["flags"]
+            and (first["origin"], first["revision"], first["parent"]) == ("place", 1, None)
+            and (second["origin"], second["revision"], second["parent"]) == ("blind", 2, 1)
+            and report["complete"] is True
+            and report["verdict"] == "VIOLATIONS"
+            and type(report["total"]) is int
+            and report["total"] == len(report["markers"]) == 1
+            and report["unbound_pins"] == []
+            and semantic_markers(self.site, report)[0]["rule"] == "spacing"
+            and encode(dict(broken, wires=broken["wires"][:-1])) == encode(clean)
+        ):
+            return False
+        wire = broken["wires"][-1]
+        marker = report["markers"][0]
+        # The control extends upward to the gap. A marker elsewhere on the
+        # same conductor is insufficient. Inventory order can differ from plan order.
+        x0, _, x1, end = wire["box"]
+        left, bottom, right, top = marker["box"]
+        measured = personal_planes.state(self.site, broken)
+        return (
+            marker["layer"] == wire["layer"] == "Metal2"
+            and wire["id"] in marker["object_ids"]
+            and all(type(value) is int for value in marker["box"])
+            and left < right
+            and bottom < top
+            and max(x0, left) <= min(x1, right)
+            and bottom <= end <= top
+            and bool(measured.issues)
+            and all(
+                issue.kind == "spacing"
+                and issue.layer == wire["layer"]
+                and any(measured.metal[i].box == tuple(wire["box"]) for i in issue.indices)
+                for issue in measured.issues
+            )
+        )
+
+    def _check_reference(self, cmd: Data, s: Data) -> None:
+        require(
+            s["phase"] == "manual" and s["reason"] is None and self._reference_trial(s),
+            "reference_not_available",
+        )
+        self._time(s)
+        require(sha(self.site) == self.grant.site_sha256, "site_changed")
+        token = sha(self.enrolled)
+        require(
+            self.enrolled["scope"] == sha(self.grant.model_dump())
+            and sha(json.loads(read_local(self.folder / "enrollment.json"))) == token,
+            "reference_enrollment",
+        )
+        # Recheck both physical readbacks and the complete chain, including
+        # all four checks qualifying the baseline, before reserving a copy.
+        first, second = s["items"]
+        for item in (first, second):
+            path = self.folder / f"readback-{item['revision']}.json"
+            raw = json.loads(read_local(path, 32 << 20))
+            require(
+                sha(raw) == item["readback"]
+                and raw["readback_layout_sha256"] == item["layout"]
+                and personal_oa.observe(self.site, raw)
+                == item["observed"]
+                == personal_planes.inventory(item["plan"]),
+                "reference_readback",
+            )
+        for index, kind in enumerate(("oa", *_CHECKS, "oa", "drc"), 1):
+            path = self.folder / f"{index:04d}.intent"
+            request = json.loads(read_local(path))
+            receipt = json.loads(read_local(path.with_suffix(".receipt"), 64 << 20))
+            result = receipt["result"]
+            item = first if index <= 5 else second
+            require(
+                request["target"] == token
+                and request == receipt["request"]
+                and request["action"] == ("apply" if kind == "oa" else "verify")
+                and receipt["status"] == "complete"
+                and result["kind"] == kind
+                and result["revision"] == item["revision"]
+                and result["layout_sha256"] == item["layout"]
+                and sha(receipt) == sha(self.jobs.get(request["operation"])),
+                "reference_history",
+            )
+            if kind == "oa":
+                require(result["plan_sha256"] == sha(item["plan"]), "reference_history")
+            else:
+                report = result["report"]
+                require(report == item[kind] and report["complete"] is True, "reference_history")
+                if index <= 5:
+                    verdict = "CLEAN" if kind.endswith("drc") else "MATCH"
+                    require(
+                        report["total"] == 0 and report["verdict"] == verdict, "reference_check"
+                    )
+            token = sha(receipt)
+        require(token == cmd["target"] and sha(receipt["state"]) == sha(s), "reference_receipt")
+        require(
+            cmd["baseline_plan_sha256"] == sha(first["plan"])
+            and encode(cmd["plan"]) == encode(first["plan"])
+            and not self.audit(self.site, cmd["plan"]),
+            "reference_plan",
+        )
+
+    def submit_reference_redraw(
+        self, operation: str, target: str, plan: Data, baseline_plan_sha256: str
+    ) -> Data:
+        """Internal qualification only. Require an explicit full baseline and both pins."""
+        require(str(UUID(operation, version=4)) == operation, "operation_id")
+        require(type(plan) is dict, "reference_plan")
+        cmd = dict(
+            operation=operation,
+            target=_pin(target),
+            action="reference_redraw",
+            plan=deepcopy(plan),
+            baseline_plan_sha256=_pin(baseline_plan_sha256),
+        )
+        with self.guard:
+            if operation in self.jobs:
+                job = self.jobs[operation]
+                require(encode(cmd) == encode(job["request"]), "operation_conflict")
+                return dict(operation=operation, status=job["status"])
+            require(self.pending is None and self.token == target, "stale_or_pending")
+            require(len(self.jobs) == 7, "reference_not_available")
+            self._check_reference(cmd, self.state)
+            return self._enqueue(cmd)
 
     def _task(self, cmd: Data, p: Path, s: Data) -> None:
         key = cmd["operation"]
@@ -278,7 +423,7 @@ class Campaign:
                 self._stop(s, "operator_stop")
                 result: Data = {"stopped": True}
             else:
-                result = self._step(s, key, cmd.get("drawing"))
+                result = self._step(s, cmd)
             status = "complete"
         except Exception as exc:
             # Do not publish native stdout, paths or arbitrary exception text.
@@ -354,7 +499,9 @@ class Campaign:
     def _limit(self, s: Data) -> int:
         return 1 if s["case"] == "limit" else self.grant.max_edits
 
-    def _step(self, s: Data, key: str, plan: Data | None = None) -> Data:
+    def _step(self, s: Data, cmd: Data) -> Data:
+        key = cmd["operation"]
+        plan = cmd.get("drawing")
         self._time(s)
         require(
             sha(self.site) == self.grant.site_sha256
@@ -363,7 +510,19 @@ class Campaign:
         )
         phase = s["phase"]
         kind = "oa" if phase in _EDITS else phase
-        if plan is not None:
+        if cmd["action"] == "reference_redraw":
+            self._check_reference(cmd, s)
+            item = dict(
+                revision=3,
+                parent=2,
+                case=s["case"],
+                origin="manual",
+                flags=[],
+                plan=deepcopy(cmd["plan"]),
+            )
+            s["items"].append(item)
+            s["edits"] += 1
+        elif plan is not None:
             require(kind == "oa" and self.can_draw, "draw_not_available")
             s["drawing"] = True
             item = personal_draw.prepare(self.site, s, plan, self.grant)
@@ -655,7 +814,9 @@ class Campaign:
                 if recent[0]["total"] < recent[1]["total"] < recent[2]["total"]:
                     self._stop(s, "increasing")
                     return
-            if not s.get("drawing"):
+            if kind == "drc" and self._reference_trial(s):
+                s["phase"] = "manual"
+            elif not s.get("drawing"):
                 self._stop(s, "verification_findings")
             elif s["edits"] >= self._limit(s):
                 self._stop(s, "edit_limit")

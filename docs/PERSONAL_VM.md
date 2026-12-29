@@ -152,6 +152,11 @@ agent to supply a complete revised plan. Review the report, preview the
 changes and call the same draw tool for a fresh copy. Restart checks at DRC.
 If the campaign stopped, retain the evidence and respect the stop reason.
 
+`accepted_revision` identifies the working revision. It can point to a copy
+with findings. Check the mandatory placement results and the completed DRC
+and LVS reports for the same saved layout, including both repeated checks.
+A revision number on its own gives no verification verdict.
+
 ## Background on registered geometry and reports
 
 The following planner details describe existing adapter data and report
