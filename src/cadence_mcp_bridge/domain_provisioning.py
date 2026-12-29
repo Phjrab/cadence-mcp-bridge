@@ -26,6 +26,15 @@ SOURCES = {
 }
 
 
+class FreshPlanRejected(ValueError):
+    """Closed setup diagnostics for a rejected read-only fresh plan."""
+
+    def __init__(self, reason: str, action: str) -> None:
+        self.reason = reason
+        self.action = action
+        super().__init__(reason)
+
+
 def _canonical(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
         "ascii"
@@ -301,6 +310,18 @@ def _transport(
     status, stdout, stderr = run_fixed(
         argv, payload, OpenSshBackend._ssh_environment(), timeout=60, limit=262144
     )
+    if action == "plan-fresh" and status == 1 and not stdout:
+        if stderr == b"SETUP_HISTORY_UNREADABLE\n":
+            raise FreshPlanRejected(
+                "setup_history_unreadable",
+                "Ask the VM owner to review unreadable home or mount directories. "
+                "Do not skip the history scan or change recovery directory permissions.",
+            )
+        if stderr == b"SETUP_FRESH_ROOT_MUST_BE_ABSENT\n":
+            raise FreshPlanRejected(
+                "setup_fresh_root_must_be_absent",
+                "Preserve managed_root. Review existing or interrupted domain setup.",
+            )
     if status or stderr:
         raise ValueError("existing_domain_inventory_rejected")
     _closed_document(stdout)

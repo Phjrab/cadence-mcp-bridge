@@ -35,8 +35,9 @@ journals or runs a simulation. Local setup does not grant execution authority.
    ```
 
 3. Select existing private host directories for resource state and journal
-   parents. Supply the actual runner hash and authority/ledger references, then
-   export a new runtime file:
+   parents. For an initial context without native bindings, use the verified
+   `runner bundle` output's `runner_sha256` and the actual authority and ledger
+   references. Export a new runtime file:
 
    ```text
    python -m cadence_mcp_bridge operator-setup export-runtime --profile ENV --design-registry DESIGNS --pdk-registry PDKS --resource-state-root STATE_DIRECTORY --context CONTEXT_ID --runner-sha256 RUNNER_SHA256 --authority-ref AUTHORITY_REF --ledger-ref LEDGER_REF --journal ANALYSIS_JOURNAL --sweep-journal SWEEP_JOURNAL --output NEW_RUNTIME
@@ -49,8 +50,12 @@ journals or runs a simulation. Local setup does not grant execution authority.
    `--native-provider-binding`, `--native-provider-sha256`, `--operator-grant`
    and `--operator-grant-sha256`. Optional specification bindings require both
    `--native-specifications` and `--native-specifications-sha256`. Use reviewed
-   existing files and hashes; recording them does not authenticate their live
-   installation or grant usable scope.
+   existing files and hashes. For a native context, use the `manifest_sha256`
+   from `native-runtime bundle` for `--runner-sha256`, the provider's
+   `runtime_manifest_sha256` and the grant's `runner_sha256`. The provider and
+   grant file digests still hash their respective files. Preserve earlier grants.
+   Have the operator confirm any replacement against remaining authority.
+   Local checks compare documents without authenticating a live installation.
 4. Run `operator-setup check --settings NEW_RUNTIME --context CONTEXT_ID`.
    Do not mix this input form with the three individual contract arguments.
 5. Follow the explicit trust, domain, registration, native activation/preflight
@@ -64,7 +69,10 @@ journals or runs a simulation. Local setup does not grant execution authority.
 
    `mcp-json` and `claude-desktop` export formats are also available. A format
    does not qualify that actual app. Review/install the fragment, restart the MCP
-   connection, then run one approved job and query its result with the existing
+   connection and relaunch the client if the tool list stays stale. Leave
+   `CADENCE_MCP_REMOTE_ROOT` as exported. In this version it pins a legacy
+   compatibility default. Operator transport uses the selected environment's
+   `managed_root`. Then run one approved job and query its result with the existing
    tools. Reuse its UUID and plan after response loss/restart and confirm no extra
    execution or reservation.
 
@@ -94,7 +102,11 @@ cannot supply shell, SKILL or OCEAN text.
 
 Register your own SSH alias, known host key, ordinary guest account and private
 workspace. Keep host-key checking on and credentials in your SSH agent/config.
-Choose your private managed root and approved resource limits in environment.json.
+If an older SSH server cannot negotiate a compatible signature, ask the VM owner
+to review supported keys and algorithms for that alias. Preserve host identity
+verification and avoid global downgrades.
+In environment.json set `managed_root` to exactly `<workspace_root>/.cadence_mcp`.
+Neither it nor any `protected_roots` entry may contain or equal the other.
 Set both `job_root` and `result_root` to `<managed_root>/native-mcp-v1-jobs`.
 This fixed derived directory is shared by the coordinator, confirmation and storage
 inventory; other job/result locations are rejected during new-domain setup.
@@ -134,7 +146,29 @@ of the host journal; changing a local journal cannot reset remote accounting.
 
 ## Trust, installation and resource domain
 
-Run the read-only runner trust/preflight path for your observed environment.
+Start with read-only `runner trust` and review available space on the workspace
+filesystem. Both configured floors apply, at least 2 GiB and 10% free. Ask the
+VM owner to provision capacity if needed. Preserve all previous results.
+
+* **Fresh installation only.** Select an existing workspace under the ordinary
+  account's home. Leave `managed_root` absent. Use `domain export-setup-helper-bundle`,
+  `domain stage-setup-helper` and `domain plan-fresh` with the matching helper hash.
+  Planning checks for prior history under the home directory. If a mount includes
+  an unreadable directory such as `lost+found`, stop and ask the VM owner to
+  review the mount layout. Keep recovery directory ownership and modes intact.
+  Never exclude an unreadable directory to bypass this check. Only after a clean
+  plan and explicit approval, run `domain apply-fresh`. Keep the identity-manifest
+  hash and the resulting `<managed_root>/run.lock`.
+* **Existing or interrupted installation.** Preserve the actual lock, ledger,
+  identity, policy versions, reservations and journals. Review prior receipts.
+  For an existing installation, review `domain plan-existing` and the applicable
+  `domain register-existing` or `domain apply-existing` procedure.
+  Never delete an existing root or initialize a new budget to recover.
+
+The repair helper opens the existing domain lock before changing permissions.
+If it is absent, stop and review domain setup. Never create a substitute lock.
+Treat any earlier `system_error` as potentially partial and preserve its evidence.
+
 `runner repair-plan --profile ENV --output NEW_PLAN` enumerates exact code
 paths, symlinks, metadata, contents and proposed shared-write-bit removals.
 `runner export-repair-helper --output NEW_HELPER` exports the fixed helper.
@@ -173,15 +207,6 @@ runner. Each accepts only package-bound assets and expected hashes. Old runtime
 versions, legacy launcher and pointers are retained. Stage/update is never an
 import side effect. Follow command output and help for exact plan/installer paths.
 
-Fresh install: `domain export-setup-helper-bundle`, `domain stage-setup-helper`,
-`domain plan-fresh` then explicitly authorized `domain apply-fresh` create an
-empty domain only when no prior ledger/history exists. Record the resulting
-identity-manifest hash. Existing install: use `domain plan-existing` and
-`domain register-existing`/`domain apply-existing` to preserve the actual ledger,
-locks, identity and journals. A fresh domain is not a remedy for quota exhaustion.
-Keep the old policy versions, failure evidence and reservations. No refunds,
-deletions, reset or quota increase are part of ordinary installation.
-
 ## Enroll your circuit and automatic reader
 
 Save an ADE L state for each intended analysis. Export its baseline Spectre input
@@ -191,6 +216,13 @@ supports saved DC operating point, typed AC start/stop/points-per-decade and typ
 TRAN stop/max-step. Hidden extra analyses, expressions in explicit parameters,
 unregistered includes and unsupported static statements fail closed. A baseline
 netlist is input evidence; it is not a successful simulation.
+
+Keep `source_cell` and `source_state` inside `workspace_root`, outside
+`managed_root` and every protected root. Use canonical absolute model include
+paths without `..` components and match the registered sections. For DC operating
+point registration, save a separate state with sweeps disabled. Express registered
+variables as decimal numbers in the declared units without SI suffixes. Re-export
+the baseline from that working copy and check it against the intended analysis.
 
 `native-registration schema` defines the observation request: an explicit
 OperationRequest with all registered values/units and result reservation, source
@@ -230,7 +262,9 @@ do not overwrite historical evidence.
 
 `native-runtime bundle --settings RUNTIME --context ID --registration REGISTRATION
 --output NEW_BUNDLE` prepares an immutable local bundle and reports its manifest
-hash. Follow the output's native provider binding for your runtime context.
+hash. Use this native `manifest_sha256` for the new context's `--runner-sha256`
+and for the grant's `runner_sha256` before confirmation. Retain the previous
+settings and check the new context with `operator-setup check`.
 `native-runtime stage --bundle BUNDLE --expected-manifest-sha256 SHA
 --operator-authority EXPLICIT_OWNER_RECORD` installs the fixed assets as the
 ordinary user. `operator-authority export-helper`, `stage`, `confirm` bind your

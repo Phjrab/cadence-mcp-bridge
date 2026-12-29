@@ -130,21 +130,23 @@ for its required inputs. The exported templates contain fictional values.
    `export-runtime` and `check --settings RUNTIME --context ID`. Set job and result roots to
    `<managed_root>/native-mcp-v1-jobs`. Never import another operator's credentials, UUIDs,
    policy, grant or journal.
-3. **Check the VM.** Run the read-only environment and trust checks. If a correction is needed,
-   export the fixed repair helper and its exact plan; the VM owner applies only the necessary
-   metadata changes through normal administrator access, and you recheck as the ordinary
-   account.
-4. **Choose the history.** Either initialize a genuinely new domain or register the existing
-   one. Keep the actual counter, shared lock, identity, history and results; a different host
-   journal cannot reset remote consumption.
+3. **Check prerequisites.** Review free space and run read-only `runner trust`. Set
+   `managed_root` to `<workspace_root>/.cadence_mcp`, disjoint from `protected_roots`.
+   Leave it absent for fresh planning. Defer permission changes and installed preflight.
+4. **Establish the domain before repair.** For a verified empty installation, run
+   `domain plan-fresh` and obtain explicit approval for `domain apply-fresh`. This creates
+   `<managed_root>/run.lock`. For an existing domain preserve its actual lock, counter,
+   identity, journals and results. Only then apply any owner-approved exact repair plan
+   with the fixed helper and recheck trust as the ordinary account.
 5. **Register a circuit.** Use `native-registration observe` and `assemble` on your source
    schematic and saved ADE L state, with protected source/model baselines and registered result
    signals. The collector is read-only; execution uses owned work copies.
 6. **Activate.** Export and stage the immutable native bundle, confirm a bounded operator grant,
-   activate, run preflight and bind the exact hashes to your context. A valid configuration or
-   plan alone does not authorize execution.
+   activate and run preflight. For native bindings use the native bundle's `manifest_sha256`
+   for both `--runner-sha256` and the grant's `runner_sha256`. Check the new settings locally.
 7. **Connect the client.** Run `operator-setup export-client` and add its `serve-operator`
-   fragment to your MCP client. Exports never overwrite an existing file or create journals.
+   fragment to your MCP client. Restart the server connection or relaunch the client if it
+   keeps the old process. Exports never overwrite an existing file or create journals.
 
 See the [step-by-step setup guide](docs/POST_01_OPERATOR_SETUP.md) for required inputs,
 retained state and error recovery, and the [Codex setup](docs/CODEX_DESKTOP.md) for the client

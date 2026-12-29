@@ -69,6 +69,33 @@ def receipt(request):
     )
 
 
+@pytest.mark.parametrize("field", ["source_cell", "source_state"])
+@pytest.mark.parametrize("scope", ["outside", "managed", "protected"])
+def test_source_scope_is_checked_before_transport(
+    enrollment, monkeypatch, field, scope, tmp_path, capsys,
+):
+    context, request, _ = enrollment
+    paths = context.contracts.environment.paths
+    base = {"outside": paths.workspace_root + "-other", "managed": paths.managed_root,
+            "protected": paths.protected_roots[0]}[scope]
+    data = request.model_dump(mode="json")
+    data[field] = base + "/hidden"
+    path = tmp_path / "request.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    output = tmp_path / "output.json"
+    transport = Mock(side_effect=AssertionError("unexpected transport"))
+    monkeypatch.setattr("cadence_mcp_bridge.native_registration.run_fixed", transport)
+    monkeypatch.setattr("cadence_mcp_bridge.runtime_context.load_runtime", lambda _: (context,))
+    assert main(["native-registration", "observe", "--settings", str(tmp_path / "settings"),
+                 "--context", context.binding.context_id, "--request", str(path),
+                 "--output", str(output)]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["reason"] == "registration_" + field + "_scope"
+    assert "hidden" not in json.dumps(result)
+    assert not output.exists()
+    transport.assert_not_called()
+
+
 def test_baseline_partition_and_registration_no_authority(enrollment, monkeypatch):
     context, request, baseline = enrollment
     remote, ade, sha = prepared(context, request)
@@ -91,12 +118,19 @@ def test_baseline_partition_and_registration_no_authority(enrollment, monkeypatc
     assert "StrictHostKeyChecking=no" not in str(argv)
 
 
-@pytest.mark.parametrize("change", ["parameters", "dc_sweep", "extra_analysis", "unsafe_static"])
+@pytest.mark.parametrize(
+    "change", ["parameters", "si_suffix", "relative_include", "dc_sweep", "extra_analysis",
+               "unsafe_static"],
+)
 def test_baseline_mismatch_never_contacts_vm(enrollment, monkeypatch, change):
     context, request, baseline = enrollment
     text = baseline.read_text(encoding="ascii")
     if change == "parameters":
         text = text.replace("ExampleBiasN=1", "ExampleBiasN=2")
+    elif change == "si_suffix":
+        text = text.replace("ExampleBiasN=1", "ExampleBiasN=1000m")
+    elif change == "relative_include":
+        text += 'include "../synthetic.model" section=demo\n'
     elif change == "dc_sweep":
         text = text.replace('write="spectre.dc"', "param=ExampleBiasN start=0 stop=1")
     elif change == "extra_analysis":

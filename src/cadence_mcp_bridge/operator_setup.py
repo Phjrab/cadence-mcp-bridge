@@ -49,6 +49,27 @@ _GUIDANCE = {
         "Check local file access and disk space. Preserve any partial output; do not overwrite it."
     ),
     "local_path_invalid": "Use ordinary operator-owned paths without links or control characters.",
+    "environment_managed_root_mismatch": "Set managed_root to <workspace_root>/.cadence_mcp.",
+    "environment_protected_roots_overlap": (
+        "Keep managed_root and protected_roots disjoint in both directions."
+    ),
+    "environment_writable_root_invalid": (
+        "Place both job_root and result_root strictly below managed_root."
+    ),
+    "native_provider_document_invalid": (
+        "Check the native provider binding file, schema and native_provider_sha256."
+    ),
+    "native_grant_document_invalid": (
+        "Check the operator grant file, schema and operator_grant_sha256."
+    ),
+    "native_provider_runtime_binding_mismatch": (
+        "Match --runner-sha256 to the reviewed native-runtime bundle manifest_sha256 "
+        "and provider runtime_manifest_sha256."
+    ),
+    "native_grant_runner_mismatch": (
+        "Use a confirmed grant whose runner_sha256 matches the native runtime manifest. "
+        "Preserve prior grants and consumption."
+    ),
     "onboarding_contract_invalid": (
         "Validate each input with environment validate, design validate and pdk validate. "
         "Their schema commands describe the accepted fields."
@@ -145,7 +166,6 @@ def add_setup_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
 
 
 def setup_guide(mode: str) -> dict[str, object]:
-    domain = "plan-fresh" if mode == "fresh" else "register-existing"
     steps = (
         (
             "install",
@@ -164,18 +184,26 @@ def setup_guide(mode: str) -> dict[str, object]:
         ),
         (
             "environment",
-            "Run explicit read-only VM qualification and executable trust checks.",
-            (("verify",), ("runner", "trust"), ("runner", "repair-plan")),
+            "Review VM space and trust as the ordinary account. Defer repair and preflight.",
+            (("verify",), ("runner", "trust")),
         ),
         (
             "domain",
             (
-                "Fresh provisioning needs evidence of no remote history; fresh mode is not proof."
+                "Require absent managed_root and no remote history. Review the fresh plan "
+                "before explicitly authorized initialization creates run.lock."
                 if mode == "fresh"
                 else "Reuse settings and actual ledger/locks/journals. Never run apply-fresh "
                 "to recover an existing VM. Register retained identity; review migration if needed."
             ),
-            (("domain", domain),),
+            (("domain", "plan-fresh"), ("domain", "apply-fresh"))
+            if mode == "fresh" else (("domain", "register-existing"),),
+        ),
+        (
+            "repair",
+            "Only with the existing domain run.lock and owner approval of the exact plan, "
+            "apply any required repair. Recheck trust and preflight as the ordinary account.",
+            (("runner", "repair-plan"), ("runner", "export-repair-helper"), ("runner", "trust")),
         ),
         (
             "registration",
@@ -185,7 +213,8 @@ def setup_guide(mode: str) -> dict[str, object]:
         (
             "activation",
             "Follow the starter guide for bundle, stage, operator authority, activation "
-            "and preflight. Local settings do not authenticate native files or create a grant.",
+            "and preflight. Match context and grant runner_sha256 to the native bundle "
+            "manifest_sha256. Export new settings and check the selected context.",
             (
                 ("native-runtime", "bundle"),
                 ("native-runtime", "stage"),
@@ -257,6 +286,32 @@ def _select(settings: Path, identity: str) -> ExecutionContext:
     return context
 
 
+def _check_native_runner(binding: ContextBinding) -> None:
+    """Check selected local documents only. Do not construct a service or verify live authority."""
+    if binding.native_provider_binding is None:
+        return
+    from cadence_mcp_bridge.authenticated_provider import NativeProviderBinding
+    from cadence_mcp_bridge.operator_operations import bounded_document, load_grant
+
+    try:
+        raw = bounded_document(binding.native_provider_binding)
+        if hashlib.sha256(raw).hexdigest() != binding.native_provider_sha256:
+            raise ValueError
+        provider = NativeProviderBinding.model_validate_json(raw)
+    except (OSError, ValueError, RecursionError):
+        raise OnboardingRejected("native_provider_document_invalid") from None
+    if provider.runtime_manifest_sha256 != binding.runner_sha256:
+        raise OnboardingRejected("native_provider_runtime_binding_mismatch")
+    if binding.operator_grant is None or binding.operator_grant_sha256 is None:
+        raise OnboardingRejected("native_grant_document_invalid")
+    try:
+        grant, _ = load_grant(binding.operator_grant, binding.operator_grant_sha256)
+    except (OSError, ValueError, RecursionError):
+        raise OnboardingRejected("native_grant_document_invalid") from None
+    if grant.runner_sha256 != binding.runner_sha256:
+        raise OnboardingRejected("native_grant_runner_mismatch")
+
+
 def _context_report(context: ExecutionContext) -> dict[str, object]:
     return {
         "context_id": context.binding.context_id,
@@ -279,9 +334,11 @@ def _check(arguments: argparse.Namespace) -> dict[str, object]:
             "notices": _notices(snapshot),
         }
     if not any(paths) and arguments.settings is not None and arguments.context is not None:
+        selected = _select(arguments.settings, arguments.context)
+        _check_native_runner(selected.binding)
         return {
             "status": "LOCAL_CONTEXT_VALID",
-            **_context_report(_select(arguments.settings, arguments.context)),
+            **_context_report(selected),
         }
     raise OnboardingRejected("setup_inputs_required")
 
@@ -357,6 +414,7 @@ def _bind_design_library(arguments: argparse.Namespace) -> dict[str, object]:
 def _write_runtime(output: Path, data: bytes, identity: str) -> dict[str, object]:
     contexts = validate_runtime_document(output, data)
     selected = next(c for c in contexts if c.binding.context_id == identity)
+    _check_native_runner(selected.binding)
     if not output.parent.is_dir():
         raise OnboardingRejected("setup_output_parent_required")
     # Exactly one explicit local output. Existing/partial files are never removed or replaced.
