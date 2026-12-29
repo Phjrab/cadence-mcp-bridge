@@ -11,7 +11,7 @@ the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
-| **2.3.0** | Unpublished release candidate. See the qualification record for tested environments. | [Candidate installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
+| **2.3.0** | [Release assets and checksums](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0). See the qualification record for tested environments. | [Installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
 | **2.2.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0). Use its own assets. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
@@ -37,7 +37,7 @@ the status of a submitted job after a lost response.
 There is no unlimited search, automatic optimization, generic shell, SSH command tool,
 unrestricted OA/PSF access or license bypass.
 
-## What changes in the 2.3.0 candidate
+## What changes in 2.3.0
 
 - **Operator setup.** Bind a workspace and design library locally. Check the
   provider and grant against the registered runtime manifest before starting
@@ -101,15 +101,12 @@ software entitlement is required.
 
 ## Install on Windows
 
-Use Python 3.12 and the Windows OpenSSH Client. For the published version,
-download the [2.2.0 release assets](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0)
-and follow the [2.2.0 manifest and installation steps](docs/releases/2.2.0/INSTALL.md).
-Keep the matching wheel, dependency lock and verified manifest together.
-
-For a local **2.3.0 candidate** evaluation, use the
-[isolated installation instructions](docs/releases/2.3.0/INSTALL.md) with
-independently verified candidate files. Keep your current environment available
-for rollback. No candidate download or public release is assumed.
+Use Python 3.12 and the Windows OpenSSH Client. Download the
+[2.3.0 release assets](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0)
+and follow the [manifest and installation steps](docs/releases/2.3.0/INSTALL.md).
+Verify the manifest digest and all eight entries before installing in a
+separate environment. Keep your previous interpreter, matching wheel,
+dependency lock, settings and journals available for rollback.
 
 The starter export contains a setup guide and fictional environment, design and PDK
 templates. It needs no developer checkout, private journal or past job. Keep your settings and
@@ -118,7 +115,7 @@ repair permissions or run EDA tools.
 
 ## First setup
 
-For the 2.3.0 candidate, see [workspace and library setup](docs/INSTALL.md)
+For 2.3.0, see [workspace and library setup](docs/INSTALL.md)
 for `<VM_WORK_ROOT>` and `<DESIGN_LIBRARY>`, including how to migrate an
 existing configuration while preserving its journals.
 

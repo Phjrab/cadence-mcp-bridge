@@ -1,11 +1,11 @@
 # Packaging and Release
 
-## 2.3.0 candidate preparation
+## 2.3.0 release bundle
 
-The package version is 2.3.0. Publication and installed field qualification
-are pending. Use the [change summary](releases/2.3.0/RELEASE_NOTES.md),
+See the [2.3.0 release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0)
+for assets and checksums. Read the [change summary](releases/2.3.0/RELEASE_NOTES.md),
 [installation and rollback](releases/2.3.0/INSTALL.md) and
-[qualification checklist](releases/2.3.0/QUALIFICATION.md). Keep the
+[qualification record](releases/2.3.0/QUALIFICATION.md). Keep the
 published 2.2.0 artifacts and their original records intact.
 
 Verify the exact wheel, source archive, dependency lock, inventory, three

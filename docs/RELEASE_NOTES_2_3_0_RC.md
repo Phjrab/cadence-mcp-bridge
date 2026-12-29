@@ -1,6 +1,6 @@
-# 2.3.0 release candidate notes
+# 2.3.0 release notes
 
-**Unpublished candidate. Experimental personal VM mode is disabled by default.**
+**Experimental personal VM mode is disabled by default.**
 
 See [changes since 2.2.0](releases/2.3.0/RELEASE_NOTES.md),
 [installation and rollback](releases/2.3.0/INSTALL.md) and
@@ -13,7 +13,7 @@ a registered site adapter.
 
 Earlier trials covered particular layouts, installations and report formats.
 Their original records retain that scope. They do not qualify the installed
-2.3.0 candidate or extend its supported features.
+2.3.0 wheel or extend its supported features.
 
 ## Registered workflow
 
@@ -43,6 +43,5 @@ and verify the ordinary CLI, tool schemas and retained state. Keep all campaign
 records. The [transition check](../scripts/verify-version-transition.py)
 exercises upgrade, rollback and reinstallation with synthetic state.
 
-This is a candidate for review. Release requires review of the installed
-trial record, compatibility checks, outstanding qualification gaps and
-explicit final approval.
+Get the [release bundle and checksum manifest](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0).
+Check the qualification record for the limits of the tested setup.

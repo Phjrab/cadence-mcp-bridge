@@ -1,8 +1,8 @@
-# Install, upgrade or roll back the 2.3.0 candidate
+# Install, upgrade or roll back 2.3.0
 
-**Unpublished candidate.** Use this only with a reviewed 2.3.0 bundle.
-For normal installation, use the [published 2.2.0 release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0)
-and its own instructions. Do not mix files from different builds.
+Download the [2.3.0 release bundle](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0).
+Use the manifest digest in the release description and the files from
+that release. Do not mix files from different builds.
 
 In a downloaded bundle, the guides are `INSTALL-2.3.0.md`,
 `RELEASE_NOTES-2.3.0.md` and `QUALIFICATION-2.3.0.md`. Relative links
@@ -12,10 +12,10 @@ guides, open `docs/POST_01_OPERATOR_SETUP.md`, `docs/INSTALL.md` and
 installation guide records its pre-publication review. Use the
 published 2.2.0 assets and their own checksums for rollback.
 
-## Check the candidate files
+## Check the release files
 
 Use Windows PowerShell with Python 3.12 and the Windows OpenSSH Client.
-Start in a private directory containing one candidate bundle. Get the
+Start in a private directory containing one release bundle. Get the
 approved SHA-256 of the manifest independently. If that digest or any
 required file is missing, stop. A locally computed digest alone cannot
 authenticate a download.
@@ -90,7 +90,7 @@ creates the lock needed for subsequent approved permission repair.
    changed settings and client fragment to fresh files. Keep the same
    resource domain. Never initialize a second budget.
 3. Check the provider and grant against the runtime manifest before
-   connecting. Point the client at the candidate interpreter and its
+   connecting. Point the client at the 2.3.0 interpreter and its
    reviewed `serve-operator` fragment. Reconnect, inspect the available
    tools and query a retained result before considering a new job.
 
@@ -111,7 +111,7 @@ originating version. Keep failed and uncertain attempts, active locks and
 all accounting. Disable the experimental profile and disconnect its client.
 Restore the original 2.2.0 interpreter and its matching client fragment and
 settings. If necessary, rebuild that environment from the verified 2.2.0
-wheel and lock in a new directory. Do not pass candidate-only settings to
+wheel and lock in a new directory. Do not pass 2.3.0-only settings to
 the older server. Check `--version`, `doctor`, tool declarations and retained
 lookups after reconnecting. Host rollback leaves remote state intact.
 To return to 2.3.0, repeat the existing-domain checks above.

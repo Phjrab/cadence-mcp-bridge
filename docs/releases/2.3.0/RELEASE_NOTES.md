@@ -1,6 +1,7 @@
-# 2.3.0 candidate release notes
+# 2.3.0 release notes
 
-**Unpublished.** The published baseline is 2.2.0. Read the
+[Download 2.3.0](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0).
+When upgrading from 2.2.0, read the
 [installation and rollback guide](INSTALL.md) and
 [qualification limits](QUALIFICATION.md) before changing clients.
 

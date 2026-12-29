@@ -1,6 +1,6 @@
-# Operator location setup for the 2.3.0 candidate
+# Operator location setup for 2.3.0
 
-Start with the [candidate installation and rollback guide](releases/2.3.0/INSTALL.md).
+Start with the [installation and rollback guide](releases/2.3.0/INSTALL.md).
 The separate [experimental personal VM profile](PERSONAL_VM.md) is off by default.
 
 Use this guide with a build that lists `bind-design-library` in
@@ -58,7 +58,7 @@ Use these checks before changing any installation.
    Preserve the original. Register a separate owned copy and compatible
    saved state when needed. Do not rewrite an existing baseline to pass a check.
 
-The candidate adds local checks and setup guidance. Local validation cannot
+Version 2.3.0 adds local checks and setup guidance. Local validation cannot
 establish current permissions, available storage, active authority or the
 compatibility of a particular client and native installation. Follow the
 [operator setup sequence](POST_01_OPERATOR_SETUP.md) for those separate steps.

@@ -1,6 +1,6 @@
-# 2.3.0 candidate qualification
+# 2.3.0 qualification
 
-**Unpublished.** This record covers a Windows host and one operator's Linux
+This record covers a Windows host and one operator's Linux
 VM. It identifies which parts of the candidate were exercised and which
 parts require a site installation. It does not certify another installation.
 
@@ -17,6 +17,11 @@ layout under `docs/releases/2.3.0/` at the reviewed commit.
   restoration of the candidate passed. The comparisons covered the 93
   default declarations, legacy settings and synthetic journal replay.
   Existing installations stayed in place.
+- A local MCP client connected to an isolated 2.3.0 installation over
+  stdio, listed the tools, closed the connection and reconnected. Both
+  sessions returned the same 93 declarations. The six existing layout
+  declarations require a configured development context. Experimental
+  personal VM tools and automatic repair tools were absent.
 - Operator setup and synthetic export tests cover a fresh profile and
   compatible existing contexts. See the [setup review](SUPERSESSION.md)
   for issue #214 and the boundaries of those checks.
@@ -67,7 +72,8 @@ format or configuration.
 
 Automatic DRC/LVS repair, wire current-capacity verification, parasitic
 extraction, post-layout simulation and other processes are unsupported.
-Clean reports do not establish fabrication sign-off. Complete client
-lifecycle checks, independent review of the final manifest and payloads,
-and explicit publication approval remain separate release steps.
+Clean reports do not establish fabrication sign-off. The local stdio test
+does not qualify a specific desktop application's restart behavior.
+The [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0)
+identifies the release commit, manifest and downloadable files.
 Keep site evidence and process inputs private.

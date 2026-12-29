@@ -19,7 +19,7 @@ via errors, opens and spacing violations), wire current-capacity verification,
 parasitic extraction (PEX) and post-layout simulation. Earlier trials and
 planning documents do not extend this support boundary.
 
-The [candidate qualification record](releases/2.3.0/QUALIFICATION.md)
+The [2.3.0 qualification record](releases/2.3.0/QUALIFICATION.md)
 describes a Linux VM with a locally registered Cadence generic CMOS
 teaching process. The site supplied the adapter, technology bindings and
 verification rules. Other processes are unsupported in this release.

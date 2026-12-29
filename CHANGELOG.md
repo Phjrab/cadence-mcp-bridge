@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0 candidate (unpublished)
+## [2.3.0](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0)
 
 - Operator setup checks workspace and library selection before client export.
 - Experimental drawing, DRC, LVS and reporting are off by default. With an
@@ -10,5 +10,5 @@
   extraction (PEX) and post-layout simulation are unsupported. This includes
   automatic correction of shorts, via errors, opens and spacing violations.
 
-See the [candidate changes](docs/releases/2.3.0/RELEASE_NOTES.md) and
+See the [release notes](docs/releases/2.3.0/RELEASE_NOTES.md) and
 [qualification record](docs/releases/2.3.0/QUALIFICATION.md).
