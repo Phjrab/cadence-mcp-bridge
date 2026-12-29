@@ -294,7 +294,18 @@ def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data, masks: l
         if x % spec["grid"] or y % spec["grid"] or max(abs(x), abs(y)) > _LIMIT:
             continue
         registered = rule.get("enclosures", [])
-        if len(registered) != len(masks) or any(
+        if len(registered) != len(masks):
+            continue
+        # Only for alias detection, align the two distinct mask layers of a
+        # competing template. Keep the selected template and observed rows ordered.
+        if (
+            dedicated
+            and board.substrate != (cut["net"], key)
+            and len(masks) == 2
+            and registered[0]["layer"] != masks[0]["layer"]
+        ):
+            registered = registered[::-1]
+        if any(
             (r["layer"], r["net"]) != (m["layer"], m["net"])
             for r, m in zip(registered, masks, strict=True)
         ):

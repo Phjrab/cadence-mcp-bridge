@@ -263,6 +263,33 @@ def test_expansion_binds_the_template_name_and_wiring_checks_for_aliases() -> No
         check_wiring(spec, inventory)
 
 
+def test_reordered_masks_do_not_make_a_distinct_dedicated_template() -> None:
+    spec, plan = _sample()
+    stack = spec["vias"]["Body"]
+    stack["enclosures"][0]["space"] = 3
+    alias = deepcopy(stack)
+    alias["enclosures"].reverse()
+    spec["vias"]["Alias"] = alias
+    with pytest.raises(Refused, match="draw_substrate_template"):
+        _check(spec, plan)
+
+    # A different footprint on one mask is physically distinct.
+    alias["enclosures"][0]["box"][0] -= 1
+    assert _check(spec, plan)["vias"] == 1
+
+
+def test_dedicated_inventory_preserves_mask_order_and_ids() -> None:
+    spec, plan = _sample()
+    inventory = expand_plan(spec, plan)
+    rows = inventory["rectangles"]
+    rows[-2], rows[-1] = rows[-1], rows[-2]
+    with pytest.raises(Refused, match="draw_mask_binding"):
+        check_wiring(spec, inventory)
+    rows[-2]["id"], rows[-1]["id"] = rows[-1]["id"], rows[-2]["id"]
+    with pytest.raises(Refused, match="draw_via_template"):
+        check_wiring(spec, inventory)
+
+
 def test_single_mask_contact_needs_full_upper_landing_coverage() -> None:
     spec, plan = _sample()
     spec["vias"]["Body"]["enclosures"].pop()
@@ -282,6 +309,11 @@ def test_independent_ground_via_never_supplies_an_endpoint(masked: bool, positio
     if masked:
         for enclosure in other["enclosures"]:
             enclosure["net"] = "A"
+        # Ordinary vias retain their ordered template matching.
+        alias = deepcopy(other)
+        alias["enclosures"].reverse()
+        alias["enclosures"][0]["space"] = 3
+        spec["vias"]["LinkAlias"] = alias
     else:
         del other["enclosures"]
     spec["vias"]["Link"] = other
