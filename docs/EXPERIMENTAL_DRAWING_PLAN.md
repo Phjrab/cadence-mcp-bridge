@@ -387,8 +387,11 @@ same net. Refresh the drawing specification digest after registration changes.
 The client plan keeps its eight fields.
 
 Place exactly one via on this net using the registered template name.
-Its expanded geometry must identify that template uniquely. Use one lower
-wire that covers the entire bottom pad and fits inside every enclosure.
+Its expanded geometry must identify that template uniquely. A second
+template with the same pads, cut and mask footprints on the same layers
+remains ambiguous even if it lists the two enclosures in reverse order.
+The selected template still fixes the order and IDs of the expanded masks.
+Use one lower wire that covers the entire bottom pad and fits inside every enclosure.
 At least one upper wire must cover the entire top pad. All conductors on
 the net must connect, and metal must fully cover the pin.
 
