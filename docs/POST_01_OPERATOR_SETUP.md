@@ -77,8 +77,12 @@ Optional native bindings remain explicit pairs:
 - `--operator-grant` and `--operator-grant-sha256`
 - `--native-specifications` and `--native-specifications-sha256`
 
-Provider and grant bindings must be supplied together as required by the runtime
-schema. Recording them does not authenticate the live installed provider, assess
+Supply provider and grant bindings together. When adding these bindings,
+replace the initial launcher digest with the native bundle's `manifest_sha256`
+for `--runner-sha256`. Both `export-runtime` and `check --settings` verify the
+local provider and grant file digests and schemas, then compare the provider's
+`runtime_manifest_sha256` and the grant's `runner_sha256` with that value.
+This does not authenticate the live installed provider, assess
 grant expiry/remaining scope or qualify a circuit. Those checks stay in the
 existing native/authority execution path. After intentionally changing bindings,
 export to a new runtime filename; retain the previous settings for recovery.
@@ -94,10 +98,12 @@ the three individual contract arguments.
 
 ## 4. Complete the existing explicit VM workflow
 
-Follow the exported starter guide for read-only environment qualification,
-runner trust and preflight. Any necessary fixed repair requires the VM owner's
-actual authorization and preserved rollback evidence. Select fresh setup or
-retained-domain registration explicitly; keep existing accounting and history.
+Review space and read-only runner trust first. Follow the exported starter guide
+for fresh setup or retained-domain registration. Fresh planning requires an
+absent managed root and a complete history scan. Authorized `domain apply-fresh`
+creates the shared lock required by the fixed repair helper. Preserve existing
+accounting and history. Any repair requires owner approval of the exact plan and
+preserved rollback evidence. Recheck trust and preflight as the ordinary account.
 
 Use existing `native-registration observe` and `assemble` for the protected
 source/state/model observations, privately exported baseline input and explicit

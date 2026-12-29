@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+from reference_fixture import exec_synthetic_helper
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER = PROJECT_ROOT / "remote" / "py26" / "v2_recovery_json.py"
 
@@ -21,7 +23,7 @@ def _load_helper(tmp_path: Path):  # type: ignore[no-untyped-def]
     module = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(stub_directory))
     try:
-        spec.loader.exec_module(module)
+        exec_synthetic_helper(module)
     finally:
         sys.path.remove(str(stub_directory))
     module.EVIDENCE_ROOT = str(tmp_path)

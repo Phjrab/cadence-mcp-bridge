@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from reference_fixture import historical_digest, render, wp14_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 COLLECTOR = ROOT / "scripts/collect-wp14-remote-preimages.py"
@@ -36,7 +37,7 @@ def normalized_hash(path: Path) -> str:
 def test_production_collector_is_fixed_and_inactive() -> None:
     package = json.loads(PACKAGE.read_text(encoding="utf-8"))
     collector = COLLECTOR.read_text(encoding="utf-8")
-    assert normalized_hash(PACKAGE) == PACKAGE_HASH
+    assert wp14_digest(PACKAGE) == PACKAGE_HASH
     assert all(value is False for value in package["authority"].values())
     assert len(package["asset_preimage_allowlist"]) == 11
     assert "System32/OpenSSH/ssh.exe" in collector
@@ -77,7 +78,15 @@ def isolated_collector(tmp_path: Path) -> Path:
         shutil.copyfile(ROOT / relative, destination)
     shutil.copyfile(ROOT / "tests/fixtures/wp14_preimage_fake_process.py", fixture / "fake.py")
     script = fixture / COLLECTOR.relative_to(ROOT)
-    text = script.read_text(encoding="utf-8")
+    text = render(script.read_bytes()).decode("utf-8")
+    deployer = Path("scripts/deploy-wp14-narrow.ps1")
+    text = text.replace(historical_digest(ROOT / deployer), normalized_hash(fixture / deployer))
+    # Bind only the disposable fake transport to the reviewed public copies.
+    for relative in relative_paths[1:3]:
+        previous = wp14_digest(ROOT / relative)
+        assert text.count(previous) == 1
+        assert normalized_hash(fixture / relative) == normalized_hash(ROOT / relative)
+        text = text.replace(previous, normalized_hash(ROOT / relative), 1)
     prefix = "SSH_PREFIX = [str(_windows_ssh_path())]"
     assert text.count(prefix) == 1
     text = text.replace(prefix, f"SSH_PREFIX = [{sys.executable!r}, {str(fixture / 'fake.py')!r}]")
@@ -101,7 +110,7 @@ def authorize_fixture(fixture: Path, **overrides: object) -> None:
         "schema_version": 1,
         "record_kind": "explicit_remote_identity_preimage_collection_authorization",
         "status": "APPROVED",
-        "package_normalized_lf_sha256": PACKAGE_HASH,
+        "package_normalized_lf_sha256": normalized_hash(PACKAGE),
         "collector_normalized_lf_sha256": normalized_hash(fixture / COLLECTOR.relative_to(ROOT)),
         "remote_identity_preimage_collection_authorized": True,
         "max_uses": 1,
@@ -181,7 +190,8 @@ def test_success_is_one_call_and_closed_evidence(isolated_collector: Path) -> No
     assert evidence["remote_identity"]["verified"] is True
     assert len(evidence["preimages"]) == 11 and evidence["blockers"] == []
     assert all(
-        item["owner"] == "buet" and item["hard_link_count"] == 1 for item in evidence["preimages"]
+        item["owner"] == "operator" and item["hard_link_count"] == 1
+        for item in evidence["preimages"]
     )
     command = result["calls"][0]["command"]
     assert "sha256sum" in command and "readlink -f" in command and "stat -c" in command
@@ -316,6 +326,7 @@ def test_predecessor_claim_blocks_new_package_without_modification(
     assert result["returncode"] == 1 and result["calls"] == []
     assert claim.read_bytes() == contents
     assert not (ledger / f"attempt-{PACKAGE_HASH}.json").exists()
+    assert not (ledger / f"attempt-{normalized_hash(PACKAGE)}.json").exists()
 
 
 def test_old_package_authority_is_not_reusable(isolated_collector: Path) -> None:

@@ -6,7 +6,7 @@
     "phasep-candidate-wideband-scalars-v1-deploy",
     "phasep-candidate-wideband-scalars-v1-read"
   ],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/candidate-wideband-scalars-v1",
   "wideband_result_sha256": "e2c51d5cf26f3546b4c21c458e9456dcea217ab47f33b10eb83d1ca9c32c33f8",
   "source_fingerprint_sha256": "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714",

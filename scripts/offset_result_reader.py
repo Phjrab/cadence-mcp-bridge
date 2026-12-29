@@ -13,8 +13,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/offset-read-v1"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/offset-read-v1"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/offset-read-v1"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/offset-read-v1"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/offset-read-v1"
 POLICY = ROOT / "docs/policy/ANALOG_OFFSET_READ_V1.json"
 DELEGATION = ROOT / ".codex/offset-read-delegation-v1.private.json"
 FILES = ("helper.py", "run.sh")
@@ -115,6 +115,8 @@ def deploy() -> None:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("deploy",))
     parser.parse_args()

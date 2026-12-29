@@ -1,5 +1,7 @@
 # WP-14 recovery Authorization input review v1
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 ## Decision
 
 - Review timestamp: `2026-09-17T12:36:15.9605215Z`
@@ -51,8 +53,8 @@ The recovery deployer permits one preflight only after all local Authorization,
 predecessor-claim, recovery-slot and lock checks pass. The fixed preflight must:
 
 - use the fixed Windows OpenSSH transport and strict host-key/identity controls;
-- confirm hostname `cadence`, user `buet` and canonical, existing, non-symlink root
-  `/home/buet/cds_work/.cadence_mcp`;
+- confirm hostname `guest.example.invalid`, user `example_operator` and canonical, existing, non-symlink root
+  `/example/workspace/.cadence_mcp`;
 - fail if any Virtuoso or OCEAN process is active;
 - require the existing runner to be executable and report exactly `0.18.0`;
 - require the snapshot-parent directory, when present, to be canonical and not a

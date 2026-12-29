@@ -1,6 +1,7 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
-CADENCE_MCP_ROOT=/home/buet/cds_work/.cadence_mcp
+CADENCE_MCP_ROOT=@VM_WORK_ROOT@/.cadence_mcp
 CADENCE_MCP_JOBS_ROOT="$CADENCE_MCP_ROOT/jobs"
 CADENCE_MCP_PYTHON=/usr/bin/python
 CADENCE_MCP_JSON_HELPER="$CADENCE_MCP_ROOT/py26/result_json.py"

@@ -43,7 +43,7 @@ else:
     stage = "upload"
     source = Path(args[11]).resolve()
     assert source.is_relative_to(root / "scratch")
-    assert args[12].startswith("cadence-vm:/home/buet/cds_work/.cadence_mcp/")
+    assert args[12].startswith("cadence-vm:/vm/work/.cadence_mcp/")
     assert args[12].endswith(".wp14-v1-new")
     # .NET staging supports long paths even when Python's ordinary Win32 path does not.
     # Containment is checked above before adding the local extended-path prefix.
@@ -85,7 +85,7 @@ if stage == "preflight":
     # Restricted assertion model, NOT a shell interpreter. Compare exact expected preimages
     # against an independently constructed synthetic remote model; never read actual assets.
     actual_host = "different" if scenario == "drift-host" else "cadence"
-    actual_user = "different" if scenario == "drift-user" else "buet"
+    actual_user = "different" if scenario == "drift-user" else "operator"
     if f"$(hostname)\" = '{actual_host}'" not in command:
         sys.exit(42)
     if f"$(id -un)\" = '{actual_user}'" not in command:
@@ -99,7 +99,7 @@ if stage == "preflight":
     expected_presence = {entry["path"]: entry["presence"] for entry in record["preimages"]}
     for asset in package["deployment_asset_allowlist"]:
         path = asset["path"]
-        destination = "/home/buet/cds_work/.cadence_mcp/" + path.removeprefix("remote/")
+        destination = "/vm/work/.cadence_mcp/" + path.removeprefix("remote/")
         if expected_presence[path] == "absent":
             assert f"test ! -e '{destination}' && test ! -L '{destination}'" in command
             continue
@@ -122,7 +122,7 @@ if stage == "preflight":
             command,
         )
         assert expected
-        if expected[1] != f"buet:{actual_links}:{actual_mode}":
+        if expected[1] != f"operator:{actual_links}:{actual_mode}":
             sys.exit(42)
         expected = re.search(
             re.escape(f"sha256sum '{destination}' | awk '{{print $1}}')\" = '")

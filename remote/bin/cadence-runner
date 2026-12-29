@@ -1,16 +1,17 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
 RUNNER_VERSION=0.19.0
 WORKER="$CADENCE_MCP_ROOT/lib/run-smoke-job.sh"
 PROFILE_WORKER="$CADENCE_MCP_ROOT/lib/run-profile-job.sh"
-VIRTUOSO_BIN=/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-SPECTRE_BIN=/home/buet/cadence/MMSIM121/tools/bin/spectre
-OCEAN_BIN=/home/buet/cadence/IC615/tools/dfII/bin/ocean
+VIRTUOSO_BIN=@REF_VIRTUOSO@
+SPECTRE_BIN=@REF_SPECTRE@
+OCEAN_BIN=@REF_OCEAN@
 DISCOVERY_HELPER="$CADENCE_MCP_ROOT/py26/discovery_json.py"
 DISCOVERY_ALLOWLIST="$CADENCE_MCP_ROOT/config/discovery-allowlist.json"
 DISCOVERY_RUNTIME="$CADENCE_MCP_ROOT/discovery-runtime"
@@ -359,7 +360,7 @@ runner_design_write_preflight() {
     mkdir -p "$runtime" || cadence_mcp_fail "preflight runtime creation failed" 73
     chmod 700 "$runtime"
     (
-        cd /home/buet/cds_work || exit 73
+        cd @VM_WORK_ROOT@ || exit 73
         timeout 60 "$VIRTUOSO_BIN" -nograph -nocdsinit -restore "$WRITE_PREFLIGHT" \
             -log "$runtime/skill.log" > "$runtime/skill.stdout" 2> "$runtime/skill.stderr"
     ) || cadence_mcp_fail "fixed write preflight failed" 69

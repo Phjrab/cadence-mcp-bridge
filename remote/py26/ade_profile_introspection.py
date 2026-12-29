@@ -2,6 +2,8 @@
 """Fixed, bounded, Python 2.6-compatible ADE/OA read-only introspection."""
 
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import hashlib
 import json
@@ -12,19 +14,19 @@ import sys
 import time
 
 PROFILE_ID = "actual-differential-amplifier-tb2-transient"
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 RUNTIME = ROOT + "/ade-profile-introspection"
 PROFILE_PATH = ROOT + "/profiles/" + PROFILE_ID + "/profile.json"
 BEFORE_PATH = RUNTIME + "/before.json"
 SKILL_STDOUT = RUNTIME + "/skill.stdout"
-SOURCE_DIRECTORY = "/home/buet/cds_work/MyDesignLib/Differential_Amplifier_TB2/schematic"
+SOURCE_DIRECTORY = "@REF_SOURCE_VIEW@"
 SOURCE_NETLIST = (
-    "/home/buet/simulation/Differential_Amplifier_TB2/spectre/schematic/netlist/netlist"
+    "@REF_INPUT@"
 )
 STATE_DIRECTORY = (
-    "/home/buet/.artist_states/MyDesignLib/Differential_Amplifier_TB2/spectre/state1"
+    "@REF_STATE@"
 )
-MODEL_FILE = "/home/buet/cadence/gpdk090_v4.6/models/spectre/gpdk090.scs"
+MODEL_FILE = "@REF_MODEL_FILE@"
 
 MAX_JSON_BYTES = 65536
 MAX_TEXT_BYTES = 1048576

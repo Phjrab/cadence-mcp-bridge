@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,12 +19,14 @@ dc_v2 = importlib.import_module("phase_e_copied_dc_v2")
 def test_v2_policy_pins_v1_claim_and_exact_files() -> None:
     policy = json.loads(dc_v2.POLICY.read_text(encoding="utf-8"))
     old = json.loads(dc_v2.previous.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == dc_v2._sha(dc_v2.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        dc_v2.previous.POLICY, dc_v2._sha(dc_v2.v1._canonical(old))
+    )
     assert policy["v1_files"] == old["files"]
     assert policy["baseline_claim"] == dc_v2.previous.OPERATIONS["baseline"]
     assert policy["spectre_attempt_count_before_resume"] == 1
     for name, path in dc_v2.LOCAL_FILES.items():
-        assert dc_v2._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

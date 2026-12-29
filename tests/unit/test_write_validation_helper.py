@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from reference_fixture import exec_synthetic_helper, helper_copy
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER = PROJECT_ROOT / "remote" / "py26" / "write_validation_json.py"
 POLICY = PROJECT_ROOT / "remote" / "config" / "design-write-policy.json"
@@ -49,7 +51,7 @@ def test_source_gate_requires_authoritative_master_and_ignores_preserved_auxilia
     module = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(stub_directory))
     try:
-        spec.loader.exec_module(module)
+        exec_synthetic_helper(module)
     finally:
         sys.path.remove(str(stub_directory))
 
@@ -70,7 +72,7 @@ def test_source_gate_rejects_non_authoritative_master(tmp_path: Path) -> None:
     module = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(stub_directory))
     try:
-        spec.loader.exec_module(module)
+        exec_synthetic_helper(module)
     finally:
         sys.path.remove(str(stub_directory))
 
@@ -115,8 +117,8 @@ def test_v2_helper_requires_matching_logical_fingerprints_and_records_audit(
     completed = subprocess.run(
         [
             sys.executable,
-            str(HELPER),
-            str(POLICY),
+            str(helper_copy(HELPER, tmp_path)),
+            str(helper_copy(POLICY, tmp_path)),
             "finalize",
             "12345678-1234-4234-8234-123456789abc",
             str(output),
@@ -180,8 +182,8 @@ def test_v2_helper_rejects_a_changed_rollback_fingerprint(tmp_path: Path) -> Non
     completed = subprocess.run(
         [
             sys.executable,
-            str(HELPER),
-            str(POLICY),
+            str(helper_copy(HELPER, tmp_path)),
+            str(helper_copy(POLICY, tmp_path)),
             "finalize",
             "12345678-1234-4234-8234-123456789abc",
             str(output),

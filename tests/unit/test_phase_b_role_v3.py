@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,12 +19,14 @@ role_v3 = importlib.import_module("phase_b_role_v3")
 def test_v3_policy_pins_diagnostic_bytes_and_v2_dependency() -> None:
     policy = json.loads(role_v3.POLICY.read_text(encoding="utf-8"))
     old = json.loads(role_v3.v2.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == role_v3._sha(role_v3.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        role_v3.v2.POLICY, role_v3._sha(role_v3.v1._canonical(old))
+    )
     assert policy["v2_files"] == old["files"]
     assert policy["operation_ids"] == list(role_v3.OPERATIONS.values())
     for name, path in role_v3.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert role_v3._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
     manifest = role_v3._manifest(policy)
     assert manifest.count(b"\n") == len(role_v3.LOCAL_FILES)

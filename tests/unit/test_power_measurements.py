@@ -276,7 +276,7 @@ async def test_mcp_strict_schema_no_paths_scripts_or_numeric_request(tmp_path: P
 
 @pytest.mark.asyncio
 async def test_backend_has_only_fixed_result_transport(monkeypatch: pytest.MonkeyPatch) -> None:
-    b = OpenSshBackend(BridgeConfig())
+    b = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
     calls = []
 
     def invoke(runner: str, action: str, *args: str) -> str:
@@ -285,9 +285,7 @@ async def test_backend_has_only_fixed_result_transport(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(b, "_invoke_at_path", invoke)
     assert (await b.power_extraction_result(REFERENCE_OPERATION)).job_id == REFERENCE_OPERATION
-    assert calls == [
-        ("/home/buet/cds_work/.cadence_mcp/phase-campaign/analog-power-v2/run.sh", "result", ())
-    ]
+    assert calls == [("/vm/work/.cadence_mcp/phase-campaign/analog-power-v2/run.sh", "result", ())]
     for operation in ("../private", str(uuid4()), "read", ""):
         with pytest.raises(InvalidInputError):
             await b.power_extraction_result(operation)
@@ -296,10 +294,10 @@ async def test_backend_has_only_fixed_result_transport(monkeypatch: pytest.Monke
 
 @pytest.mark.asyncio
 async def test_backend_errors_do_not_expose_private_paths(monkeypatch: pytest.MonkeyPatch) -> None:
-    b = OpenSshBackend(BridgeConfig())
+    b = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
 
     def failed(*args: Any) -> str:
-        raise RemoteFailureError("/home/private/result.json", details={"stderr": "/private/path"})
+        raise RemoteFailureError("/vm/private/result.json", details={"stderr": "/private/path"})
 
     monkeypatch.setattr(b, "_invoke_at_path", failed)
     with pytest.raises(RemoteFailureError) as error:
@@ -310,9 +308,10 @@ async def test_backend_errors_do_not_expose_private_paths(monkeypatch: pytest.Mo
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", ["{}", '{"path":"/private"}', "not-json"])
 async def test_backend_rejects_malformed_output(
-    monkeypatch: pytest.MonkeyPatch, value: str,
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
 ) -> None:
-    b = OpenSshBackend(BridgeConfig())
+    b = OpenSshBackend(BridgeConfig(remote_root="/vm/work/.cadence_mcp"))
     monkeypatch.setattr(b, "_invoke_at_path", lambda *args: value)
     with pytest.raises(RemoteFailureError):
         await b.power_extraction_result(REFERENCE_OPERATION)

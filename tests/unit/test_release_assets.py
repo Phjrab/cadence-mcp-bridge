@@ -27,6 +27,21 @@ def test_release_candidate_versions_are_consistent() -> None:
     assert project["project"]["version"] == locked["version"] == __version__
 
 
+def test_candidate_documents_and_setup_links() -> None:
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    folder = PROJECT_ROOT / "docs" / "releases" / __version__
+    for name in ("INSTALL.md", "RELEASE_NOTES.md", "QUALIFICATION.md"):
+        document = folder / name
+        assert document.relative_to(PROJECT_ROOT).as_posix() in readme
+        assert __version__ in document.read_text(encoding="utf-8").splitlines()[0]
+    install = (folder / "INSTALL.md").read_text(encoding="utf-8")
+    assert f"locked-runtime-{__version__}.txt" in install
+    assert f"cadence_mcp_bridge-{__version__}-py3-none-any.whl" in install
+    assert "experimental_personal_vm = false" in install
+    assert "## Rollback" in install
+    assert "docs/PERSONAL_VM.md" in readme and "docs/EXPERIMENTAL_DRAWING_PLAN.md" in readme
+
+
 def test_final_release_notes_replace_the_draft() -> None:
     final_notes = PROJECT_ROOT / "docs" / "RELEASE_NOTES_v1.0.0.md"
     draft_notes = PROJECT_ROOT / "docs" / "RELEASE_NOTES_v1.0.0_DRAFT.md"

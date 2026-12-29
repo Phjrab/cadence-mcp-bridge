@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 """Closed native AC/TRAN qualification, using the immutable qualified DC guard."""
 from __future__ import with_statement
+if "@VM_WORK_ROOT@".startswith("@"):
+    raise RuntimeError("Operator locations missing. Use operator-setup render-reference.")
 
 import imp
 import json
@@ -9,7 +11,7 @@ import os
 import re
 import sys
 
-ROOT = "/home/buet/cds_work/.cadence_mcp"
+ROOT = "@VM_WORK_ROOT@/.cadence_mcp"
 VERSION = ROOT + "/phase-campaign/native-ac-tran-v3"
 BASE = imp.load_source("native_dc_guard", ROOT + "/phase-campaign/ade-qual-v6/helper.py")
 DC_VALIDATE = BASE.validate_netlist

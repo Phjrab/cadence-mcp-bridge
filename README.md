@@ -11,8 +11,9 @@ the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
+| **2.3.0** | [Release assets and checksums](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0). See the qualification record for tested environments. | [Installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
+| **2.2.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0). Use its own assets. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
-| **2.2.0** | Release candidate, awaiting publication approval. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
 
 ## What it does
@@ -36,9 +37,27 @@ the status of a submitted job after a lost response.
 There is no unlimited search, automatic optimization, generic shell, SSH command tool,
 unrestricted OA/PSF access or license bypass.
 
-## What is new in the 2.2.0 candidate
+## What changes in 2.3.0
 
-The candidate CLI and MCP server include these workflows:
+- **Operator setup.** Bind a workspace and design library locally. Check the
+  provider and grant against the registered runtime manifest before starting
+  the client. See [setup and migration](docs/INSTALL.md) and the
+  [issue #214 setup notes](docs/INSTALL.md#setup-checks-for-issue-214).
+- **Experimental layout tools are off by default.** A separate personal VM
+  process with an approved site adapter can preview a registered plan, draw a
+  fresh copy, reopen it independently and run DRC and LVS. Supported reports
+  identify violation types and locations or name connectivity mismatches.
+  A person or agent reviews the findings, decides how to revise the plan and
+  submits the complete plan for a new copy. The ordinary server does not
+  expose these tools. See [opt-in and limits](docs/PERSONAL_VM.md),
+  [drawing plans](docs/EXPERIMENTAL_DRAWING_PLAN.md) and the
+  [synthetic adapter](examples/personal_vm/README.md).
+- **Verification.** A saved layout still needs DRC and LVS, both repeated on
+  the same revision, and all mandatory placement checks. See the
+  [qualification record](docs/releases/2.3.0/QUALIFICATION.md) for the
+  checks run with a site adapter and the limits of that evidence.
+
+## Workflows carried forward from 2.2.0
 
 - **Versioned storage reports.** Existing clients keep the 2.1.0 declaration for
   `cadence_storage_summary`. Use `cadence_storage_summary_v2` for extended policy limits.
@@ -64,7 +83,7 @@ The candidate CLI and MCP server include these workflows:
   verified connection edits and the scope of the check.
   [Layout MCP and CLI](docs/LAYOUT_MCP_CLI.md) · [Acceptance record](docs/LAYOUT_EDIT_ACCEPTANCE.md)
 
-## Supported environment
+## Previously observed environment
 
 | Part | Observed and supported |
 | --- | --- |
@@ -80,43 +99,28 @@ Other host operating systems, Cadence versions, PDKs and cloud or multi-user set
 untested. No VM, Cadence executable, PDK, license or proprietary circuit is bundled; your own
 software entitlement is required.
 
-## Install 2.1.0
+## Install on Windows
 
-On Windows, install Python 3.12 and enable the OpenSSH Client. From the
-[2.1.0 release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0), download
-the wheel, `locked-runtime-2.1.0.txt` and `SHA256SUMS` into one directory. Run these commands
-there in PowerShell:
+Use Python 3.12 and the Windows OpenSSH Client. Download the
+[2.3.0 release assets](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0)
+and follow the [manifest and installation steps](docs/releases/2.3.0/INSTALL.md).
+Verify the manifest digest and all eight entries before installing in a
+separate environment. Keep your previous interpreter, matching wheel,
+dependency lock, settings and journals available for rollback.
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\SHA256SUMS
-Get-FileHash -Algorithm SHA256 .\locked-runtime-2.1.0.txt
-Get-FileHash -Algorithm SHA256 .\cadence_mcp_bridge-2.1.0-py3-none-any.whl
-```
-
-Compare the first digest with the SHA-256 published in the release description. Compare the
-next two with the entries for those filenames in the verified `SHA256SUMS`. When all three
-match, install the locked dependencies and the wheel:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes -r locked-runtime-2.1.0.txt
-.\.venv\Scripts\python.exe -m pip install --no-deps .\cadence_mcp_bridge-2.1.0-py3-none-any.whl
-.\.venv\Scripts\python.exe -m cadence_mcp_bridge --version
-.\.venv\Scripts\python.exe -m cadence_mcp_bridge doctor
-.\.venv\Scripts\python.exe -m cadence_mcp_bridge operator-starter --output .\my-operator-setup
-```
-
-The wheel installation, starter export and unconfigured MCP connection were also checked on
-macOS with Python 3.12.10. There `doctor` exits 1 because it checks for the Windows `ssh.exe`.
-Use the Windows host for the OpenSSH preflight and site qualification.
-
-The starter export contains the complete setup guide and fictional environment, design and PDK
+The starter export contains a setup guide and fictional environment, design and PDK
 templates. It needs no developer checkout, private journal or past job. Keep your settings and
 journals outside the package. Import, `doctor` and MCP startup do not initialize accounting,
 repair permissions or run EDA tools.
 
 ## First setup
 
+For 2.3.0, see [workspace and library setup](docs/INSTALL.md)
+for `<VM_WORK_ROOT>` and `<DESIGN_LIBRARY>`, including how to migrate an
+existing configuration while preserving its journals.
+
+From the selected environment, run
+`python -m cadence_mcp_bridge operator-starter --output my-operator-setup` once.
 Follow `my-operator-setup/README.md` in order. Run the relevant subcommand with `--help`
 for its required inputs. The exported templates contain fictional values.
 
@@ -126,21 +130,23 @@ for its required inputs. The exported templates contain fictional values.
    `export-runtime` and `check --settings RUNTIME --context ID`. Set job and result roots to
    `<managed_root>/native-mcp-v1-jobs`. Never import another operator's credentials, UUIDs,
    policy, grant or journal.
-3. **Check the VM.** Run the read-only environment and trust checks. If a correction is needed,
-   export the fixed repair helper and its exact plan; the VM owner applies only the necessary
-   metadata changes through normal administrator access, and you recheck as the ordinary
-   account.
-4. **Choose the history.** Either initialize a genuinely new domain or register the existing
-   one. Keep the actual counter, shared lock, identity, history and results; a different host
-   journal cannot reset remote consumption.
+3. **Check prerequisites.** Review free space and run read-only `runner trust`. Set
+   `managed_root` to `<workspace_root>/.cadence_mcp`, disjoint from `protected_roots`.
+   Leave it absent for fresh planning. Defer permission changes and installed preflight.
+4. **Establish the domain before repair.** For a verified empty installation, run
+   `domain plan-fresh` and obtain explicit approval for `domain apply-fresh`. This creates
+   `<managed_root>/run.lock`. For an existing domain preserve its actual lock, counter,
+   identity, journals and results. Only then apply any owner-approved exact repair plan
+   with the fixed helper and recheck trust as the ordinary account.
 5. **Register a circuit.** Use `native-registration observe` and `assemble` on your source
    schematic and saved ADE L state, with protected source/model baselines and registered result
    signals. The collector is read-only; execution uses owned work copies.
 6. **Activate.** Export and stage the immutable native bundle, confirm a bounded operator grant,
-   activate, run preflight and bind the exact hashes to your context. A valid configuration or
-   plan alone does not authorize execution.
+   activate and run preflight. For native bindings use the native bundle's `manifest_sha256`
+   for both `--runner-sha256` and the grant's `runner_sha256`. Check the new settings locally.
 7. **Connect the client.** Run `operator-setup export-client` and add its `serve-operator`
-   fragment to your MCP client. Exports never overwrite an existing file or create journals.
+   fragment to your MCP client. Restart the server connection or relaunch the client if it
+   keeps the old process. Exports never overwrite an existing file or create journals.
 
 See the [step-by-step setup guide](docs/POST_01_OPERATOR_SETUP.md) for required inputs,
 retained state and error recovery, and the [Codex setup](docs/CODEX_DESKTOP.md) for the client
@@ -190,7 +196,8 @@ args = ["-m", "cadence_mcp_bridge", "serve"]
 Host package updates and native runtime activation are separate, integrity-checked steps.
 Keep old wheels, client settings, native bundles, grants and external journals when you
 upgrade; uninstalling keeps every journal and remote result, ledger and history. See the
-[2.2.0 candidate guide](docs/releases/2.2.0/INSTALL.md), the
+[2.3.0 rollback guide](docs/releases/2.3.0/INSTALL.md#rollback), the
+[2.2.0 guide](docs/releases/2.2.0/INSTALL.md), the
 [2.1.0 upgrade and rollback guide](docs/releases/2.1.0/INSTALL.md) and the
 [2.0.0 recovery notes](docs/generic_release/INSTALL_DRAFT_2_0_0.md).
 
@@ -210,7 +217,10 @@ upgrade; uninstalling keeps every journal and remote result, ledger and history.
 - Cancellation works only for pending jobs; running simulators are not terminated.
 - Device changes on `main` are limited to the registered editable fields and the owned copy.
   General transistor editing and unconstrained multidimensional search remain outside that scope.
-- Layout generation, DRC, LVS and PEX backends are not supplied.
+- **2.3.0 does not support** automatic DRC/LVS repair (including shorts,
+  via errors, opens and spacing violations), wire current-capacity verification,
+  parasitic extraction (PEX) or post-layout simulation. The package supplies
+  no site backend or process data.
 - General phase margin, offset, slew, arbitrary PVT, other PDKs and cloud or multi-user EDA are
   not claimed.
 - Claude app use is not qualified. A read-only check in the Claude Desktop Code tab is recorded

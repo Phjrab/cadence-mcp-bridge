@@ -17,8 +17,8 @@ import phase_campaign as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / "remote/phase-campaign/ade-pvt-diag-v2"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/ade-pvt-diag-v2"
-RUNTIME = "/home/buet/cds_work/.cadence_mcp/ade-pvt-diag-v2"
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/ade-pvt-diag-v2"
+RUNTIME = "@VM_WORK_ROOT@/.cadence_mcp/ade-pvt-diag-v2"
 POLICY = ROOT / "docs/policy/ADE_PVT_DIAG_V2.json"
 DELEGATION = ROOT / ".codex/ade-pvt-diag-v2-delegation.json"
 REFERENCE = ROOT / ".codex/ade-pvt-qual-pr98-merge-checkpoint.json"
@@ -320,6 +320,8 @@ def run(action: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2:
             raise ValueError("one fixed diagnostic action required")

@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,13 +19,15 @@ scalars_v1 = importlib.import_module("phase_f_dc_scalars_v1")
 def test_scalar_policy_pins_both_results_and_exact_files() -> None:
     policy = json.loads(scalars_v1.POLICY.read_text(encoding="utf-8"))
     old = json.loads(scalars_v1.dc_v2.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == scalars_v1._sha(scalars_v1.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        scalars_v1.dc_v2.POLICY, scalars_v1._sha(scalars_v1.v1._canonical(old))
+    )
     assert policy["dc_v2_files"] == old["files"]
     assert policy["baseline_result_sha256"] == scalars_v1.RESULT_HASHES["baseline"]
     assert policy["candidate_result_sha256"] == scalars_v1.RESULT_HASHES["candidate"]
     assert policy["psf_tree_sha256"] == scalars_v1.PSF_HASHES
     for name, path in scalars_v1.LOCAL_FILES.items():
-        assert scalars_v1._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -32,7 +36,7 @@ def test_scalar_authority_requires_two_completed_dc_jobs(
 ) -> None:
     old = json.loads(scalars_v1.dc_v2.POLICY.read_text(encoding="utf-8"))
     base = json.loads(scalars_v1.v1.POLICY.read_text(encoding="utf-8"))
-    digest = scalars_v1._sha(scalars_v1.v1._canonical(old))
+    digest = phase_parent(scalars_v1.dc_v2.POLICY, scalars_v1._sha(scalars_v1.v1._canonical(old)))
     monkeypatch.setattr(scalars_v1.dc_v2, "_authority", lambda: (old, digest, tmp_path, base, "v1"))
     monkeypatch.setattr(scalars_v1.dc_v2, "_counter", lambda _root: 2)
     monkeypatch.setattr(scalars_v1.parent, "_read_json", lambda _path: {"state": "reserved"})

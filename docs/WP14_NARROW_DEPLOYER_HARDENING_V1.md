@@ -1,5 +1,7 @@
 # WP-14 Narrow Deployer Safety Controls — Version 1
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 Date: 2026-09-17
 
 Scope: repository implementation and isolated local testing only. Remote readiness is BLOCKED.
@@ -47,7 +49,7 @@ extra, deeply nested or oversized fields. The input bound is 32,768 bytes, depth
 | not_before, expires_at | Strict UTC second timestamps ending Z; current time within interval; validity at most 24 hours |
 | observed_at | Reviewed remote evidence timestamp no later than not_before and no more than 24 hours old |
 | evidence_sha256 | Nonzero lowercase 64-hex hash identifying separately reviewed evidence; not an invented observation |
-| remote_identity | Exactly hostname=cadence, user=buet, fixed .cadence_mcp root, verified=true |
+| remote_identity | Exactly hostname=guest.example.invalid, user=example_operator, fixed .cadence_mcp root, verified=true |
 | preimages | Exactly one entry for each of the eleven fixed package paths, no duplicates/extras |
 
 Each preimage has exactly path, presence, sha256, mode. Presence is file or absent.
@@ -56,7 +58,7 @@ mode is the explicitly observed 600 or 700. For absent, hash and mode are null.
 Runner and runner-common must be files. Unknown, other types/modes, incomplete evidence and guessed
 hashes fail locally before a process or ledger claim. The current VM is NOT inferred from git blobs.
 Expected host/user constants describe the permitted identity, not a claim of a fresh observation.
-Ownership buet, regular file type, one hard link, no symlink, exact mode and exact bytes are checked
+Ownership example_operator, regular file type, one hard link, no symlink, exact mode and exact bytes are checked
 remotely before old runner execution. Unknown required evidence requires a separate scoped plan and
 approval; this script does not bootstrap its own authority by probing the VM.
 

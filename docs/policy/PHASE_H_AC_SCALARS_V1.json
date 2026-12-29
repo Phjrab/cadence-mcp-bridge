@@ -6,7 +6,7 @@
     "phaseh-ac-scalars-v1-deploy",
     "phaseh-ac-scalars-v1-read"
   ],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/ac-scalar-v1",
   "ac_files": {
     "run.sh": "eb4e005451039721c8e3c2689cff5c8b334a198b8b8ac88b3a1e3d27882d2f28",

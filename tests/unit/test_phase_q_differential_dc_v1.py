@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,14 +19,16 @@ dc = importlib.import_module("phase_q_differential_dc_v1")
 def test_fixed_policy_and_remote_bytes() -> None:
     policy = json.loads(dc.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(dc.scalar.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == dc._sha(dc.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        dc.scalar.POLICY, dc._sha(dc.v1._canonical(parent))
+    )
     assert policy["candidate_bias_mv"] == [320, 702]
     assert policy["vdd_mv"] == 1000
     assert policy["input_vcm_mv"] == 500
     assert policy["input_dc_differential_uv"] == [1, -1]
     assert policy["spectre_attempt_count_before"] == 7
     for name, path in dc.LOCAL_FILES.items():
-        assert dc._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -47,8 +51,7 @@ def test_job_local_symmetry_and_one_active_simulator() -> None:
     assert '"dc1 dc' in helper
     assert 'write_file(JOB + "/design-netlist.scs", modified)' in helper
     assert (
-        'worker._read_bounded(JOB + "/design-netlist.scs", 10 * 1024 * 1024)'
-        ' != expected_netlist'
+        'worker._read_bounded(JOB + "/design-netlist.scs", 10 * 1024 * 1024) != expected_netlist'
     ) in helper
     assert "flock -n 9" in runner
     assert runner.count('timeout 120 "$SPECTRE"') == 1

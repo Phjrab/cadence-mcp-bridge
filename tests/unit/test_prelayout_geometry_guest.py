@@ -41,7 +41,12 @@ def prepared_frame(tmp_path: Path):
     from cadence_mcp_bridge.analysis_store import AnalysisStore
 
     provider = MultiGeometryProvider(
-        definition, {request.operation_id: job}, stub, AnalysisStore(tmp_path / "db"), tmp_path
+        definition,
+        {request.operation_id: job},
+        stub,
+        AnalysisStore(tmp_path / "db"),
+        tmp_path,
+        managed_root="/vm/work/.cadence_mcp",
     )
     _, _, _, scope, _, _ = provider._package(enrollment, request)
     guest = {"__name__": "_test_registered_geometry_guest"}
@@ -153,27 +158,27 @@ def test_local_approval_and_guest_agree_on_nonrecursive_scope_digest(tmp_path: P
         identity_manifest_sha256=frame["identity_manifest_sha256"],
         ledger_ref=frame["ledger_ref"],
         valid_until_unix=2000,
-        owned_library_path="/home/operator/cds_work/Owned",
+        owned_library_path="/vm/operator/cds_work/Owned",
         owned_bench_cell="AmplifierTb",
-        owned_ade_path="/home/operator/cds_work/OwnedADE",
+        owned_ade_path="/vm/operator/cds_work/OwnedADE",
         owned_symbol_sha256="a" * 64,
         owned_ade_sha256="b" * 64,
         copy_complete_sha256="c" * 64,
-        source_trees={"/home/operator/cds_work/Original": "d" * 64},
+        source_trees={"/vm/operator/cds_work/Original": "d" * 64},
         source_dc_analysis_id="fixture-dc",
         source_ac_analysis_id="fixture-ac",
         retained_policy_sha256="e" * 64,
     )
     actual, files = prepare_geometry_approval_assets(scope, registration, plan, profile)
     frame["scope"] = actual.model_dump(mode="json")
-    grant_path = "/home/operator/cds_work/.cadence_mcp/prelayout-geometry-grants-v1/"
+    grant_path = "/vm/operator/cds_work/.cadence_mcp/prelayout-geometry-grants-v1/"
     grant_path += actual.approval_sha256
     guest["read"] = lambda path: files[path.rsplit("/", 1)[-1]]
     guest["_g_absolute"] = lambda path: path
     ops.private = lambda *args: None
     slot, original = guest["_g_approval"](
         frame,
-        "/home/operator/cds_work/.cadence_mcp",
+        "/vm/operator/cds_work/.cadence_mcp",
         ops,
         1000,
         True,
@@ -181,14 +186,14 @@ def test_local_approval_and_guest_agree_on_nonrecursive_scope_digest(tmp_path: P
     assert slot == grant_path
     assert original["edit_template_sha256"] == hashlib.sha256(files["edit.il"]).hexdigest()
     with pytest.raises(ValueError, match="dedicated_approval"):
-        guest["_g_approval"](frame, "/home/operator/cds_work/.cadence_mcp", ops, 2001, True)
+        guest["_g_approval"](frame, "/vm/operator/cds_work/.cadence_mcp", ops, 2001, True)
     assert (
-        guest["_g_approval"](frame, "/home/operator/cds_work/.cadence_mcp", ops, 2001, False)[1]
+        guest["_g_approval"](frame, "/vm/operator/cds_work/.cadence_mcp", ops, 2001, False)[1]
         == original
     )
     frame["scope"]["writer_limit_bytes"] += 1
     with pytest.raises(ValueError, match="dedicated_approval"):
-        guest["_g_approval"](frame, "/home/operator/cds_work/.cadence_mcp", ops, 1000, True)
+        guest["_g_approval"](frame, "/vm/operator/cds_work/.cadence_mcp", ops, 1000, True)
 
 
 def test_lookup_never_creates_phase_and_original_bytes_require_exact_predecessor(

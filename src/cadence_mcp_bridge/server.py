@@ -516,7 +516,9 @@ def create_server(
         description="Restricted stdio bridge to the fixed Cadence runner.",
         instructions=(
             "Use only the reviewed allowlisted tools. Discovery returns names and existence "
-            "metadata only; no raw command or proprietary file-content interface exists."
+            "metadata only; no raw command or proprietary file-content interface exists. "
+            "Experimental layout operations are disabled without an explicitly registered "
+            "operator layout provider. Listing v1 tools does not enable execution."
         ),
         version=__version__,
         log_level="WARNING",

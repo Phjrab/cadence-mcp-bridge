@@ -157,7 +157,10 @@ def test_export_roundtrip_explicit_defaults_and_exclusive_write(
     assert env["CADENCE_MCP_PDK_REGISTRY_PATH"] == str(paths[2].resolve())
     assert env["CADENCE_MCP_ANALYSIS_JOURNAL_PATH"] == str(journal.resolve())
     assert env["CADENCE_MCP_SSH_ALIAS"] == "cadence-vm"
-    assert env["CADENCE_MCP_REMOTE_ROOT"] == "/home/buet/cds_work/.cadence_mcp"
+    assert (
+        env["CADENCE_MCP_REMOTE_ROOT"] == json.loads(paths[0].read_bytes())["paths"]["managed_root"]
+    )
+    assert env["CADENCE_MCP_RUNNER_PATH"] == env["CADENCE_MCP_REMOTE_ROOT"] + "/bin/cadence-runner"
     checked = subprocess.run(
         [server["command"], *server["args"][:-1], "config-check"],
         env={**os.environ, **env},

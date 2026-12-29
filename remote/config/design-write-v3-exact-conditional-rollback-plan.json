@@ -6,7 +6,7 @@
   "required_confirmation": null,
   "forensic_classification": "SAFE_ROLLBACK_CANDIDATE",
   "forensic_validation_id": "0b9bf93c-11e9-416f-9e4a-69b1060fbd8e",
-  "forensic_report_path": "/home/buet/cds_work/.cadence_mcp/write-validation-v3/0b9bf93c-11e9-416f-9e4a-69b1060fbd8e/deep-forensic-v1/v3-deep-forensic-report.json",
+  "forensic_report_path": "@VM_WORK_ROOT@/.cadence_mcp/write-validation-v3/0b9bf93c-11e9-416f-9e4a-69b1060fbd8e/deep-forensic-v1/v3-deep-forensic-report.json",
   "forensic_report_sha256": "6329eafc458098b744a40b70fc0a1a0d876af57c326d2d79e854e1ceaeb9b02f",
   "source": "MyDesignLib/Differential_Amplifier_TB2/schematic",
   "target": "MCP_WorkLib/Differential_Amplifier_TB2_MCP_TEST_V3/schematic",

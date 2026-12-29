@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,12 +19,14 @@ oa_v7 = importlib.import_module("phase_b_oa_facts_v7")
 def test_v7_policy_pins_exact_files_and_v6_dependency() -> None:
     policy = json.loads(oa_v7.POLICY.read_text(encoding="utf-8"))
     old = json.loads(oa_v7.v6.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == oa_v7._sha(oa_v7.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        oa_v7.v6.POLICY, oa_v7._sha(oa_v7.v1._canonical(old))
+    )
     assert policy["v6_files"] == old["files"]
     assert policy["operation_ids"] == list(oa_v7.OPERATIONS.values())
     for name, path in oa_v7.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert oa_v7._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
     assert b"\r" not in oa_v7._manifest(policy)
 

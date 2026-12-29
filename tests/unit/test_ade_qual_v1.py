@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import importlib
 import json
+import runpy
 import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
+from reference_fixture import assert_historical_policy, render
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -18,7 +20,7 @@ operator = importlib.import_module("ade_qual")
 
 @pytest.fixture
 def helper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    source = (operator.LOCAL / "helper.py").read_text(encoding="ascii")
+    source = render((operator.LOCAL / "helper.py").read_bytes()).decode("ascii")
     module: Any = ModuleType("ade_test")
     source = source.replace("import imp\n", "").replace("import pwd\n", "")
     exec(compile(source, "helper.py", "exec"), module.__dict__)
@@ -220,8 +222,23 @@ def test_status_does_not_reuse_netlist_success(
 
 def test_policy_bytes_and_readonly_native_contract() -> None:
     policy = json.loads(operator.POLICY.read_text())
-    parent = json.loads(operator.campaign.POLICY.read_text())
-    assert policy == operator.expected_policy(operator.digest(operator.campaign._canonical(parent)))
+    # The reviewed archive maps file digests. The child records its original
+    # parent's canonical JSON digest, which must never grant current authority.
+    checks = runpy.run_path(str(operator.ROOT / "scripts/check-operator-locations.py"))
+    records, _ = checks["public_policy"](
+        checks["POLICY"].read_bytes(), checks["REDACTIONS"].read_bytes()
+    )
+    parent_file = operator.campaign.POLICY
+    assert parent_file == operator.ROOT / "docs/policy/PHASE_CAMPAIGN_V1.json"
+    parent = parent_file.read_bytes().replace(b"\r\n", b"\n")
+    assert operator.digest(parent) == records[parent_file.relative_to(operator.ROOT).as_posix()]
+    assert operator.digest(operator.campaign._canonical(json.loads(parent))) == (
+        "24c7452d7d06b2108e07ed09abfe4d86eb2b84d13c71e320c481c5de409ab489"
+    )
+    current = operator.expected_policy(
+        "1f363673a2e9d7dcc1b0630e7478c46e0cd43e107f8c54b18932c3a7b8d8f7a8"
+    )
+    assert_historical_policy(policy, current, operator.LOCAL)
     for name in operator.FILES:
         assert b"\r" not in (operator.LOCAL / name).read_bytes()
     ocean = (operator.LOCAL / "netlist.ocn").read_text()
@@ -330,7 +347,7 @@ def test_remote_preflight_rejects_identity_and_disk_floor(
     )
     monkeypatch.setattr(helper.os, "getuid", lambda: 1, raising=False)
     helper.pwd = SimpleNamespace(
-        getpwuid=lambda uid: SimpleNamespace(pw_name="other" if fault == "user" else "buet")
+        getpwuid=lambda uid: SimpleNamespace(pw_name="other" if fault == "user" else "operator")
     )
     monkeypatch.setattr(
         helper.os,

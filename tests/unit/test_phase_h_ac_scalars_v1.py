@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,13 +22,15 @@ reader = importlib.import_module("phase_h_ac_scalars_v1")
 def test_policy_pins_completed_ac_and_exact_extractor_files() -> None:
     policy = json.loads(reader.POLICY.read_text(encoding="utf-8"))
     ac_policy = json.loads(reader.ac.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == reader._sha(reader.v1._canonical(ac_policy))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        reader.ac.POLICY, reader._sha(reader.v1._canonical(ac_policy))
+    )
     assert policy["ac_files"] == ac_policy["files"]
     assert policy["ac_result_sha256"] == reader.AC_RESULT_SHA256
     assert policy["psf_tree_sha256"] == reader.PSF_SHA256
     assert policy["spectre_attempt_count"] == 3
     for name, path in reader.LOCAL_FILES.items():
-        assert reader._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

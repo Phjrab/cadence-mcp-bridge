@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,7 +19,9 @@ dc_v1 = importlib.import_module("phase_e_copied_dc_v1")
 def test_dc_policy_pins_netlist_and_fixed_modes() -> None:
     policy = json.loads(dc_v1.POLICY.read_text(encoding="utf-8"))
     old = json.loads(dc_v1.netlist.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == dc_v1._sha(dc_v1.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        dc_v1.netlist.POLICY, dc_v1._sha(dc_v1.v1._canonical(old))
+    )
     assert policy["netlist_files"] == old["files"]
     assert policy["netlist_result_sha256"] == dc_v1.NETLIST_RESULT_SHA256
     assert policy["baseline_bias_mv"] == [300, 650]
@@ -25,7 +29,7 @@ def test_dc_policy_pins_netlist_and_fixed_modes() -> None:
     assert policy["vdd_mv"] == 1000
     assert policy["operation_ids"] == list(dc_v1.OPERATIONS.values())
     for name, path in dc_v1.LOCAL_FILES.items():
-        assert dc_v1._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

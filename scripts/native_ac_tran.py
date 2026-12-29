@@ -19,7 +19,7 @@ CHANGE = "ADE-QUAL-NATIVE-AC-TRAN-01"
 LOCAL = ROOT / "remote/phase-campaign" / VERSION
 POLICY = ROOT / "docs/policy/NATIVE_AC_TRAN_V4.json"
 DELEGATION = ROOT / ".codex/native-ac-tran-v4-delegation.json"
-REMOTE = "/home/buet/cds_work/.cadence_mcp/phase-campaign/" + VERSION
+REMOTE = "@VM_WORK_ROOT@/.cadence_mcp/phase-campaign/" + VERSION
 FILES = (
     "run.sh",
     "helper.py",
@@ -209,6 +209,8 @@ def run(action: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    if "@VM_WORK_ROOT@".startswith("@"):
+        raise SystemExit("Operator locations missing. Use operator-setup render-reference.")
     try:
         if len(sys.argv) != 2:
             raise ValueError("one fixed native action required")

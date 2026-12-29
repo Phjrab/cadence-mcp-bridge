@@ -204,6 +204,7 @@ def operator_backend(
             InstalledGeometryRunner(anchor, catalog.anchor.geometry_provider),
             store,
             store.path.with_suffix(".geometry"),
+            managed_root=anchor.contracts.environment.paths.managed_root,
         )
     geometry = RegisteredGeometry(
         RetainedGeometryTransport(inputs.definition, catalog.geometry),

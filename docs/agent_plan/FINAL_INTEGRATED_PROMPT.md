@@ -1,5 +1,7 @@
 # Cadence MCP 최종 통합 전체 프롬프트 — 단일 파일 읽기용
 
+> 공개본의 계정, 주소, 호스트와 경로는 예시다. 기록된 결과와 지문은 당시 원본을 가리킨다. 예시를 실제 접속이나 승인에 사용할 수 없다.
+
 문서 package `2.0.0`, 작성일 `2026-09-05`. 새 software release가 아니다.
 
 **이 파일 전체를 한 번에 실행하지 않는다.** 먼저 START_HERE와 IMPORT_PROMPT의 문서 통합만 실행하고 실제 상태를 확인한다. 이후 현재 WP 하나의 프롬프트만 사용한다. 내용은 실행 계획이지 회로 변경·rollback·배포·제출 승인 자체가 아니다.
@@ -435,8 +437,8 @@ MCP는 통신·도구 노출 계층이다. 회로 추론·최적화·상태 저�
 
 ## 2. 역사 기준선과 현재 관찰 분리
 
-- 역사 환경: Windows 11, Codex Desktop, VMware Workstation Pro, `cadence-vm`, CentOS 6.5 i686, Bash/Python 2.6.6, Virtuoso IC6.1.5.500.15, Spectre 12.1.0.347.isr3.
-- 역사 source: `MyDesignLib/Differential_Amplifier_TB2/schematic`, ADE L `state1`, gpdk090 v4.6/NN/27°C, fixed transient 4 ms.
+- 역사 환경: Windows 11, Codex Desktop, VMware Workstation Pro, `example-vm.invalid`, CentOS 6.5 i686, Bash/Python 2.6.6, Virtuoso IC6.1.5.500.15, Spectre 12.1.0.347.isr3.
+- 역사 source: `example_source_lib/ExampleSourceCell/schematic`, ADE L `state1`, EXAMPLE_PDK v4.6/NN/27°C, fixed transient 4 ms.
 - 역사 v1에는 snapshot replay·22개 도구·synthetic 측정·제한 write validation이 보고되었다. 최신 상태로 단정하지 않는다.
 - 현재 연구 VDD=1.0 V 유지. `300m/650m`과 `370m/650m`은 compatibility/scientific baseline의 출처를 확인하고 기록한다.
 - 기존 원본 35/14/8 개수는 빠른 참고값이지 source 불변성 증명이 아니다.
@@ -558,7 +560,7 @@ PEX는 실제 extracted representation을 post-layout에서 사용하는지 증�
 
 ## 12. GPDK·MyChip·제작·실리콘
 
-GPDK090의 전체 흐름 성공은 `FLOW_VALIDATED_GPDK090`이지 fabrication signoff가 아니다. MyChip의 공정 노드, 전압, 소자, deck, IO/pad, package, 제출 규칙은 공식 제공 자료로만 정한다.
+EXAMPLE_PDK의 전체 흐름 성공은 `FLOW_VALIDATED_EXAMPLE_PDK`이지 fabrication signoff가 아니다. MyChip의 공정 노드, 전압, 소자, deck, IO/pad, package, 제출 규칙은 공식 제공 자료로만 정한다.
 
 공정 이관은 intent/topology/measurement framework를 재사용하고 sizing/bias/layout/physical checks를 다시 수행한다. 현재 1 V 제약이 target에서 어려워도 몰래 바꾸지 말고 feasibility/trade-off를 보고한다.
 
@@ -729,13 +731,13 @@ public MCP는 arbitrary source string을 받지 않는다. 내부 fixed SKILL/OC
 |---|---|---|
 | Host | Windows 11, Codex Desktop, VMware Workstation Pro | 현재 workspace 기준으로 경로를 탐색 |
 | VM | CentOS 6.5, i686, Bash, Python 2.6.6 | in-place upgrade 금지 |
-| SSH alias | cadence-vm | hostname/IP 변경을 자동 수락하지 않음 |
-| 역사 VM 주소 | 192.168.85.128, VMnet8 | 현재 주소라고 가정하지 않음 |
+| SSH alias | example-vm.invalid | hostname/IP 변경을 자동 수락하지 않음 |
+| 역사 VM 주소 | 192.0.2.11, VMnet8 | 현재 주소라고 가정하지 않음 |
 | Virtuoso | IC6.1.5.500.15 / 32-bit | local help·실제 probe로 API 확인 |
 | Spectre | 12.1.0.347.isr3 | 최신 solver 옵션 자동 사용 금지 |
 | OCEAN | 설치 경로 확인 및 startup smoke 기록 | state load/netlist/PSF 기능 검증과 다름 |
-| PDK | gpdk090 v4.6, NN | 실제 model/deck/통계 지원은 기능별 검증 |
-| Source | MyDesignLib / Differential_Amplifier_TB2 / schematic | read-only source |
+| PDK | EXAMPLE_PDK v4.6, NN | 실제 model/deck/통계 지원은 기능별 검증 |
+| Source | example_source_lib / ExampleSourceCell / schematic | read-only source |
 | ADE | ADE L / state1 | 이름과 실행 당시 내용 일치를 따로 확인 |
 | 기준 run | tran stop=4m, 27°C | compatibility snapshot 역사값 |
 | 현재 연구 | VDD=1.0 V | 승인 없이 변경하지 않음 |
@@ -743,12 +745,12 @@ public MCP는 arbitrary source string을 받지 않는다. 내부 fixed SKILL/OC
 역사적인 승인 경로:
 
 ```text
-/home/buet/cds_work
-/home/buet/cds_work/.cadence_mcp
-/home/buet/cds_work/MCP_WorkLib
-/home/buet/cadence/IC615/tools/dfII/bin/virtuoso
-/home/buet/cadence/MMSIM121/tools/bin/spectre
-/home/buet/cadence/IC615/tools/dfII/bin/ocean
+/example/workspace
+/example/workspace/.cadence_mcp
+/example/workspace/example_work_lib
+/example/eda/bin/virtuoso
+/example/eda/bin/spectre
+/example/eda/bin/ocean
 ```
 
 이 경로는 현재 operator config를 복구할 단서다. core에 새로 하드코딩하거나 모든 하위 파일에 새 쓰기 권한을 부여하는 목록이 아니다.
@@ -1271,10 +1273,10 @@ Exact start prompt: <복사용 완전한 문장>
 
 ## 1. 개발 flow와 제작 flow의 구분
 
-GPDK090은 generic 개발·회귀 검증 환경으로 사용한다. 전체 flow가 성공해도 특정 제조공정에서 제작 가능한 signoff를 의미하지 않는다.[E4]
+EXAMPLE_PDK은 generic 개발·회귀 검증 환경으로 사용한다. 전체 flow가 성공해도 특정 제조공정에서 제작 가능한 signoff를 의미하지 않는다.[E4]
 
 ```text
-FLOW_VALIDATED_GPDK090
+FLOW_VALIDATED_EXAMPLE_PDK
 → FAB_PDK_VALIDATED
 → SUBMISSION_READY
 → HUMAN_APPROVED_FOR_SUBMISSION
@@ -1573,13 +1575,13 @@ Chip submission DoD는 software release보다 강한 별도 gate다. official ta
 | CODE_VERIFIED | local/schema/unit 검증 | 실제 Cadence 동작 |
 | CAPABILITY_REAL_VERIFIED | 특정 도구/PDK 조합의 실제 fixture 통과 | 모든 회로 지원 |
 | CIRCUIT_SPEC_VERIFIED | 고정 revision과 측정 계약에서 사양 충족 | layout/실리콘 사양 보장 |
-| FLOW_VALIDATED_GPDK090 | generic PDK에서 흐름 검증 | 실제 제조 공정 signoff |
+| FLOW_VALIDATED_EXAMPLE_PDK | generic PDK에서 흐름 검증 | 실제 제조 공정 signoff |
 | FAB_PDK_VALIDATED | 공식 제작 PDK에서 필요한 검증 | 제출 파일·폼·패키지 준비 완료 |
 | SUBMISSION_READY | 제출 대상 bytes와 모든 요구 evidence 일치 | 이미 제출/주문함 |
 | HUMAN_APPROVED_FOR_SUBMISSION | 특정 package hash에 사람 승인 | 다른 파일/공정/비용 자동 승인 |
 | SILICON_CHARACTERIZED | 안전하게 측정한 실리콘 결과 확보 | 모델의 예측만으로 측정 완료 |
 
-GPDK090을 실제 제조 공정과 동일하게 취급하지 않는다.[E4] MyChip의 exact node/device/voltage/pad/deck/프로그램 규정은 공식 제공 자료를 import한 뒤 확인한다.
+EXAMPLE_PDK을 실제 제조 공정과 동일하게 취급하지 않는다.[E4] MyChip의 exact node/device/voltage/pad/deck/프로그램 규정은 공식 제공 자료를 import한 뒤 확인한다.
 
 ## 3. 아키텍처
 
@@ -1705,7 +1707,7 @@ LVS-passed pair에서 extraction을 수행하고 실제 simulator가 extracted r
 
 ## 9. 지원 범위의 성장
 
-- 초기: 단일 gpdk090 profile, 동시 실행 1개, default no automatic execution retry.
+- 초기: 단일 EXAMPLE_PDK profile, 동시 실행 1개, default no automatic execution retry.
 - 중기: 승인 envelope 안 variable/sweep/revision/layout repair; staging 변경과 resume.
 - 후기: 추가 PDK/도구/회로군·최종 제출 준비·계측.
 - 고급: 역할 분리·team/RBAC·authenticated HTTP·license-aware scheduling.
@@ -1857,7 +1859,7 @@ PDK 계약 동의·보안 권한 변경·원본 설계 승격·signoff waiver·�
   `https://developers.openai.com/codex/mcp/`
 - [E3] Model Context Protocol 공식 Security Best Practices. local process/권한 경계와 안전 고려사항의 확인 출처.
   `https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices`
-- [E4] Cadence Community, “Basics of PDK”, Cadence의 generic PDK 설명. GPDK090의 flow 검증과 실제 제조 공정 signoff를 구분한다.
+- [E4] Cadence Community, “Basics of PDK”, Cadence의 generic PDK 설명. EXAMPLE_PDK의 flow 검증과 실제 제조 공정 signoff를 구분한다.
   `https://community.cadence.com/cadence_technology_forums/f/custom-ic-design/36796/basics-of-pdk/1349734`
 
 과거 review 문서에 포함된 상세 Cadence/CDF/MC/strobe/GDS 참조는 복구 원본에 남아 있다. 이를 최신 설치의 모든 옵션이 검증됐다는 뜻으로 사용하지 않는다.
@@ -3623,7 +3625,7 @@ NEXT RUN에 다음 실제 모델 ID/effort/fallback/선택 이유와 복사 가�
 
 ## 목표와 설계 방향
 
-gpdk090 장치/모델/LPP/DBU/deck/도구 조합을 operator config로 분리한다. core에 새 절대경로를 하드코딩하지 않고 logical ID로 조회한다.
+EXAMPLE_PDK 장치/모델/LPP/DBU/deck/도구 조합을 operator config로 분리한다. core에 새 절대경로를 하드코딩하지 않고 logical ID로 조회한다.
 
 ## 선행 조건
 
@@ -3633,7 +3635,7 @@ gpdk090 장치/모델/LPP/DBU/deck/도구 조합을 operator config로 분리한
 
 ## 산출물
 
-technology-adapter schema와 gpdk090 adapter
+technology-adapter schema와 EXAMPLE_PDK adapter
 
 예시 파일명은 현재 저장소 구조를 우선해 확정한다. 실제 경로와 format을 작업 시작 보고에 기록하고 unrelated 파일을 덮어쓰지 않는다.
 
@@ -3660,8 +3662,8 @@ ICF-01-01 — 최소 TechnologyAdapter와 capability 모델 작업 하나만 수
 2. 현재 branch/HEAD/dirty tree와 선행 작업 evidence를 확인하라. 이미 완료했다면
    범위와 증거를 비교해 재사용하고 완료 이력을 reset하지 마라.
 3. 이번 작업의 설계 목표는 다음과 같다.
-   gpdk090 장치/모델/LPP/DBU/deck/도구 조합을 operator config로 분리한다. core에 새 절대경로를 하드코딩하지 않고 logical ID로 조회한다.
-4. 산출물: technology-adapter schema와 gpdk090 adapter.
+   EXAMPLE_PDK 장치/모델/LPP/DBU/deck/도구 조합을 operator config로 분리한다. core에 새 절대경로를 하드코딩하지 않고 logical ID로 조회한다.
+4. 산출물: technology-adapter schema와 EXAMPLE_PDK adapter.
 5. 실제 binding, API, 모델/도구 버전, 승인된 값/범위는 현재 로컬 증거로 확인하라.
    이름·전압·측정식·노드·deck·license를 추측하지 마라.
 6. 문서/코드/mock/실환경 경계를 나누고 현재 승인된 범위에서만 실행하라.
@@ -11333,7 +11335,7 @@ ICF-10-02 — Device/model/layer/deck/pad inventory 작업 하나만 수행하�
 
 **Positive:** 매핑마다 공식 출처와 functional probe·미지원 항목 기록.
 
-**Negative:** gpdk090 NN/Assura/1V/routing stack을 그대로 target에 복사하지 않음.
+**Negative:** EXAMPLE_PDK NN/Assura/1V/routing stack을 그대로 target에 복사하지 않음.
 
 **도메인 검증:** 공식 제공 target PDK만 source of truth다. 공정 노드·전압·PCell·pad/패키지 이름을 과거 예시로 확정하지 않는다. 기존 1 V 사양을 몰래 완화하지 않는다.
 
@@ -13069,7 +13071,7 @@ NEXT RUN에 다음 실제 모델 ID/effort/fallback/선택 이유와 복사 가�
 
 ## 산출물
 
-FLOW_VALIDATED_GPDK090 campaign
+FLOW_VALIDATED_EXAMPLE_PDK campaign
 
 예시 파일명은 현재 저장소 구조를 우선해 확정한다. 실제 경로와 format을 작업 시작 보고에 기록하고 unrelated 파일을 덮어쓰지 않는다.
 
@@ -13097,7 +13099,7 @@ ICF-12-06 — GPDK end-to-end autonomous benchmark 작업 하나만 수행하라
    범위와 증거를 비교해 재사용하고 완료 이력을 reset하지 마라.
 3. 이번 작업의 설계 목표는 다음과 같다.
    검증된 단일 amplifier 또는 작은 회로로 전체 생성·측정·layout·physical·post flow를 반복 재현한다.
-4. 산출물: FLOW_VALIDATED_GPDK090 campaign.
+4. 산출물: FLOW_VALIDATED_EXAMPLE_PDK campaign.
 5. 실제 binding, API, 모델/도구 버전, 승인된 값/범위는 현재 로컬 증거로 확인하라.
    이름·전압·측정식·노드·deck·license를 추측하지 마라.
 6. 문서/코드/mock/실환경 경계를 나누고 현재 승인된 범위에서만 실행하라.

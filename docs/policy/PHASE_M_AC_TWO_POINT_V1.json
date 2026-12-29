@@ -3,7 +3,7 @@
   "campaign_id": "AUTO-PHASE-01",
   "parent_policy_sha256": "3611730a8e20ea679f9ddcf3e5c3a814245b37e5beac8160146ad5a697abc15e",
   "operation_ids": ["phasem-ac-two-point-v1-deploy", "phasem-ac-two-point-v1-baseline", "phasem-ac-two-point-v1-midpoint"],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/ac-sweep-two-point-v1",
   "prior_scalar_result_sha256": "9c6096a5bd14b8e6b3b302b340924093cbcfa4a84699be2533d62b769d79d368",
   "candidate_ac_result_sha256": "da959247b4034b2bf5bb3461c9356a1d9176e0b0a4ba36664e483b3a0df3d103",

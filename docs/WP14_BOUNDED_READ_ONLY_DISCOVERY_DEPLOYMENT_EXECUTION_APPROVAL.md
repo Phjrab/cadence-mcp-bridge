@@ -1,5 +1,7 @@
 # WP-14 Bounded Read-Only Discovery Deployment and Execution Approval Package
 
+> Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.
+
 Date: 2026-09-16
 
 Status: `READY_FOR_REVIEW_NOT_AUTHORITY`
@@ -38,7 +40,7 @@ from silently becoming permission to start Virtuoso.
 
 ## Proposed deployment boundary
 
-- Remote root: `/home/buet/cds_work/.cadence_mcp` only.
+- Remote root: `/example/workspace/.cadence_mcp` only.
 - Exact allowlist: eleven package-hashed runner, compatibility, discovery, lineage, and profile
   assets only.
 - Existing managed asset identities must be captured before replacement.
@@ -56,7 +58,7 @@ from silently becoming permission to start Virtuoso.
 
 - Operator command: `wp14-role-discovery` with zero arguments.
 - MCP exposure: none.
-- Fixed source: `MyDesignLib/Differential_Amplifier_TB2/schematic`.
+- Fixed source: `example_source_lib/ExampleSourceCell/schematic`.
 - OA lifecycle: mode `r`, close without save.
 - Required structure: 35 instances, 14 nets, eight terminals.
 - Required source fingerprint:
@@ -66,7 +68,7 @@ from silently becoming permission to start Virtuoso.
 - Private stream/public result: at most 65,536/16,384 bytes.
 - Runtime writes: only bounded mode-700/mode-600 lock, before-snapshot, redacted result, and
   PID-scoped `.before.*.tmp`/`.result.*.tmp` failure artifacts under
-  `/home/buet/cds_work/.cadence_mcp/wp14-role-discovery`.
+  `/example/workspace/.cadence_mcp/wp14-role-discovery`.
 - Result: bounded counts, opaque source-bound commitments, allowlisted enums, ambiguity/blocker
   enums, and invariant booleans only.
 

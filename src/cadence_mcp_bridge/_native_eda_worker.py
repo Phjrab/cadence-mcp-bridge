@@ -159,6 +159,9 @@ class EdaWorker(object):
             os.close(parent)
 
     def measure_live(self, session, job, deadline, limit):
+        self.measure_live_size(session, job, deadline, limit)
+
+    def measure_live_size(self, session, job, deadline, limit):
         for attempt in range(LIVE_SCAN_ATTEMPTS):
             session.check()
             if os.times()[4] >= deadline:
@@ -175,7 +178,7 @@ class EdaWorker(object):
             else:
                 if os.times()[4] >= deadline or max(logical, allocated) > limit:
                     raise ValueError("native_worker_owned_process_limit")
-                return
+                return max(logical, allocated)
 
     def copy_capacity(self, snapshots, job, limit):
         # Logical payload alone misses small-file/directory block allocation.
@@ -387,16 +390,23 @@ class EdaWorker(object):
         self.gate.model_binding(route)
 
     def find_input(self, project):
+        def reject_walk_error(error):
+            raise error
+
         selected, nodes = [], 0
-        for current, dirs, files in os.walk(project):
+        for current, dirs, files in os.walk(project, onerror=reject_walk_error):
             nodes += len(dirs) + len(files)
             if nodes > 4096 or len(current[len(project) :].split("/")) > 16:
                 raise ValueError("native_worker_netlist_inventory")
+            listed_dirs = set(dirs)
             for name in dirs + files:
                 path = current + "/" + name
                 info = os.lstat(path)
                 if not stat.S_ISDIR(info.st_mode) and not stat.S_ISREG(info.st_mode):
                     raise ValueError("native_worker_netlist_link_or_special")
+                # A directory misclassified as a file would not be traversed.
+                if stat.S_ISDIR(info.st_mode) != (name in listed_dirs):
+                    raise ValueError("native_worker_netlist_inventory")
             if "input.scs" in files:
                 selected.append(current + "/input.scs")
         if len(selected) != 1:

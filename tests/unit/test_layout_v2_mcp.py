@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from layout_v2_fixtures import approved
 from mcp import Client
+from test_layout_mcp_cli import route_data
 from test_layout_mcp_cli import server as v1_server
 from test_layout_v2_worker import Synthetic
 from test_shared_reservations import root as root_fixture
@@ -86,6 +87,60 @@ def test_operator_profile_requires_exclusive_launch(monkeypatch):
     monkeypatch.setattr(cli, "run_stdio_server", lambda **kwargs: captured.update(kwargs))
     assert cli.main(["serve-operator", "--layout-v2"]) == 0
     assert captured["operator_mode"] and captured["layout_v2"]
+
+
+def test_layout_requires_the_full_profile_option(monkeypatch, capsys):
+    launches = []
+    monkeypatch.setattr(cli, "run_stdio_server", lambda **kw: launches.append(kw))
+    for flag in ("--l", "--layout", "--layout-v", "--layout-v2=false"):
+        with pytest.raises(SystemExit) as error:
+            cli.main(["serve-operator", flag])
+        assert error.value.code == 2
+    assert not launches
+    for args in ([], ["serve-operator"], ["serve"]):
+        assert cli.main(args) == 0
+    assert launches == [
+        {"operator_mode": True}, {"operator_mode": True}, {"operator_mode": False},
+    ]
+    for args in ([], ["serve-operator"], ["layout"]):
+        with pytest.raises(SystemExit) as help_exit:
+            cli.main([*args, "--help"])
+        assert help_exit.value.code == 0
+        assert "experimental" in capsys.readouterr().out.lower()
+    assert len(launches) == 3
+
+
+async def test_ordinary_operator_discovery_does_not_enable_layout(monkeypatch):
+    for key in ("RUNTIME_SETTINGS_PATH", "RUNTIME_CONTEXT_ID"):
+        monkeypatch.delenv("CADENCE_MCP_" + key, raising=False)
+    # A profile is chosen at launch. Unrecognized environment flags grant nothing.
+    monkeypatch.setenv("CADENCE_MCP_LAYOUT_V2", "true")
+    monkeypatch.setenv("CADENCE_MCP_EXPERIMENTAL_PERSONAL_VM", "true")
+    ordinary = create_default_server(operator_mode=True)
+    assert "experimental" in ordinary.instructions.lower()
+    async with Client(ordinary) as client:
+        names = {t.name for t in (await client.list_tools()).tools}
+        assert names & ALL_LAYOUT_TOOLS == LAYOUT_TOOLS
+        assert not any(n.startswith("cadence_personal_") for n in names)
+        assert "cadence_cmos_delay_result" in names
+        for name, args in (
+            ("cadence_layout_inspect_v2", {"request": {}}),
+            ("cadence_personal_inspect", {}),
+        ):
+            rejected = await client.call_tool(name, args)
+            assert rejected.is_error
+            assert rejected.content[0].text == f"Unknown tool: {name}"
+        for action, (request, _) in route_data().items():
+            response = await client.call_tool(
+                "cadence_layout_" + action, {"request": request.model_dump(mode="json")},
+            )
+            assert response.is_error
+            assert response.structured_content["error"]["details"]["reason"] == (
+                "layout_development_context_required"
+            )
+    explicit = create_default_server(operator_mode=True, layout_v2=True)
+    assert "experimental" in explicit.instructions.lower()
+    assert {t.name for t in await explicit.list_tools()} == ALL_LAYOUT_TOOLS
 
 
 def test_cli_schemas_local_only(capsys):

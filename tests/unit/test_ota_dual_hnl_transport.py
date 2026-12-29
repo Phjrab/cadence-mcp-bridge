@@ -140,8 +140,24 @@ def test_ota_reopen_rejects_missing_or_overlapping_project(capture):
 
 
 def test_v2_support_is_hash_bound_and_does_not_consume_phase_json(monkeypatch):
-    asset, supervisor, framed_support = _ota_supervisor(2)
-    runtime = files("cadence_mcp_bridge").joinpath(asset).read_bytes()
+    asset, supervisor, framed_support = _ota_supervisor(2, workspace_root="/vm/work")
+    import hashlib
+
+    from cadence_mcp_bridge import _ota_mos_candidate_v2_runtime as guest
+
+    raw = files("cadence_mcp_bridge").joinpath(asset).read_bytes()
+    runtime = raw.replace(b"@VM_WORK_ROOT@", b"/vm/work")
+    for pin, name in (
+        (guest.V1_RUNTIME_SHA256, "OTA_V1_RUNTIME_SOURCE"),
+        (guest.V2_SKILL_SHA256, "OTA_V2_SKILL_SOURCE"),
+    ):
+        from base64 import b64decode
+
+        installed = b64decode(json.loads(framed_support)[name], validate=True)
+        assert b"@VM_WORK_ROOT@" not in installed and b"/vm/work/" in installed
+        runtime = runtime.replace(
+            pin.encode("ascii"), hashlib.sha256(installed).hexdigest().encode("ascii")
+        )
     assert len(supervisor) <= 131_072 and supervisor.endswith(runtime)
     header = compile(supervisor[: -len(runtime)], "v2-fixed-header", "exec")
     phase = b'{"original_phase_packet":"unchanged"}'

@@ -1,8 +1,9 @@
+error("Operator locations missing. Use operator-setup render-reference.\n")
 sourceLib = "MyDesignLib"
 sourceCell = "Differential_Amplifier_TB2"
 sourceView = "schematic"
 workLib = "MCP_WorkLib"
-workPath = "/home/buet/cds_work/MCP_WorkLib"
+workPath = "@REF_WORK_LIBRARY@"
 targetCell = "Differential_Amplifier_TB2_MCP_TEST_V2"
 backupCell = "Differential_Amplifier_TB2_MCP_TEST_V2_BACKUP"
 targetView = "schematic"

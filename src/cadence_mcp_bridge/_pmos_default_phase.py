@@ -144,9 +144,9 @@ class Source9Change(object):  # noqa: UP004 - Python 2.6 new-style class
     def __init__(self, scope, scope_sha):
         self.scope = scope
         self.scope_sha = scope_sha
-        self.root = "/home/buet/cds_work/.cadence_mcp"
+        self.root = "@VM_WORK_ROOT@/.cadence_mcp"
         self.source = self.root + "/layout-owned-20261111/CmosLong20261111"
-        self.state = "/home/buet/cds_work/M2Owned_States_20261015_v2/Owned_Inverter_TB"
+        self.state = "@VM_WORK_ROOT@/M2Owned_States_20261015_v2/Owned_Inverter_TB"
         self.operation = scope["operation_id"]
         self.diagnostic = scope["diagnostic_netlist_id"]
         self.library = scope["candidate_library"]
@@ -265,8 +265,8 @@ class Source9Change(object):  # noqa: UP004 - Python 2.6 new-style class
         retained = runtime.layout_retained_bytes()
         for path in (
             self.source,
-            "/home/buet/cds_work/CmosLong_Inputs_20261111_v1",
-            "/home/buet/cds_work/CmosLong_P120_Inputs_20261113_v1",
+            "@VM_WORK_ROOT@/CmosLong_Inputs_20261111_v1",
+            "@VM_WORK_ROOT@/CmosLong_P120_Inputs_20261113_v1",
             self.root + "/layout-owned-20261111/.c1-a02-occupancy-observation-01",
             self.root + "/layout-owned-20261111/.c1-a02-occupancy-observation-02",
         ):
@@ -429,7 +429,7 @@ class Source9Change(object):  # noqa: UP004 - Python 2.6 new-style class
             domain, binding, user, uid = runtime.modules["confirmation"].domain(
                 runtime.profile, runtime.manifest["identity_manifest_sha256"]
             )
-            assert domain == self.root and user == "buet" and uid == 500
+            assert domain == self.root and user == "@VM_USER@" and uid == 500
             before = self.protect(session, binding)
             self.capacity(binding, True)
             marker = self.job + "/" + phase

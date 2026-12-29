@@ -24,8 +24,8 @@ from decimal import Decimal, localcontext
 OTA_SIZING_ROUTE = "registered_ota_mos_sizing"
 SOURCE, CHILD = "Ota17Base20261126", "Ota17Candidate20261126"
 DUT, TB = "self_cascode_ota_17mos", "self_cascode_ota_tb"
-SOURCE_PATH = "/home/buet/cds_work/Ota17BaseOutputs20261126_v1/" + SOURCE
-CHILD_PATH = "/home/buet/cds_work/Ota17CandidateOutputs20261126_v1/" + CHILD
+SOURCE_PATH = "@VM_WORK_ROOT@/Ota17BaseOutputs20261126_v1/" + SOURCE
+CHILD_PATH = "@VM_WORK_ROOT@/Ota17CandidateOutputs20261126_v1/" + CHILD
 CHILD_STATE = os.path.dirname(CHILD_PATH) + "/" + TB + "_ADE"
 SOURCE9_SHA256 = "539794c47d1b5ab57a04030e892ab41763be93a0b752129f5771f2369447c147"
 OTA_SKILL_SHA256 = "9ed25ec92700c9b323ecabbd0e0e2ccea2323b1009fdb8a1fa6c53081be7192c"
@@ -1002,17 +1002,19 @@ class _OtaJob(object):
         copied = max(self.rt.eda.size(self.copy)[:2])
         deadline = os.times()[4] + 45
 
-        class LiveGuard(object):
+        class ActiveSession(object):
             def check(self):
                 session.check()
                 require(time.time() < owner.scope["valid_until_unix"], "approval_expired")
-                writer = max(owner.rt.eda.size(owner.job, live=True)[:2])
-                owner.rt.eda.measure_live(
-                    session,
-                    external,
-                    deadline,
-                    owner.limit - copied - writer - 32768,
-                )
+
+        active = ActiveSession()
+        available = self.limit - copied - 32768
+
+        class LiveGuard(object):
+            def check(self):
+                writer = owner.rt.eda.measure_live_size(active, owner.job, deadline, available)
+                owner.rt.eda.measure_live(active, external, deadline, available - writer)
+                active.check()
 
         return self.legacy.Source9MosJob.run(
             self,

@@ -12,9 +12,12 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from test_operator_operations import operator as operator_fixture
 
 from cadence_mcp_bridge import __main__ as cli
 from cadence_mcp_bridge import native_service, onboarding, runtime_context
+
+operator = operator_fixture
 
 
 @pytest.fixture(autouse=True)
@@ -100,6 +103,112 @@ def test_guide_is_explicit_and_does_not_initialize_state(
     assert "preflight" in serialized
     assert "submit" in serialized and "result" in serialized
     assert list(tmp_path.iterdir()) == []
+
+
+def test_fresh_guide_defers_repair_until_domain_lock(capsys: pytest.CaptureFixture[str]) -> None:
+    guide = invoke(["operator-setup", "guide", "--mode", "fresh"], capsys)
+    steps = {s["id"]: s for s in guide["steps"]}
+    assert steps["environment"]["step"] < steps["domain"]["step"] < steps["repair"]["step"]
+    assert ["cadence-mcp-bridge", "domain", "apply-fresh", "--help"] in (
+        steps["domain"]["help_commands"]
+    )
+    assert "run.lock" in steps["repair"]["guidance"]
+    existing = invoke(["operator-setup", "guide", "--mode", "existing"], capsys)
+    assert all("apply-fresh" not in c for s in existing["steps"] for c in s["help_commands"])
+
+
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        ("managed_root", "environment_managed_root_mismatch"),
+        ("protected_roots", "environment_protected_roots_overlap"),
+        ("job_root", "environment_writable_root_invalid"),
+    ],
+)
+def test_closed_profile_path_diagnostics(
+    starter: Path, capsys: pytest.CaptureFixture[str], case: str, reason: str,
+) -> None:
+    profile = starter / "environment.json"
+    doc = json.loads(profile.read_bytes())
+    if case == "protected_roots":
+        doc["paths"][case].append(doc["paths"]["managed_root"] + "/hidden")
+    else:
+        doc["paths"][case] = "/hidden"
+    profile.write_text(json.dumps(doc), encoding="utf-8")
+    before = snapshot(starter)
+    setup = invoke(["operator-setup", "check", *contract_args(starter)], capsys, expected=1)
+    assert cli.main(["environment", "validate", "--profile", str(profile)]) == 1
+    direct = json.loads(capsys.readouterr().out)
+    assert setup["reason"] == direct["reason"] == reason
+    assert case in setup["guidance"]
+    assert "hidden" not in json.dumps([setup, direct])
+    assert snapshot(starter) == before
+
+
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        ("valid", None),
+        ("provider", "native_provider_runtime_binding_mismatch"),
+        ("grant", "native_grant_runner_mismatch"),
+        ("stale", "native_provider_document_invalid"),
+        ("missing", "native_grant_document_invalid"),
+    ],
+)
+def test_native_runner_checked_locally_before_export_and_on_check(
+    operator: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str], case: str,
+    reason: str | None,
+) -> None:
+    context, grant, _, settings = operator
+    binding = context.binding
+    provider_path = tmp_path / "hidden-provider.json"
+    grant_path = tmp_path / "hidden-grant.json"
+    provider_path.write_text(json.dumps({
+        "schema_version": 1, "identity_manifest_sha256": "c" * 64,
+        "runtime_manifest_sha256": "d" * 64 if case == "provider" else binding.runner_sha256,
+    }), encoding="utf-8")
+    if case == "grant":
+        grant = grant.model_copy(update={"runner_sha256": "d" * 64})
+    grant_path.write_bytes(grant.model_dump_json().encode())
+    native = dict(
+        native_provider_binding=str(provider_path),
+        native_provider_sha256=hashlib.sha256(provider_path.read_bytes()).hexdigest(),
+        operator_grant=str(grant_path),
+        operator_grant_sha256=hashlib.sha256(grant_path.read_bytes()).hexdigest(),
+    )
+    if case == "stale":
+        provider_path.write_bytes(provider_path.read_bytes() + b" ")
+    if case == "missing":
+        grant_path.unlink()
+    doc = json.loads(settings.read_bytes())
+    doc["contexts"][0].update(native)
+    settings.write_text(json.dumps(doc), encoding="utf-8")
+    before = snapshot(tmp_path)
+    checked = invoke([
+        "operator-setup", "check", "--settings", str(settings), "--context", binding.context_id,
+    ], capsys, expected=int(reason is not None))
+    assert snapshot(tmp_path) == before
+    output = tmp_path / "new.json"
+    args = [
+        "operator-setup", "export-runtime", "--profile", str(binding.environment_profile),
+        "--design-registry", str(binding.design_registry), "--pdk-registry",
+        str(binding.pdk_registry), "--context", binding.context_id, "--runner-sha256",
+        binding.runner_sha256, "--authority-ref", binding.authority_ref, "--ledger-ref",
+        binding.ledger_ref, "--resource-state-root", str(tmp_path), "--journal",
+        str(binding.analysis_journal), "--sweep-journal", str(binding.sweep_journal),
+        "--output", str(output),
+    ]
+    for key, value in native.items():
+        args.extend(["--" + key.replace("_", "-"), value])
+    exported = invoke(args, capsys, expected=int(reason is not None))
+    if reason is None:
+        assert output.is_file()
+        assert checked["native_bindings_authenticated"] is False
+        assert exported["native_bindings_authenticated"] is False
+    else:
+        assert checked["reason"] == exported["reason"] == reason
+        assert "hidden" not in json.dumps([checked, exported])
+        assert snapshot(tmp_path) == before
 
 
 def test_starter_check_is_only_local_description(
@@ -278,7 +387,9 @@ def test_export_client_retains_one_complete_snapshot_when_runtime_changes(
 @pytest.mark.parametrize("format", ["codex", "mcp-json", "claude-desktop"])
 def test_export_client_reuses_selected_runtime_without_legacy_or_inherited_defaults(
     starter: Path, capsys: pytest.CaptureFixture[str], format: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("CADENCE_MCP_RUNNER_PATH", "/unapproved/other-user/bin/cadence-runner")
     invoke(runtime_args(starter), capsys)
     before = snapshot(starter)
     output = starter / "client fragment.conf"
@@ -292,6 +403,9 @@ def test_export_client_reuses_selected_runtime_without_legacy_or_inherited_defau
     )
     server = config["mcp_servers" if format == "codex" else "mcpServers"]["cadence-mcp-bridge"]
     assert server["args"] == ["-m", "cadence_mcp_bridge", "serve-operator"]
+    assert server["env"]["CADENCE_MCP_RUNTIME_MODE"] == "operator"
+    assert server["env"]["CADENCE_MCP_REMOTE_ROOT"] == ""
+    assert server["env"]["CADENCE_MCP_RUNNER_PATH"] == ""
     assert server["env"]["CADENCE_MCP_RUNTIME_SETTINGS_PATH"] == str(
         (starter / "runtime.json").resolve(),
     )

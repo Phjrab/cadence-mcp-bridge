@@ -3,7 +3,7 @@
   "campaign_id": "AUTO-PHASE-01",
   "parent_policy_sha256": "cd6ce5e553fe2c30ff6cfa9e2f32c781d873139b991a45ede2882175528fdfe1",
   "operation_ids": ["phased-netlist-v1-deploy", "phased-netlist-v1-run"],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/netlist-v1",
   "source_fingerprint_sha256": "046021f90f70d85d05d59e4f80842f0742d6ca38c186d42ba27106a89b81d714",
   "installed_preflight_helper_sha256": "aade615a42d9b522bf43ed3e509b703c61ea144f4bd31988b21e88cd50ea68e3",
@@ -17,7 +17,7 @@
   "state_tree_sha256": "085b7dae004fc0f88d23fd1507a3de49285927ec870d6a2d6a12001bbf0c1193",
   "model_sha256": "029bf5a0767bedf2ca91301035ad2ad6e354663123402545a1a2d73b99986f8f",
   "profile_sha256": "dea735f2ba81ba5ca714df8dba1b752be1fa3ab67f5742c2cee76eb5af849a4b",
-  "target_cellview": "/home/buet/cds_work/MCP_WorkLib/WP14_AUTO_PHASE_01_TB2/schematic",
+  "target_cellview": "/example/workspace/example_work_lib/ExampleCopiedCell/schematic",
   "files": {
     "run.sh": "7eff5e2b5ee1e1dbb3fa0dcb8d18bd052aef5ec3e4d2b632eba7ff01427d2bb2",
     "netlist_helper.py": "e1d187039fcb33a651196dc19a45692197e7b233b3e2de7aa88bae1005757645",

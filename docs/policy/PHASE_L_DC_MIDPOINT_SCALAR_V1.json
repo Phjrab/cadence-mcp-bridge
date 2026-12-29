@@ -3,7 +3,7 @@
   "campaign_id": "AUTO-PHASE-01",
   "parent_policy_sha256": "754a0e625fb89aebb14f2048f0b699e41c7ef229edecfe9cb1a0316102f92589",
   "operation_ids": ["phasel-dc-midpoint-scalar-v1-deploy", "phasel-dc-midpoint-scalar-v1-read"],
-  "remote_root": "/home/buet/cds_work/.cadence_mcp",
+  "remote_root": "/example/workspace/.cadence_mcp",
   "remote_version": "phase-campaign/dc-midpoint-scalar-v1",
   "midpoint_result_sha256": "bed3104ed38375ea3328e3473691155d656a8ce2b95e105f9c0d5bce22bb03ac",
   "prior_scalar_result_sha256": "9c95e9ead00c4339632afcc5f672f9edefc5eef417ebbc4be9a1436f2633ed79",

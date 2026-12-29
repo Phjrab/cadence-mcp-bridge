@@ -75,7 +75,7 @@ def test_callback_child_uses_fixed_digest_and_strict_frames(
 
 
 def test_callback_child_uses_verified_phase_path_and_source_pin() -> None:
-    work = "/home/buet/native-jobs/copy-1/edit/work"
+    work = "/vm/native-jobs/copy-1/edit/work"
     rendered = guest.render(guest.VERIFY_LENGTH_CALLBACK, {"@WORK@": work})
     assert b"@WORK@" not in rendered
     command = (
@@ -93,12 +93,12 @@ def test_length_job_renders_complete_baseline_and_only_held_fields_afterward() -
     job.sizing = (b"fixed adapter", b"fixed verifier")
     job.route = {"before": _before()}
     job.library = "CmosLongMosFixture"
-    job.owned = "/home/buet/owned"
-    job.source = "/home/buet/source"
+    job.owned = "/vm/owned"
+    job.source = "/vm/source"
     job.source_alias = guest.SOURCE
     job.operation = "00e78318-9c30-4064-9233-5d7d9827ff70"
 
-    values = job.values("/home/buet/job/edit/work")
+    values = job.values("/vm/job/edit/work")
     before = set(re.findall(r'\("([a-z]+)"', values["@BEFORE@"]))
     after = set(re.findall(r'\("([a-z]+)"', values["@AFTER@"]))
     assert before == set(guest.PROPERTIES)
@@ -242,11 +242,11 @@ def test_width_edit_and_detached_reopen_select_mp_and_hold_length() -> None:
     job.axis = guest.sizing_axis(scope["plan"])
     job.route = scope["route_qualification"]
     job.library = scope["subject"]["owned_library"]
-    job.owned = "/home/buet/owned"
-    job.source = "/home/buet/source"
+    job.owned = "/vm/owned"
+    job.source = "/vm/source"
     job.source_alias = guest.SOURCE
     job.operation = "00e78318-9c30-4064-9233-5d7d9827ff70"
-    values = job.values("/home/buet/job/edit/work")
+    values = job.values("/vm/job/edit/work")
     assert (values["@TARGET@"], values["@MASTER@"], values["@RAIL@"]) == ("MP", "pmos1v", "vdd")
     held = set(re.findall(r'\("([a-z]+)"', values["@AFTER@"]))
     assert held == set(guest.PROPERTIES).difference(guest.WIDTH_SIZING_OVERRIDES)
@@ -262,7 +262,7 @@ def test_width_edit_and_detached_reopen_select_mp_and_hold_length() -> None:
 
 
 def test_sizing_trace_surrounds_the_existing_checks_and_save() -> None:
-    work = "/home/buet/job/edit/work"
+    work = "/vm/job/edit/work"
     tokens = {name: name for name in set(re.findall(r"@[A-Z]+@", guest.SIZING_EDIT))}
     tokens.update({"@WORK@": work, "@AFTER@": "heldPropertyCheck()"})
     rendered = guest.render(guest.SIZING_EDIT, tokens)
@@ -466,11 +466,11 @@ def test_wlm_render_uses_batched_properties_and_distinct_read_only_reopen() -> N
     job.wlm_phase = wlm_phase
     job.route = guest.sizing_route(scope)
     job.library = scope["subject"]["owned_library"]
-    job.owned = "/home/buet/owned"
-    job.source = "/home/buet/source"
+    job.owned = "/vm/owned"
+    job.source = "/vm/source"
     job.source_alias = guest.SOURCE
     job.operation = "00e78318-9c30-4064-9233-5d7d9827ff70"
-    values = job.values("/home/buet/job/edit/work")
+    values = job.values("/vm/job/edit/work")
     before, after = values["@BEFORE@"], values["@AFTER@"]
     assert before.count("cdfGetInstCDF(inst)") == 1
     assert set(re.findall(r'\("([a-z]+)"', before)) == set(guest.PROPERTIES)
@@ -483,7 +483,7 @@ def test_wlm_render_uses_batched_properties_and_distinct_read_only_reopen() -> N
     assert b'expected=\'("l" "w" "m")' in edit
     assert b'"pmos1v"' in edit
     assert b"param~>callback==body" in edit
-    assert b"/home/buet/job/edit/work/verify-wlm-callbacks.py" in edit
+    assert b"/vm/job/edit/work/verify-wlm-callbacks.py" in edit
     assert b"mcpMosApplyWL(" not in reopen
     assert b"dbSave(" not in reopen
 

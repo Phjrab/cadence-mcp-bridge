@@ -1,11 +1,12 @@
 #!/bin/bash
+case '@VM_WORK_ROOT@' in @*) echo 'Use operator-setup render-reference first.' >&2; exit 78 ;; esac
 
 set -u
 umask 077
 
-. /home/buet/cds_work/.cadence_mcp/lib/runner-common.sh
+. @VM_WORK_ROOT@/.cadence_mcp/lib/runner-common.sh
 
-SPECTRE_BIN=/home/buet/cadence/MMSIM121/tools/bin/spectre
+SPECTRE_BIN=@REF_SPECTRE@
 SMOKE_SOURCE="$CADENCE_MCP_ROOT/profiles/spectre-smoke/smoke.scs"
 
 [ "$#" -eq 1 ] || cadence_mcp_fail "worker requires one job id" 64

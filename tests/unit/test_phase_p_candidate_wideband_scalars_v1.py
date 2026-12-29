@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import historical_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,14 +22,16 @@ scalar = importlib.import_module("phase_p_candidate_wideband_scalars_v1")
 def test_policy_pins_completed_wideband_psf_and_files() -> None:
     policy = json.loads(scalar.POLICY.read_text(encoding="utf-8"))
     parent = json.loads(scalar.wide.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == scalar._sha(scalar.v1._canonical(parent))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        scalar.wide.POLICY, scalar._sha(scalar.v1._canonical(parent))
+    )
     assert policy["wideband_result_sha256"] == scalar.WIDEBAND_RESULT_SHA256
     assert policy["psf_tree_sha256"] == scalar.PSF_SHA256
     assert policy["psf_bytes"] == 13805
     assert policy["spectre_attempt_count"] == 7
     assert policy["new_simulation"] is False
     for name, path in scalar.LOCAL_FILES.items():
-        assert scalar._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 

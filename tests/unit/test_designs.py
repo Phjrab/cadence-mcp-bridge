@@ -89,7 +89,7 @@ def test_logical_ids_reject_paths_commands_unicode_and_oversize(field: str, valu
 
 
 @pytest.mark.parametrize("field", ["library", "cell", "view"])
-@pytest.mark.parametrize("value", ["/home/private", "a$(id)", "a\n", "한글", "a" * 65])
+@pytest.mark.parametrize("value", ["/vm/private", "a$(id)", "a\n", "한글", "a" * 65])
 def test_private_binding_is_a_bounded_name(field: str, value: str) -> None:
     payload = description()
     payload["designs"][0]["binding"][field] = value
@@ -265,7 +265,7 @@ async def test_introspection_uses_snapshot_and_never_contacts_backend(tmp_path: 
             {"design_id": "../escape"},
             {"design_id": 1},
             {"design_id": "example-amplifier", "library": "Other"},
-            {"design_id": "example-amplifier", "path": "/home/private"},
+            {"design_id": "example-amplifier", "path": "/vm/private"},
         ):
             assert (await client.call_tool("cadence_describe_design", arguments)).is_error
     with pytest.raises(InvalidInputError):

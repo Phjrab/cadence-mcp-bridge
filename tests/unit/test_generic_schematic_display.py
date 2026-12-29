@@ -13,6 +13,7 @@ from cadence_mcp_bridge.generic_schematic_display import (
 )
 from cadence_mcp_bridge.generic_schematic_master import ExternalMaster
 from cadence_mcp_bridge.generic_schematic_native import compile_native_cells
+from cadence_mcp_bridge.operator_locations import DesignLocation
 from cadence_mcp_bridge.research_circuit import Circuit
 from cadence_mcp_bridge.schematic_readability import render_routes
 from cadence_mcp_bridge.schematic_readability_checks import check_drawing
@@ -95,7 +96,13 @@ def test_external_symbol_checked_in_both_phases_before_target_open() -> None:
     )
     op = "00000000-0000-4000-8000-000000000012"
     for stage, method in (("save", "pbSave"), ("reopen", "pbRead")):
-        program, marker = compile_native_cells((bench,), stage, op, external_masters=(master,))
+        program, marker = compile_native_cells(
+            (bench,),
+            stage,
+            op,
+            location=DesignLocation("/vm/work", "LIB"),
+            external_masters=(master,),
+        )
         body = program.decode("ascii").split("procedure(gsMain()", 1)[1]
         assert body.index('gsExternal("' + dut.name + '"') < body.index(
             method + '("' + bench.name + '"'
@@ -103,14 +110,26 @@ def test_external_symbol_checked_in_both_phases_before_target_open() -> None:
         assert marker.endswith(op)
         assert "rdCheckText" in program.decode()
     with pytest.raises(ValueError, match="external child"):
-        compile_native_cells((bench,), "save", op)
+        compile_native_cells((bench,), "save", op, location=DesignLocation("/vm/work", "LIB"))
     with pytest.raises(ValueError, match="external child"):
-        compile_native_cells((dut, bench), "save", op, external_masters=(master,))
+        compile_native_cells(
+            (dut, bench),
+            "save",
+            op,
+            location=DesignLocation("/vm/work", "LIB"),
+            external_masters=(master,),
+        )
     wrong = master.model_copy(
         update={"frame": frame.model_copy(update={"evidence_sha256": "2" * 64})}
     )
     with pytest.raises(ValueError, match="frame differ"):
-        compile_native_cells((bench,), "save", op, external_masters=(wrong,))
+        compile_native_cells(
+            (bench,),
+            "save",
+            op,
+            location=DesignLocation("/vm/work", "LIB"),
+            external_masters=(wrong,),
+        )
 
 
 def test_compact_amplifier_keeps_verified_polarity_and_native_symbol_shapes() -> None:
@@ -176,7 +195,10 @@ def test_compact_amplifier_keeps_verified_polarity_and_native_symbol_shapes() ->
     assert len(differential_segments(symbol)) == 8
     for stage in ("save", "reopen"):
         source, _ = compile_native_cells(
-            (amplifier, parent), stage, "00000000-0000-4000-8000-000000000035"
+            (amplifier, parent),
+            stage,
+            "00000000-0000-4000-8000-000000000035",
+            location=DesignLocation("/vm/work", "LIB"),
         )
         assert b"gsGlyphCheck(cv glyph)" in source and b"length(matches)==1" in source
     bad = amplifier.symbol.model_copy(

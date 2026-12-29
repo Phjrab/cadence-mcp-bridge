@@ -1,6 +1,8 @@
 # Next release notes — proposal
 
-Current2026-10-17 preparation uses
+For the current unpublished build, see the [2.3.0 candidate notes](releases/2.3.0/RELEASE_NOTES.md).
+
+The 2026-10-17 preparation used
 [the additive2.1.0 candidate notes](releases/2.1.0/RELEASE_NOTES.md).
 The following v1-era proposal is preserved historical evidence; it does not select
 the current version or qualify later features. Published2.0.0 remains unchanged.

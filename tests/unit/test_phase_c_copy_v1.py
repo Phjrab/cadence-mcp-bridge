@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from phase_fixture import phase_parent
+from reference_fixture import SYNTHETIC, historical_digest, render
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -17,13 +19,21 @@ copy_v1 = importlib.import_module("phase_c_copy_v1")
 def test_copy_policy_pins_v7_and_exact_lf_files() -> None:
     policy = json.loads(copy_v1.POLICY.read_text(encoding="utf-8"))
     old = json.loads(copy_v1.facts_v7.POLICY.read_text(encoding="utf-8"))
-    assert policy["parent_policy_sha256"] == copy_v1._sha(copy_v1.v1._canonical(old))
+    assert policy["parent_policy_sha256"] == phase_parent(
+        copy_v1.facts_v7.POLICY, copy_v1._sha(copy_v1.v1._canonical(old))
+    )
     assert policy["v7_files"] == old["files"]
     assert policy["operation_ids"] == list(copy_v1.OPERATIONS.values())
-    assert policy["target_cell"] == copy_v1.TARGET_CELL
+    # The reviewed archive substitutes the cell name as well as its directory.
+    assert policy["target_cell"] == "/example/workspace/example_work_lib/ExampleCopiedCell"
+    fixed = Path(render(copy_v1.TARGET_CELL.encode()).decode())
+    assert fixed.parent == Path(SYNTHETIC.phase_view).parents[1]
+    assert copy_v1._sha(fixed.name.encode()) == (
+        "ea0f4fff52cf32f89ea160a780b454cac1eb922a6b061e76a812dc3204303615"
+    )
     for name, path in copy_v1.LOCAL_FILES.items():
         assert not path.is_symlink()
-        assert copy_v1._sha(path.read_bytes()) == policy["files"][name]
+        assert historical_digest(path) == policy["files"][name]
         assert b"\r" not in path.read_bytes()
 
 
@@ -39,7 +49,7 @@ def test_copy_requires_successful_v7_observation(
 ) -> None:
     old = json.loads(copy_v1.facts_v7.POLICY.read_text(encoding="utf-8"))
     base = json.loads(copy_v1.v1.POLICY.read_text(encoding="utf-8"))
-    digest = copy_v1._sha(copy_v1.v1._canonical(old))
+    digest = phase_parent(copy_v1.facts_v7.POLICY, copy_v1._sha(copy_v1.v1._canonical(old)))
     monkeypatch.setattr(copy_v1.facts_v7, "_authority", lambda: (old, digest, tmp_path, base))
 
     def fake_read(path: Path) -> dict[str, str]:

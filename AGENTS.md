@@ -282,4 +282,4 @@ Publish bridge APIs, operator workflows, reusable circuit declarations and synth
 
 Never add a generic shell, SSH command, SKILL eval, or OCEAN script execution tool. Never commit SSH keys, credentials, license values, PDK content, proprietary netlists, raw/PSF data, or unrestricted logs.
 
-The CentOS system Python and OS must not be upgraded or modified. Remote writes are limited to `/home/buet/cds_work/.cadence_mcp` until explicitly authorized in WP-11.
+The CentOS system Python and OS must not be upgraded or modified. Remote writes are limited to `<VM_WORK_ROOT>/.cadence_mcp` until explicitly authorized in WP-11.
