@@ -11,4 +11,4 @@
   automatic correction of shorts, via errors, opens and spacing violations.
 
 See the [candidate changes](docs/releases/2.3.0/RELEASE_NOTES.md) and
-[pending qualification checks](docs/releases/2.3.0/QUALIFICATION.md).
+[qualification record](docs/releases/2.3.0/QUALIFICATION.md).

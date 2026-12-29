@@ -25,7 +25,7 @@ Experimental drawing, DRC, LVS and reporting stay off by default.
    #216 last because its ground-contact checks depend on the drawing schema.
    Verify that integration preserves report review and redraw by a person or
    agent without exposing automatic correction of shorts, via errors, opens
-   or spacing violations. See the [pending redraw check](QUALIFICATION.md).
+   or spacing violations. See the [redraw evidence](QUALIFICATION.md).
    The earlier series follows a different history. In particular, #207, #208
    and #210 each branch from #206. Taking #210 alone cannot bring in the other two.
 

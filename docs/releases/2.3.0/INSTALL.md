@@ -4,6 +4,14 @@
 For normal installation, use the [published 2.2.0 release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0)
 and its own instructions. Do not mix files from different builds.
 
+In a downloaded bundle, the guides are `INSTALL-2.3.0.md`,
+`RELEASE_NOTES-2.3.0.md` and `QUALIFICATION-2.3.0.md`. Relative links
+use the repository layout. For the operator and experimental setup
+guides, open `docs/POST_01_OPERATOR_SETUP.md`, `docs/INSTALL.md` and
+`docs/PERSONAL_VM.md` at the commit you verified. The older 2.2.0
+installation guide records its pre-publication review. Use the
+published 2.2.0 assets and their own checksums for rollback.
+
 ## Check the candidate files
 
 Use Windows PowerShell with Python 3.12 and the Windows OpenSSH Client.

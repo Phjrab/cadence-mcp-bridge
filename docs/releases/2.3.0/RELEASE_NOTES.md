@@ -4,6 +4,11 @@
 [installation and rollback guide](INSTALL.md) and
 [qualification limits](QUALIFICATION.md) before changing clients.
 
+For a standalone download, use `INSTALL-2.3.0.md` and
+`QUALIFICATION-2.3.0.md` from the same bundle. Other relative links
+refer to the repository at the reviewed commit, starting under
+`docs/releases/2.3.0/`.
+
 ## Changes since 2.2.0
 
 - Operators can bind a design library to a context and validate workspace
@@ -30,8 +35,9 @@
 
 ## Limits
 
-The candidate requires separate installed and site qualification. The
-synthetic adapter supplies no native backend. Report handling is limited
+The [qualification record](QUALIFICATION.md) separates installation checks
+from trials on a specific VM. The synthetic adapter supplies no native
+backend. Report handling is limited
 to supported formats and registered inputs. An incomplete or ambiguous
 report stops the campaign. A clean DRC alone cannot establish connectivity.
 Automatic DRC/LVS repair (including shorts, via errors, opens and spacing

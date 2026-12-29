@@ -11,7 +11,7 @@ the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
-| **2.3.0** | Unpublished release candidate. Native qualification pending. | [Candidate installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
+| **2.3.0** | Unpublished release candidate. See the qualification record for tested environments. | [Candidate installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
 | **2.2.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0). Use its own assets. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
@@ -53,8 +53,9 @@ unrestricted OA/PSF access or license bypass.
   [drawing plans](docs/EXPERIMENTAL_DRAWING_PLAN.md) and the
   [synthetic adapter](examples/personal_vm/README.md).
 - **Verification.** A saved layout still needs DRC and LVS, both repeated on
-  the same revision, and all mandatory placement checks. The installed
-  candidate has no new field qualification yet.
+  the same revision, and all mandatory placement checks. See the
+  [qualification record](docs/releases/2.3.0/QUALIFICATION.md) for the
+  checks run with a site adapter and the limits of that evidence.
 
 ## Workflows carried forward from 2.2.0
 

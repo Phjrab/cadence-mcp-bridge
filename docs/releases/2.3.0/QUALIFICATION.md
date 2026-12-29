@@ -1,39 +1,73 @@
 # 2.3.0 candidate qualification
 
-**Pending.** This checklist describes the required evidence for this build.
-Earlier release results and individual site trials retain their original
-scope. No field result is asserted for this candidate.
+**Unpublished.** This record covers a Windows host and one operator's Linux
+VM. It identifies which parts of the candidate were exercised and which
+parts require a site installation. It does not certify another installation.
 
-| Check | Evidence to review |
+In a downloaded bundle, read `INSTALL-2.3.0.md` for setup and rollback and
+`RELEASE_NOTES-2.3.0.md` for changes. Relative links use the repository
+layout under `docs/releases/2.3.0/` at the reviewed commit.
+
+## Host checks
+
+- On Windows with PowerShell and Python 3.12.10, the
+  [transition verifier](../../../scripts/verify-version-transition.py)
+  installed the published 2.2.0 and candidate wheels with their own
+  runtime locks in an isolated workspace. Upgrade, rollback to 2.2.0 and
+  restoration of the candidate passed. The comparisons covered the 93
+  default declarations, legacy settings and synthetic journal replay.
+  Existing installations stayed in place.
+- Operator setup and synthetic export tests cover a fresh profile and
+  compatible existing contexts. See the [setup review](SUPERSESSION.md)
+  for issue #214 and the boundaries of those checks.
+- Default discovery excludes the experimental layout interface. On the
+  personal VM server, drawing requires an explicit registered plan and
+  verified local bindings. Neither catalog offers an automatic repair tool.
+  The [offline adapter](../../../examples/personal_vm/README.md) supports
+  inspection only. Synthetic tests also cover missing bindings, altered
+  frames and unsupported reports.
+
+## Operator-run checks on one VM
+
+The native checks used Virtuoso, OCEAN, Spectre and Assura on a Linux
+VM with one locally registered Cadence generic CMOS teaching process.
+They required a local operator adapter and registered inputs. The package
+contains no site adapter, PDK or verification rules. Supply
+your own authorized tool installation, isolated workspace, library and
+technology bindings, registered geometry and verification rules, and a
+reviewed local adapter. See [personal VM setup](../../PERSONAL_VM.md).
+
+| Check | Observed result |
 | --- | --- |
-| Package identity | Match project, runtime, lock entry, wheel metadata and installed CLI to 2.3.0. Verify the independently approved manifest and all eight payloads. |
-| Host compatibility | Use the [transition verifier](../../../scripts/verify-version-transition.py) with the verified 2.2.0 and candidate wheels and their matching runtime locks. Check upgrade, rollback and restoration in a new workspace. Compare all 93 default declarations, CLI settings and synthetic journal replay. |
-| Operator setup | Check a fresh synthetic profile and an existing context. Reject inconsistent paths and manifest bindings. Confirm that checking or exporting settings leaves prior state intact. |
-| Experimental layout | Confirm that drawing, DRC, LVS and reporting are off by default. Check that neither the ordinary nor the opt-in catalog offers automatic repair. Exercise the isolated profile with synthetic data. Confirm refusal of missing bindings, mismatched frames and unsupported reports. |
-| Installed site | Separately verify the exact installed build, registered operator context and approved client. Record any untested workflows or unavailable prerequisites. |
-| Layout evidence | Bind each report to its saved revision. Confirm independent reopen, mandatory placement checks and DRC and LVS twice on the same revision before recording completion. |
+| Workspace and library | A new location and a separate library were selected. A small schematic was saved, independently reopened and netlisted. The saved views had the same fingerprints after each read. |
+| Short DC test | One DC analysis of the saved design completed. The result was collected under the same operation ID. The existing ledger gained one reservation. Prior entries, protected capacity and original installation files were preserved. |
+| Baseline layout | A new copy reopened with no mandatory placement findings. DRC was clean and LVS matched, twice on that copy. |
+| Deliberate violation | The test harness inserted an extra conductor in a separate copy. DRC reported one spacing violation. The reported location identified the intended gap between the added trace and existing metal. The report and copy were retained. |
+| Revised plan | After reviewing the reported type and location, the agent chose the complete plan without the extra conductor and drew a fresh copy. Independent readback showed no mandatory placement findings. DRC was clean and LVS matched on both checks of the new copy. |
 
-Check discovery separately with and without a registered drawing. The
-[offline adapter](../../../examples/personal_vm/README.md) allows inspection
-only for this exercise. Require a validated `drawing` and grant `controls`
-set to `none` for drawing inputs, preview and draw. Confirm that the first
-copy requires a complete plan through
-`cadence_personal_draw(operation, target, plan)`.
+The deliberate violation used a controlled site fixture. It does not give
+a client permission to bypass input checks. Earlier incomplete attempts
+were kept separate. The passing sequence includes only completed,
+revision-bound results.
 
-## Required report and redraw check (pending)
+For the DC test, the installed candidate staged and inspected the input,
+submitted the job, queried status and collected the result. The site's
+registered operator helper confirmed the grant. The native runner, drawing
+adapter and site registration are separate prerequisites. These checks did
+not exercise a desktop client's complete connection and restart cycle.
 
-1. Use an approved test cell with one deliberate violation. Record its expected
-   type and location independently. Require a completed DRC report with one
-   matching finding on the saved revision. Preserve the copy and its report.
-2. Have a person or agent read the report, decide the change and submit a
-   complete revised drawing plan for a fresh copy. Keep the schematic, rules
-   and verification options fixed. Check the independent reopen.
-3. Require zero DRC violations and an LVS match, then repeat both checks on
-   that same new revision. Confirm all mandatory placement checks. Missing or
-   ambiguous evidence leaves this check pending.
+## Limits and release review
+
+This exercise used an installed candidate and site components. The host
+package was rebuilt as documentation and test fixes landed. The
+schematic-generating modules and generated programs were compared across
+those builds, and the runtime files used in the layout exercise matched
+the candidate wheel. The checks do not cover every client, process, input
+format or configuration.
 
 Automatic DRC/LVS repair, wire current-capacity verification, parasitic
-extraction and post-layout simulation are unsupported in 2.3.0. Host checks
-cannot establish native execution or qualify an untested process or client.
-Keep private evidence outside public artifacts. Publication requires
-separate approval of the exact candidate and its records.
+extraction, post-layout simulation and other processes are unsupported.
+Clean reports do not establish fabrication sign-off. Complete client
+lifecycle checks, independent review of the final manifest and payloads,
+and explicit publication approval remain separate release steps.
+Keep site evidence and process inputs private.
