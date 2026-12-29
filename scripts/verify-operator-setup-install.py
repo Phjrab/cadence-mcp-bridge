@@ -116,8 +116,13 @@ def verify(workspace: Path) -> dict[str, object]:
         assert guide["mode"] == mode
         domain = next(step for step in guide["steps"] if step["id"] == "domain")
         assert domain["state"] == "NOT_ASSESSED"
-        expected = "plan-fresh" if mode == "fresh" else "register-existing"
-        assert domain["help_commands"] == [["cadence-mcp-bridge", "domain", expected, "--help"]]
+        expected = ("plan-fresh", "apply-fresh") if mode == "fresh" else ("register-existing",)
+        assert domain["help_commands"] == [
+            ["cadence-mcp-bridge", "domain", action, "--help"] for action in expected
+        ]
+        repair = next(step for step in guide["steps"] if step["id"] == "repair")
+        assert repair["state"] == "NOT_ASSESSED"
+        assert domain["step"] < repair["step"] and "run.lock" in repair["guidance"]
         assert inventory(workspace) == before
     contracts = [
         "--profile",
