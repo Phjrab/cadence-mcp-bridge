@@ -12,7 +12,12 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import chain
 
-from .personal_draw_data import check_rectangle_limit, enclosure_layers, transform
+from .personal_draw_data import (
+    check_rectangle_limit,
+    enclosure_layers,
+    substrate_contact,
+    transform,
+)
 from .personal_registration import Data, Refused, require
 
 type Box = tuple[int, int, int, int]
@@ -174,6 +179,8 @@ class _Board:
     internal: list[_Metal] = field(default_factory=list)
     wires: int = 0
     centerline: int = 0
+    substrate: tuple[str, str] | None = None
+    substrate_top: int | None = None
 
     def add(self, spec: Data, row: Data, box: Box) -> int:
         layer, net = row["layer"], row["net"]
@@ -226,6 +233,31 @@ def _fixed(spec: Data, placed: list[Data], board: _Board) -> None:
             board.blocked.setdefault(layer, []).append(box)
 
 
+def _substrate_landing(
+    board: _Board, bottom: Data, top: Data, cut: Data, a: Box, b: Box, masks: list[Box]
+) -> None:
+    stem = f"V{len(board.vias)}_"
+    require(
+        board.substrate_top is None
+        and masks
+        and bottom["id"] == stem + "bottom"
+        and top["id"] == stem + "top"
+        and cut["id"] == stem + "cut",
+        "draw_substrate_template",
+    )
+    # All wires precede the stacks. No fixed terminal or earlier stack may use
+    # this dedicated net, so neither a label nor a second pad can be its wire.
+    runs = [m for m in board.metal if m.net == cut["net"]]
+    lower = [m.box for m in runs if m.layer == bottom["layer"]]
+    require(
+        len(lower) == 1
+        and _inside(lower[0], a)
+        and all(_inside(mask, lower[0]) for mask in masks)
+        and any(m.layer == top["layer"] and _inside(m.box, b) for m in runs),
+        "draw_substrate_landing",
+    )
+
+
 def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data, masks: list[Data]) -> None:
     require(
         (bottom["kind"], top["kind"], cut["kind"]) == ("bottom", "top", "cut")
@@ -249,7 +281,9 @@ def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data, masks: l
     # Every box, including all masks in registration order, must be one
     # translation of the same stack with unambiguous per-layer spacings.
     spaces: set[tuple[int, ...]] = set()
-    for rule in spec["vias"].values():
+    dedicated = board.substrate is not None and board.substrate[0] == cut["net"]
+    matches: list[str] = []
+    for key, rule in spec["vias"].items():
         if (rule["lower"], rule["upper"], rule["cut_layer"]) != (
             bottom["layer"],
             top["layer"],
@@ -275,8 +309,18 @@ def _via(spec: Data, board: _Board, bottom: Data, top: Data, cut: Data, masks: l
             gaps = tuple(r["space"] for r in registered)
             require(all(type(n) is int and n > 0 for n in gaps), "draw_mask_spacing")
             spaces.add((rule["space"], *gaps))
+            if dedicated:
+                matches.append(key)
     require(len(spaces) == 1, "draw_via_template")
+    if dedicated:
+        require(
+            board.substrate is not None and matches == [board.substrate[1]],
+            "draw_substrate_template",
+        )
+        _substrate_landing(board, bottom, top, cut, a, b, boxes)
     board.vias.append((board.add(spec, bottom, a), board.add(spec, top, b)))
+    if dedicated:
+        board.substrate_top = board.vias[-1][1]
     cut_gap, *mask_gaps = spaces.pop()
     board.cuts.setdefault(cut["layer"], []).append((c, cut_gap))
     for row, box, gap in zip(masks, boxes, mask_gaps, strict=True):
@@ -448,6 +492,18 @@ def _connected(spec: Data, board: _Board, groups: _Components, pins: list[Data])
     # layer's union adds no area. This avoids a full sweep per port.
     for key, boxes in labels.items():
         require(_area(metal[key]) == _area(metal[key] + boxes), "draw_pin_open")
+    if board.substrate is not None:
+        net, _ = board.substrate
+        contact = board.substrate_top
+        require(
+            contact is not None
+            and endpoints[net] == 1
+            and board.metal[contact].net == net
+            and groups.root(contact) == roots.get(net),
+            "draw_substrate_open",
+        )
+        # Count one physical contact, leaving the instance terminal inventory intact.
+        endpoints[net] += 1
     require(
         roots.keys() == spec["nets"].keys() and all(endpoints[net] >= 2 for net in roots),
         "draw_missing_terminal",
@@ -470,7 +526,7 @@ def check_wiring(spec: Data, expanded: Data) -> Data:
             and len(spec["vias"]) <= 128,
             "draw_wiring_limit",
         )
-        board = _Board()
+        board = _Board(substrate=substrate_contact(spec))
         _fixed(spec, expanded["instances"], board)
         _drawn(spec, expanded["rectangles"], board)
         distance = _clearances(spec, board)

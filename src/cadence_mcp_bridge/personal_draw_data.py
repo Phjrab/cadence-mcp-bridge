@@ -462,8 +462,36 @@ def _arrays(spec: Data) -> None:
             )
 
 
+def substrate_contact(spec: Data) -> tuple[str, str] | None:
+    """An operator can qualify one masked stack for a dedicated ground port."""
+    if "substrate_contact" not in spec:
+        return None
+    desc = _record(spec["substrate_contact"], "pin", "via")
+    net, key = _name(desc["pin"]), _name(desc["via"])
+    pins, vias = spec["pins"], spec["vias"]
+    require(net in pins and key in vias, "draw_substrate_binding")
+    pin, stack = pins[net], vias[key]
+    masks = stack.get("enclosures", [])
+    # The port name is also its net label. There is no device on this return.
+    require(
+        spec["nets"].get(net) == "ground"
+        and pin["net"] == net
+        and pin["direction"] == "inputOutput"
+        and pin["layers"] == [stack["upper"]]
+        and sum(p["net"] == net for p in pins.values()) == 1
+        and not any(
+            a["net"] == net for member in spec["instances"].values() for a in member["access"]
+        )
+        and 1 <= len(masks) <= 2
+        and all(m["net"] == net for m in masks),
+        "draw_substrate_binding",
+    )
+    return net, key
+
+
 def _registration(spec: Data) -> set[tuple[str, str, str]]:
     with_arrays = type(spec) is dict and "arrays" in spec
+    with_contact = type(spec) is dict and "substrate_contact" in spec
     _record(
         spec,
         "grid",
@@ -477,6 +505,7 @@ def _registration(spec: Data) -> set[tuple[str, str, str]]:
         "symmetry",
         "dummy_pairs",
         *(("arrays",) if with_arrays else ()),
+        *(("substrate_contact",) if with_contact else ()),
     )
     grid = _number(spec["grid"], 1)
     _box(spec["outline"], grid)
@@ -502,6 +531,7 @@ def _registration(spec: Data) -> set[tuple[str, str, str]]:
         pairs.add(keys)
     if with_arrays:
         _arrays(spec)
+    substrate_contact(spec)
     return _symmetry(spec["symmetry"], ids, client=False)
 
 
@@ -565,9 +595,13 @@ def _rectangles(spec: Data, plan: Data) -> list[Data]:
         for j, ((x, y), (u, v)) in enumerate(pairwise(points)):
             box = [min(x, u) - radius, min(y, v) - radius, max(x, u) + radius, max(y, v) + radius]
             add(f"W{i}_{j}", "wire", net, layer, box)
+    contact = spec.get("substrate_contact")
     for i, via in enumerate(plan["vias"]):
         net, key = via["net"], via["via"]
         require(net in spec["nets"] and key in spec["vias"], "draw_via_binding")
+        # Bind the submitted name before expansion discards it.
+        if contact is not None and net == contact["pin"]:
+            require(key == contact["via"], "draw_substrate_template")
         at = _point(via["at"], grid)
         template = spec["vias"][key]
         for kind, layer in (("bottom", "lower"), ("top", "upper"), ("cut", "cut_layer")):

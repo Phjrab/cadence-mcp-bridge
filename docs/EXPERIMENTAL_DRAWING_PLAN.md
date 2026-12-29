@@ -367,6 +367,38 @@ reopen must match the exact tagged rectangles. Register report rules for
 these layers as needed. Local geometry checks cover the declared boxes and
 clearances only. Process qualification still requires independent DRC and LVS.
 
+### Dedicated substrate contact
+
+For a ground port whose only physical endpoint is a substrate contact, the
+operator can add this field to `drawing`. The
+[synthetic fixture](../tests/unit/test_personal_draw_substrate.py) shows
+the complete registration and plan.
+
+```json
+{
+  "substrate_contact": {"pin": "Ref", "via": "Body"}
+}
+```
+
+Register one `inputOutput` pin named after its `ground` net. Its only allowed
+layer is the upper layer of the selected via. No instance terminal or other
+pin may share this net. The via needs one or two enclosures bound to the
+same net. Refresh the drawing specification digest after registration changes.
+The client plan keeps its eight fields.
+
+Place exactly one via on this net using the registered template name.
+Its expanded geometry must identify that template uniquely. Use one lower
+wire that covers the entire bottom pad and fits inside every enclosure.
+At least one upper wire must cover the entire top pad. All conductors on
+the net must connect, and metal must fully cover the pin.
+
+Only this qualified stack supplies a second endpoint for the ground port.
+The instance terminal count stays unchanged. Omitting the declaration
+preserves the ordinary endpoint checks. Both the saved inventory and the
+independent reopen must match the plan. These checks establish the declared
+geometry and connectivity. Substrate behavior still requires process-specific
+verification.
+
 ### Optional OA renderer
 
 An operator can use
