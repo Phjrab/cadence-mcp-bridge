@@ -22,6 +22,7 @@ from cadence_mcp_bridge import (
     personal_routing,
 )
 from cadence_mcp_bridge import personal_geometry as geometry
+from cadence_mcp_bridge.library_visibility import check_visibility
 from cadence_mcp_bridge.personal_bindings import bindings, semantic_markers
 from cadence_mcp_bridge.personal_registration import (
     Data,
@@ -119,9 +120,15 @@ class Campaign:
         require(self.folder.resolve(strict=True) == self.folder, "campaign_path")
         self.enrolled = json.loads(read_local(self.folder / "enrollment.json"))
         require(self.enrolled["scope"] == self.token, "different_grant")
+        # A released checker can read its receipts and acknowledge identical IDs.
+        # A different checker must never extend the original campaign.
+        self.replay_only = self.can_draw and self.enrolled.get("drawing_engine") == (
+            "dc5371fc40695f194595281e763b67d5e65395d948083dc25be3d25fa734ef69"
+        )
         if self.can_draw:
             require(
-                self.enrolled.get("drawing_engine") == personal_draw.code_digest(),
+                self.replay_only
+                or self.enrolled.get("drawing_engine") == personal_draw.code_digest(),
                 "draw_code_changed",
             )
         self.token = sha(self.enrolled)
@@ -174,6 +181,7 @@ class Campaign:
             s = self.state
             return dict(
                 experimental=True,
+                **({"replay_only": True} if self.replay_only else {}),
                 phase=s["phase"],
                 case=s["case"],
                 target=self.token,
@@ -210,10 +218,12 @@ class Campaign:
             return info
 
     def drawing_inputs(self) -> Data:
+        require(not self.replay_only, "draw_code_changed")
         require(self.can_draw, "draw_not_registered")
         return personal_draw.inputs(self.site, self.grant.site_sha256)
 
     def preview(self, target: str, plan: Data) -> Data:
+        require(not self.replay_only, "draw_code_changed")
         with self.guard:
             require(
                 self.can_draw
@@ -266,6 +276,7 @@ class Campaign:
 
     def _enqueue(self, cmd: Data) -> Data:
         """Called under the campaign lock after validating a fresh request."""
+        require(not self.replay_only, "draw_code_changed")
         operation = cmd["operation"]
         state = deepcopy(self.state)
         if state["start"] is None:
@@ -543,7 +554,7 @@ class Campaign:
                 self.can_draw and self.enrolled["drawing_engine"] == personal_draw.code_digest(),
                 "draw_code_changed",
             )
-            drawing = personal_draw.compile_plan(self.site, z["drawing"])
+            drawing = personal_draw.validate_geometry(self.site, z["drawing"])
             require(drawing == item["validated"], "draw_validation_changed")
             if native_plan:
                 create, reopen, native_expected = personal_draw_oa.render(
@@ -694,6 +705,17 @@ class Campaign:
             self._stop(s, "check_limit")
         if s["phase"] in _EDITS and rev >= self.grant.max_revisions:
             self._stop(s, "revision_limit")
+        if kind == "oa":
+            dest = self.site["targets"][rev - 1]
+            result["library_visibility"] = check_visibility(
+                dest["library"],
+                dest["path"],
+                {self.site["cell"] + "/layout"},
+                item["layout"],
+                g.get("ordinary_inventory"),
+            ).model_dump(mode="json")
+        if custom:
+            result["design_review"] = item["design_review"]
         result.update(layout_sha256=item["layout"], next=s["phase"], reason=s["reason"])
         return result
 

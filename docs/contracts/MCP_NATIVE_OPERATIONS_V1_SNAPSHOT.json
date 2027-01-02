@@ -2003,7 +2003,7 @@
     "cadence_validate_research_circuit": {
       "name": "cadence_validate_research_circuit",
       "title": null,
-      "description": "Validate an explicit circuit definition and compute its canonical digest. Local only; unresolved inputs are retained and no native circuit is generated.",
+      "description": "Read cadence://rules/schematic first. Validate an explicit circuit definition and compute its canonical digest. Local only; unresolved inputs are retained and no native circuit is generated.",
       "inputSchema": {
         "$defs": {
           "Analysis": {
@@ -2844,7 +2844,10 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4,
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -2954,6 +2957,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -4627,7 +4645,10 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4,
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -4737,6 +4758,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -5587,7 +5623,7 @@
     "cadence_plan_research_mos_block": {
       "name": "cadence_plan_research_mos_block",
       "title": null,
-      "description": "Prepare a bounded DUT hierarchy from a pinned circuit definition and logical library name. Local declaration only; grants no generation authority.",
+      "description": "Read cadence://rules/schematic first. Prepare a bounded DUT hierarchy from a pinned circuit definition and logical library name. Supply measured_symbols for missing profiles. Requires explicit label_only for stubs. Local only.",
       "inputSchema": {
         "$defs": {
           "Analysis": {
@@ -6428,7 +6464,10 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4,
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -6538,6 +6577,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -6725,6 +6779,44 @@
                 "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
                 "title": "Output Library",
                 "type": "string"
+              },
+              "include_bench": {
+                "default": false,
+                "title": "Include Bench",
+                "type": "boolean"
+              },
+              "measured_symbols": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 512,
+                "title": "Measured Symbols",
+                "type": "array"
+              },
+              "signed_ac_vsin_pair": {
+                "default": false,
+                "title": "Signed Ac Vsin Pair",
+                "type": "boolean"
+              },
+              "wiring_mode": {
+                "$ref": "#/$defs/WiringMode",
+                "default": "routed"
+              },
+              "measured_text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Measured Text Widths",
+                "type": "object"
               }
             },
             "required": [
@@ -7373,6 +7465,13 @@
             ],
             "title": "OverviewLabels",
             "type": "object"
+          },
+          "WiringMode": {
+            "enum": [
+              "routed",
+              "label_only"
+            ],
+            "type": "string"
           }
         },
         "properties": {
@@ -8059,7 +8158,10 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4,
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -8169,6 +8271,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -8878,6 +8995,186 @@
             ],
             "title": "OverviewLabels",
             "type": "object"
+          },
+          "WiringMode": {
+            "enum": [
+              "routed",
+              "label_only"
+            ],
+            "type": "string"
+          },
+          "ColumnGap": {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "title": "Left",
+                "type": "integer"
+              },
+              "right": {
+                "title": "Right",
+                "type": "integer"
+              },
+              "pitch_ticks": {
+                "title": "Pitch Ticks",
+                "type": "number"
+              },
+              "width_ticks": {
+                "title": "Width Ticks",
+                "type": "integer"
+              },
+              "ratio": {
+                "title": "Ratio",
+                "type": "number"
+              },
+              "tracks": {
+                "title": "Tracks",
+                "type": "integer"
+              },
+              "extra_ticks": {
+                "title": "Extra Ticks",
+                "type": "integer"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Reason"
+              }
+            },
+            "required": [
+              "left",
+              "right",
+              "pitch_ticks",
+              "width_ticks",
+              "ratio",
+              "tracks",
+              "extra_ticks",
+              "reason"
+            ],
+            "title": "ColumnGap",
+            "type": "object"
+          },
+          "Focus": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "bounds": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bounds",
+                "type": "array"
+              },
+              "pixels_per_tick": {
+                "title": "Pixels Per Tick",
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "bounds",
+              "pixels_per_tick"
+            ],
+            "title": "Focus",
+            "type": "object"
+          },
+          "SheetPreview": {
+            "additionalProperties": false,
+            "properties": {
+              "column_spacing": {
+                "items": {
+                  "$ref": "#/$defs/ColumnGap"
+                },
+                "title": "Column Spacing",
+                "type": "array"
+              },
+              "screen_fit": {
+                "title": "Screen Fit",
+                "type": "boolean"
+              },
+              "overview": {
+                "$ref": "#/$defs/Focus"
+              },
+              "blocks": {
+                "items": {
+                  "$ref": "#/$defs/Focus"
+                },
+                "title": "Blocks",
+                "type": "array"
+              },
+              "svg": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Svg",
+                "type": "object"
+              },
+              "routing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RouteMetrics"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "column_spacing",
+              "screen_fit",
+              "overview",
+              "blocks",
+              "svg"
+            ],
+            "title": "SheetPreview",
+            "type": "object"
+          },
+          "RouteMetrics": {
+            "additionalProperties": false,
+            "properties": {
+              "crossings": {
+                "title": "Crossings",
+                "type": "integer"
+              },
+              "bends": {
+                "title": "Bends",
+                "type": "integer"
+              },
+              "length_ticks": {
+                "title": "Length Ticks",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "crossings",
+              "bends",
+              "length_ticks"
+            ],
+            "title": "RouteMetrics",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -8901,13 +9198,38 @@
             "default": false,
             "title": "Remote Contact",
             "type": "boolean"
+          },
+          "input_definition_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Input Definition Sha256",
+            "type": "string"
+          },
+          "wiring_by_cell": {
+            "additionalProperties": {
+              "$ref": "#/$defs/WiringMode"
+            },
+            "title": "Wiring By Cell",
+            "type": "object"
+          },
+          "wiring_mode": {
+            "$ref": "#/$defs/WiringMode"
+          },
+          "placement": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SheetPreview"
+            },
+            "title": "Placement",
+            "type": "object"
           }
         },
         "required": [
           "plan",
-          "plan_sha256"
+          "plan_sha256",
+          "wiring_mode",
+          "wiring_by_cell",
+          "input_definition_sha256"
         ],
-        "title": "ResearchMosBlockPreparation",
+        "title": "ResearchMosBlockPlanningResult",
         "type": "object"
       },
       "icons": null,
@@ -8923,7 +9245,7 @@
     "cadence_verify_research_mos_block": {
       "name": "cadence_verify_research_mos_block",
       "title": null,
-      "description": "Compare typed reopen and Spectre projections against an exact MOS-block plan and artifact pins. Native artifact provenance requires independent verification.",
+      "description": "Read cadence://rules/schematic first. Compare typed reopen and Spectre projections against an exact MOS-block plan and artifact pins. Native artifact provenance requires independent verification.",
       "inputSchema": {
         "$defs": {
           "Capacitor": {
@@ -9809,7 +10131,10 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4,
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -9919,6 +10244,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -11051,7 +11391,7 @@
     "cadence_plan_registered_mos_change": {
       "name": "cadence_plan_registered_mos_change",
       "title": null,
-      "description": "Plan one finite MOS property change from supplied qualification evidence. Local only; creates no native authority or artifact provenance.",
+      "description": "Read cadence://rules/schematic first. Plan one finite MOS property change from supplied qualification evidence. Local only; creates no native authority or artifact provenance.",
       "inputSchema": {
         "$defs": {
           "CandidateSourceTarget": {

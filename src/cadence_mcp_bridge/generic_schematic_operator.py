@@ -282,6 +282,18 @@ def operator_reply(envelope: dict[str, Any], release: OperatorRelease) -> dict[s
         ev = record["evidence"]
         artifact("oa", _blob(ev["views"]))
         if stage == "reopen":
+            # A historical job-local reopen alone cannot prove ordinary visibility.
+            if "ordinary_library" in ev:
+                expected_path = hashlib.sha256(location.library_path.encode("utf8")).hexdigest()
+                if (
+                    ev["ordinary_library"] != location.design_library
+                    or ev.get("ordinary_path_sha256") != expected_path
+                ):
+                    raise ValueError("ordinary library differs from the persistent directory")
+                artifact(
+                    "ordinary",
+                    _blob(dict(library=ev["ordinary_library"], views_sha256=digest(ev["views"]))),
+                )
             artifact("readback", base64.b64decode(ev["readback"], validate=True))
         if stage == "netlist":
             raw = base64.b64decode(ev["raw"], validate=True)

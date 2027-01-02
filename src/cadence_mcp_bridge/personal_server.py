@@ -12,6 +12,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, InputRequiredResult, Tool, ToolAnnotations
 
 from cadence_mcp_bridge import __version__
+from cadence_mcp_bridge.design_rules import READ_FIRST, READ_LAYOUT, register_rules
 from cadence_mcp_bridge.personal_campaign import Campaign
 from cadence_mcp_bridge.personal_draw_data import plan_schema, validate_plan
 from cadence_mcp_bridge.personal_registration import Data, Refused, load_site
@@ -64,12 +65,14 @@ def create_server(session: Campaign) -> MCPServer:
         name="cadence-personal-vm",
         version=__version__,
         log_level="WARNING",
-        instructions="EXPERIMENTAL single-user VM. Inspect before each step. Copy only. "
+        instructions=READ_FIRST
+        + "EXPERIMENTAL single-user VM. Inspect before each step. Copy only. "
         "Current capacity unverified. Use the returned target and one fresh UUIDv4. "
         "Check status and result before advancing. Never resubmit an unresolved action. "
         "Automatic correction is unsupported. For a drawing revision, review the findings "
         "and supply a complete revised plan.",
     )
+    register_rules(server)
     read = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
     write = ToolAnnotations(
         read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -85,12 +88,22 @@ def create_server(session: Campaign) -> MCPServer:
         """Read one operation's status. An unresolved operation must be reconciled offline."""
         return session.lookup(operation, False)
 
-    @server.tool(name="cadence_personal_result", annotations=read, structured_output=True)
+    @server.tool(
+        name="cadence_personal_result",
+        description=READ_LAYOUT + "Read the receipt, layout warnings and verification findings.",
+        annotations=read,
+        structured_output=True,
+    )
     async def result(operation: str) -> dict[str, Any]:
         """Read the completed observation or verification findings and reported locations."""
         return session.lookup(operation, True)
 
-    @server.tool(name="cadence_personal_verify", annotations=write, structured_output=True)
+    @server.tool(
+        name="cadence_personal_verify",
+        description=READ_LAYOUT + "Run only the next registered DRC or LVS.",
+        annotations=write,
+        structured_output=True,
+    )
     async def verify(operation: str, target: str) -> dict[str, Any]:
         """Run only the next registered DRC or LVS against the measured revision."""
         return session.submit(operation, target, "verify")
@@ -103,18 +116,33 @@ def create_server(session: Campaign) -> MCPServer:
     if session.can_draw and session.grant.controls == "none":
 
         @server.tool(
-            name="cadence_personal_drawing_inputs", annotations=read, structured_output=True
+            name="cadence_personal_drawing_inputs",
+            description=READ_LAYOUT + "Read registered placement constraints and contact geometry.",
+            annotations=read,
+            structured_output=True,
         )
         async def drawing_inputs() -> dict[str, Any]:
             """Read local placement constraints and port geometry for the approved source."""
             return session.drawing_inputs()
 
-        @server.tool(name="cadence_personal_preview", annotations=read, structured_output=True)
+        @server.tool(
+            name="cadence_personal_preview",
+            description=READ_LAYOUT
+            + "Review candidates, omissions, rail metrics and warnings without writing.",
+            annotations=read,
+            structured_output=True,
+        )
         async def preview(target: str, plan: dict[str, Any]) -> dict[str, Any]:
             """Check a complete placement and routing plan, without drawing or using a revision."""
             return session.preview(target, plan)
 
-        @server.tool(name="cadence_personal_draw", annotations=write, structured_output=True)
+        @server.tool(
+            name="cadence_personal_draw",
+            description=READ_LAYOUT
+            + "Draw a reviewed plan in a fresh copy. Check result warnings before verification.",
+            annotations=write,
+            structured_output=True,
+        )
         async def draw(operation: str, target: str, plan: dict[str, Any]) -> dict[str, Any]:
             """Draw a complete caller-supplied plan in a fresh copy. Poll before verification."""
             return session.submit(operation, target, "draw", plan)

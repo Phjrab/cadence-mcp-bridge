@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" viewBox="0 0 1528 806" font-family="Arial, sans-serif">
+<title>current-mirror / bench · Equal 758 × 740 px viewports</title>
+<rect width="1528" height="806" fill="#d9e3ec"/>
+<g transform="translate(0,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">0 crossings   ·   7 bends   ·   139 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-19 -19.8483 97 94.6966">
+<title>GsMatchedMirrorTbA1 · overview (host drawing preview)</title>
+<rect x="-19.0" y="-19.848284960422163" width="97.0" height="94.69656992084433" fill="white" />
+<rect x="13" y="10" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="42.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="-13" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="25" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="32.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ISET</text>
+<rect x="50" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="61.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VLOW</text>
+<rect x="50" y="48" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="61.5" y="55.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VHIGH</text>
+<line x1="14" y1="26" x2="11" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="32" x2="0" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="18" x2="49" y2="18" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="0" x2="63" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="34" x2="49" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="49" x2="63" y2="46" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="42" x2="30" y2="45" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="6" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="6" x2="63" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="55" x2="63" y2="58" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="0" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="26" x2="0" y2="23" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="35" x2="11" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="35" x2="11" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="18" x2="74" y2="18" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="-3" x2="74" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="74" y1="18" x2="74" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="34" x2="63" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="46" x2="63" y2="34" stroke="#125647" stroke-width="0.45" />
+<text x="0" y="38" font-size="2" font-family="sans-serif" fill="#273444" textLength="11" lengthAdjust="spacingAndGlyphs">gate_bias</text>
+<text x="30" y="48" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="0" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="63" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="63" y="61" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="49" y="17" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">load_a</text>
+<text x="49" y="33" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">load_b</text>
+<text x="0" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="0" y="22" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="-11" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="51" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">VLOW</text>
+<text x="25" y="8" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="51" y="46" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">VHIGH</text>
+<text x="-9" y="23" font-size="3" font-family="sans-serif" fill="#18334d" textLength="8" lengthAdjust="spacingAndGlyphs">ISET</text>
+<text x="45" y="59" font-size="2" font-family="sans-serif" fill="#945023" textLength="14" lengthAdjust="spacingAndGlyphs">Drain_bench</text>
+<text x="13" y="9" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Mirror</text>
+<text x="-15" y="36" font-size="2" font-family="sans-serif" fill="#945023" textLength="12" lengthAdjust="spacingAndGlyphs">Reference</text>
+<text x="-13" y="10" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+<g transform="translate(770,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v6</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">0 crossings   ·   7 bends   ·   139 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-30 -25.2177 108 105.435">
+<title>GsMatchedMirrorTbA1 · overview (host drawing preview)</title>
+<rect x="-30.0" y="-25.217678100263853" width="108.0" height="105.4353562005277" fill="white" />
+<rect x="13" y="10" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="42.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="-13" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="25" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="32.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ISET</text>
+<rect x="50" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="61.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VLOW</text>
+<rect x="50" y="48" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="61.5" y="55.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VHIGH</text>
+<line x1="14" y1="26" x2="11" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="32" x2="0" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="18" x2="49" y2="18" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="0" x2="63" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="34" x2="49" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="49" x2="63" y2="46" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="42" x2="30" y2="45" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="6" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="6" x2="63" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="55" x2="63" y2="58" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="0" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="26" x2="0" y2="23" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="35" x2="11" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="35" x2="11" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="18" x2="74" y2="18" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="-3" x2="74" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="74" y1="18" x2="74" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="34" x2="63" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="63" y1="46" x2="63" y2="34" stroke="#125647" stroke-width="0.45" />
+<text x="0" y="38" font-size="2" font-family="sans-serif" fill="#273444" textLength="11" lengthAdjust="spacingAndGlyphs">gate_bias</text>
+<text x="30" y="48" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="0" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="63" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="63" y="61" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="49" y="17" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">load_a</text>
+<text x="49" y="33" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">load_b</text>
+<text x="0" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="0" y="22" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="-11" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="51" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">VLOW</text>
+<text x="25" y="8" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="51" y="46" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">VHIGH</text>
+<text x="-9" y="23" font-size="3" font-family="sans-serif" fill="#18334d" textLength="8" lengthAdjust="spacingAndGlyphs">ISET</text>
+<text x="34" y="1" font-size="2" font-family="sans-serif" fill="#945023" textLength="14" lengthAdjust="spacingAndGlyphs">Drain_bench</text>
+<text x="13" y="8" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Mirror</text>
+<text x="-26" y="27" font-size="2" font-family="sans-serif" fill="#945023" textLength="12" lengthAdjust="spacingAndGlyphs">Reference</text>
+<text x="-13" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+</svg>

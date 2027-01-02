@@ -20,6 +20,7 @@ from cadence_mcp_bridge.candidate_cli import (
     read_candidate_document,
 )
 from cadence_mcp_bridge.config import BridgeConfig
+from cadence_mcp_bridge.design_rules import READ_FIRST, READ_SCHEMATIC, register_rules
 from cadence_mcp_bridge.errors import BridgeError, ConfigurationError
 from cadence_mcp_bridge.onboarding import _local_path
 from cadence_mcp_bridge.operator_operations import OperationRejected
@@ -142,10 +143,13 @@ def register_research_generation_tools(
     binding: ResearchGenerationBinding,
     service: RegisteredResearchGeneration,
 ) -> None:
+    register_rules(server)
+
     @server.tool(
         annotations=_READ,
         structured_output=True,
-        description="Read exact registered generation plan, bench and scope identities.",
+        description=READ_SCHEMATIC
+        + "Read exact registered generation plan, bench and scope identities.",
     )
     def cadence_plan_registered_research_generation(
         request: ResearchGenerationQuery,
@@ -163,7 +167,8 @@ def register_research_generation_tools(
             open_world_hint=True,
         ),
         structured_output=True,
-        description="Apply one operator-registered research generation or replay its existing ID.",
+        description=READ_SCHEMATIC
+        + "Apply one operator-registered research generation or replay its existing ID.",
     )
     def cadence_apply_registered_research_generation(
         request: ResearchGenerationQuery,
@@ -173,7 +178,11 @@ def register_research_generation_tools(
         except (OSError, ValueError, BridgeError):
             raise ToolError(_REJECTED) from None
 
-    @server.tool(annotations=_READ, structured_output=True)
+    @server.tool(
+        annotations=_READ,
+        structured_output=True,
+        description=READ_SCHEMATIC + "Check status and ordinary library visibility.",
+    )
     def cadence_registered_research_generation_status(
         request: ResearchGenerationQuery,
     ) -> ResearchGenerationStatus:
@@ -185,7 +194,8 @@ def register_research_generation_tools(
     @server.tool(
         annotations=_READ,
         structured_output=True,
-        description="Read verified generation handoff digests for operator registration.",
+        description=READ_SCHEMATIC
+        + "Read verified generation handoff digests for operator registration.",
     )
     def cadence_registered_research_generation_handoff(
         request: ResearchGenerationQuery,
@@ -200,6 +210,7 @@ def create_research_generation_server(config: BridgeConfig, path: Path, digest: 
     _, binding, service = _load(config, path, digest)
     server = MCPServer(
         name="cadence-registered-research-generation",
+        instructions=READ_FIRST,
         version=__version__,
         log_level="WARNING",
     )

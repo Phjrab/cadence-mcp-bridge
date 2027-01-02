@@ -17,6 +17,7 @@ from cadence_mcp_bridge.research_generation_preparation import (
     ResearchGenerationPreparationRequest,
     prepare_research_generation,
 )
+from cadence_mcp_bridge.schematic_defaults import RoutingError
 
 _MANIFEST = "preparation.private.json"
 _EVIDENCE_LIMIT = 65_536
@@ -44,6 +45,9 @@ def run_prepare_research_generation(arguments: argparse.Namespace) -> int:
             if name != _MANIFEST:
                 _export_research(output / name, raw)
         digest = _export_research(output / _MANIFEST, prepared.files[_MANIFEST])
+    except RoutingError as exc:
+        print(json.dumps({"status": "SCHEMATIC_ROUTING_REJECTED", "reason": str(exc)}))
+        return 2
     except (OSError, ValueError, BridgeError):
         print(json.dumps({"status": "RESEARCH_GENERATION_PREPARATION_REJECTED"}))
         return 2

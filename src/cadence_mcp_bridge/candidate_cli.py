@@ -42,6 +42,7 @@ from cadence_mcp_bridge.runtime_context import (
     load_runtime,
     validate_runtime_document,
 )
+from cadence_mcp_bridge.schematic_defaults import RoutingError
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel, canonical_digest
 
 if TYPE_CHECKING:
@@ -1760,6 +1761,7 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
             }
         elif action == "verify-research-raw-netlist":
             from cadence_mcp_bridge.research_adapters import (
+                ResearchMosBlockPlanningResult,
                 ResearchMosBlockPreparation,
                 compare_raw_netlist,
             )
@@ -1769,9 +1771,9 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
             output = _output(
                 arguments.output, {_local_path(arguments.plan), _local_path(netlist_path)}
             )
-            preparation = ResearchMosBlockPreparation.model_validate_json(
-                read_candidate_document(arguments.plan)
-            )
+            preparation: ResearchMosBlockPreparation = TypeAdapter(
+                ResearchMosBlockPlanningResult | ResearchMosBlockPreparation
+            ).validate_json(read_candidate_document(arguments.plan))
             if preparation.plan_sha256 != arguments.expected_plan_sha256:
                 raise OperationRejected("research_mos_block_plan_digest_mismatch")
             netlist_result = compare_raw_netlist(
@@ -1795,6 +1797,7 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
                 RegisteredMosChangeRequest,
                 ResearchCircuitRequest,
                 ResearchMosBlockEvidenceRequest,
+                ResearchMosBlockPlanningResult,
                 ResearchMosBlockRequest,
                 compare_mos_block,
                 plan_mos,
@@ -1823,6 +1826,11 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
                 ),
                 "execution_authorized": False,
             }
+            if isinstance(local_result, ResearchMosBlockPlanningResult):
+                result.update(
+                    wiring_mode=local_result.wiring_mode,
+                    wiring_by_cell=local_result.wiring_by_cell,
+                )
         elif action == "pmos-dc-compare":
             result = _pmos_dc_compare(arguments)
         elif action == "amplifier-width-compare":
@@ -2047,6 +2055,9 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
         result.update(remote_contact=remote_contact, budget_reset_or_refund=False)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
         return 0
+    except RoutingError as exc:
+        print(json.dumps({"status": "SCHEMATIC_ROUTING_REJECTED", "reason": str(exc)}))
+        return 2
     except (OSError, ValueError, BridgeError, sqlite3.Error, KeyError, TypeError, RecursionError):
         if action == "apply-pmos-default":
             guidance = (

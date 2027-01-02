@@ -8,6 +8,7 @@ from itertools import combinations
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from cadence_mcp_bridge.layout_review import drawing_review, registration
 from cadence_mcp_bridge.personal_draw_connectivity import check_terminal_metal, check_wiring
 from cadence_mcp_bridge.personal_draw_data import (
     _box,
@@ -38,6 +39,9 @@ def code_digest() -> str:
     """The same checker implementation must govern all revisions in a campaign."""
     files = (
         "personal_draw",
+        "layout_review",
+        "layout_power",
+        "library_visibility",
         "personal_draw_data",
         "personal_draw_connectivity",
         "personal_draw_placement",
@@ -59,6 +63,7 @@ def code_digest() -> str:
 
 def check_registration(site: Data) -> None:
     validate_spec(site["drawing"])
+    registration(site)
     _bindings(site)
     # Path comparisons are lexical here. The fixed adapter must also resolve
     # the actual identities immediately before exclusively creating a copy.
@@ -123,6 +128,7 @@ def prepare(site: Data, state: Data, plan: Data, grant: Grant) -> Data:
         parent=len(items) or None,
         flags=[],
         plan=dict(drawing=deepcopy(plan), rule_pack=result["pack_sha256"]),
+        design_review=result.pop("design_review"),
         validated=result,
     )
     items.append(record)
@@ -267,12 +273,21 @@ def _bindings(site: Data) -> Data:
 
 
 def compile_plan(site: Data, plan: Data) -> Data:
+    """Review a new plan without changing any identity in the drawing contract."""
+    compiled = validate_geometry(site, plan)
+    compiled["design_review"] = drawing_review(site, plan, compiled["wiring"])
+    return compiled
+
+
+def validate_geometry(site: Data, plan: Data) -> Data:
     """This function performs no IO and returns only structured, validated geometry."""
     try:
         spec = site["drawing"]
         result = expand_plan(spec, plan)
         trusted = _bindings(site)
         check = check_placement(spec, plan)
+        if not check["symmetry_pairs"]:
+            check["max_symmetry_error_dbu"] = None
         wire = check_wiring(spec, result)
         require(len(encode(plan)) <= (2 << 20), "draw_size")
         return dict(

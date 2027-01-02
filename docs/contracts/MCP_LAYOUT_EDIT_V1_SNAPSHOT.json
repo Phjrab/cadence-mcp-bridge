@@ -11,7 +11,7 @@
         "readOnlyHint": false,
         "title": null
       },
-      "description": "Apply the exact hashed plan within configured owned-revision authority. Retains uncertain outcomes; identical operation retries never resend a write. Save/reopen verification is separate from DRC/LVS/PEX qualification.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Apply the exact hashed plan within configured owned-revision authority. Retains uncertain outcomes; identical operation retries never resend a write. Save/reopen verification is separate from DRC/LVS/PEX qualification.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -2178,7 +2178,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Read retained layout changes and save/reopen/source-preservation evidence against an exact previous revision; no new apply or physical verification.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Read retained layout changes and save/reopen/source-preservation evidence against an exact previous revision; no new apply or physical verification.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -3206,7 +3206,7 @@
         "readOnlyHint": false,
         "title": null
       },
-      "description": "Fork a registered source into an exclusive owned working revision. Original remains protected; operation identity prevents duplicate copies.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Fork a registered source into an exclusive owned working revision. Original remains protected; operation identity prevents duplicate copies.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -4233,7 +4233,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Inspect one registered layout revision, objects and observed DBU/grid/LPP. Requires a configured development context; no caller paths or commands.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Inspect one registered layout revision, objects and observed DBU/grid/LPP. Requires a configured development context; no caller paths or commands.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -4963,7 +4963,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Validate typed move/add_rect/add_pin edits against an observed revision. Absolute orient and create-only connect_terminal edits require qualified routes. Returns exact plan hash and predicted diff; planning performs no layout write.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Validate typed move/add_rect/add_pin edits against an observed revision. Absolute orient and create-only connect_terminal edits require qualified routes. Returns exact plan hash and predicted diff; planning performs no layout write.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -6594,7 +6594,7 @@
         "readOnlyHint": false,
         "title": null
       },
-      "description": "Select a preserved layout revision by exact baseline hash. Preserves subsequent revisions and partial results; never overwrites the original.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Select a preserved layout revision by exact baseline hash. Preserves subsequent revisions and partial results; never overwrites the original.",
       "execution": null,
       "icons": null,
       "inputSchema": {

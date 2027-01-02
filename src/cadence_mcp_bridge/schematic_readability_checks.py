@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING
 
 from cadence_mcp_bridge.schematic_readability import (
     XY,
+    Box,
     Drawing,
     Readability,
     _electrical,
+    _expanded,
     _inside,
     _master,
     _overlap,
@@ -19,6 +21,89 @@ from cadence_mcp_bridge.schematic_readability import (
 
 if TYPE_CHECKING:
     from cadence_mcp_bridge.research_circuit import Circuit
+
+
+def check_preview_geometry(drawing: Drawing, clearance: int = 0) -> None:
+    """Audit the serialized plan, including both wire labels and reserved note lanes."""
+    boxes = [label.bounds for label in drawing.labels] + [
+        note.bounds for note in drawing.annotations
+    ]
+    for index, box in enumerate(boxes):
+        if any(_overlap(box, other) for other in boxes[:index]):
+            raise ValueError("overlapping label boxes")
+    for segment in drawing.segments:
+        p, q = segment.start, segment.stop
+        if (p[0] == q[0]) == (p[1] == q[1]):
+            raise ValueError("zero or diagonal segment")
+        wire = _segment_box(p, q)
+        if any(_overlap(wire, _expanded(box, max(0, clearance - 1))) for box in boxes):
+            raise ValueError("label/wire overlap or insufficient clearance")
+
+
+def _check_captions(
+    cell: Circuit, profile: Readability, drawing: Drawing, bodies: list[Box]
+) -> None:
+    """Check ownership and row alignment against the emitted coordinates."""
+    from cadence_mcp_bridge.schematic_placement import caption_guard
+    from cadence_mcp_bridge.schematic_readability import _bounds
+
+    slots = {s.instance: s for s in profile.slots}
+    notes = {(n.name, n.role): n for n in drawing.annotations}
+    occupied = bodies + [n.bounds for n in drawing.annotations if n.role in ("port", "group")]
+    occupied.extend(label.bounds for label in drawing.labels)
+    occupied.extend(_segment_box(s.start, s.stop) for s in drawing.segments)
+    if profile.port_symbol:
+        a, b, c, d = profile.port_symbol.bbox
+        occupied.extend((x + a, y + b, x + c, y + d) for x, y in drawing.ports.values())
+    alignments: dict[tuple[int, str], set[tuple[str, int, int, int]]] = {}
+    for inst, body in zip(cell.instances, bodies, strict=True):
+        n = notes[inst.name, "instance"]
+        value = notes.get((inst.name, "dimensions")) or notes.get((inst.name, "value"))
+        x, y, u, v = n.bounds
+        block = n.bounds
+        if value:
+            lft, _, right, top = value.bounds
+            if value.height != profile.style.text_height:
+                raise ValueError("device values must share the configured text height")
+            if y != top + 1 or min(u, right) <= max(x, lft):
+                raise ValueError("device name and value must stay together")
+            block = _bounds((n.bounds, value.bounds))
+        side, guard = caption_guard(body, block)
+        if any(_overlap(guard, box) for box in occupied):
+            raise ValueError("obstruction in device caption or between caption and symbol")
+        occupied.append(guard)
+        # An aligned row may have different name lengths. Compare common
+        # left, centre or right anchors relative to the owning symbol.
+        a, b, c, d = body
+        offsets: tuple[int, ...]
+        if side in ("above", "below"):
+            anchor = (a + c) // 2
+            offsets = (x - anchor, (x + u) // 2 - anchor, u - anchor)
+            baseline = y - d if side == "above" else v - b
+        else:
+            offsets = (x - c if side == "right" else u - a,)
+            baseline = y - (b + d) // 2
+        options = {(side, baseline, i, pos) for i, pos in enumerate(offsets)}
+        key = (slots[inst.name].row, inst.kind)
+        alignments.setdefault(key, options.copy()).intersection_update(options)
+        if not alignments[key]:
+            raise ValueError("inconsistent device name positions within a row")
+    if profile.schema_version >= 6:
+        for note in drawing.annotations:
+            if note.role != "group":
+                continue
+            for inst, body in zip(cell.instances, bodies, strict=True):
+                if slots[inst.name].group != note.name:
+                    continue
+                try:
+                    _, guard = caption_guard(body, note.bounds)
+                except ValueError:
+                    continue
+                if not any(_overlap(guard, b) for b in occupied if b != note.bounds):
+                    occupied.append(guard)
+                    break
+            else:
+                raise ValueError("group name must be adjacent to an unobstructed member")
 
 
 def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None:
@@ -37,7 +122,7 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
     segments = drawing.segments
     crossings = set()
     named: dict[str, set[XY]] = defaultdict(set)
-    if profile.prefer_direct_wires:
+    if profile.prefer_direct_wires or profile.schema_version >= 6:
         for port in cell.ports:
             if port.name == port.net and port.net not in profile.label_nets:
                 named[port.net].add(drawing.ports[port.name])
@@ -55,24 +140,44 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
                 for i in cell.instances
                 if profile.passive_values and passive_text(i)
             ]
-            + [("group", g) for g in {s.group for s in profile.slots}]
+            + [
+                ("group", g)
+                for g in {s.group for s in profile.slots}
+                if profile.schema_version < 6
+                or any(n.role == "group" and n.name == g for n in drawing.annotations)
+            ]
             + [("port", p.name) for p in cell.ports]
         )
         if Counter((n.role, n.name) for n in drawing.annotations) != Counter(required):
             raise ValueError("missing or duplicate display annotation")
         names = {i.name: i for i in cell.instances}
-        if any(
-            n.text != (passive_text(names[n.name]) if n.role == "value" else None)
-            for n in drawing.annotations
-        ):
-            raise ValueError("display value differs from the electrical declaration")
-        boxes = []
+        from cadence_mcp_bridge.schematic_placement import dimensions, width
+
+        for n in drawing.annotations:
+            text_expected = passive_text(names[n.name]) if n.role == "value" else None
+            if profile.schema_version >= 4 and n.role == "dimensions":
+                device = names[n.name]
+                if not isinstance(device, Mos):
+                    raise ValueError("dimensions require a MOS device")
+                text_expected = dimensions(device)
+            if n.text != text_expected:
+                raise ValueError("display value differs from the electrical declaration")
+            if profile.schema_version >= 4:
+                x, y = n.at
+                if n.bounds != (x, y, x + width(profile, n.text or n.name, n.height), y + n.height):
+                    raise ValueError("display text bounds differ from planned width")
+        boxes: list[tuple[int, int, int, int]] = []
         for i in cell.instances:
             x, y = drawing.origins[i.name]
             lft, bot, rgt, top = display_frame(
                 frames[_master(i, slots[i.name])], i.name in profile.mirrored_y
             ).bbox
-            boxes.append((lft + x, bot + y, rgt + x, top + y))
+            body = lft + x, bot + y, rgt + x, top + y
+            if profile.schema_version >= 4 and any(_overlap(body, b) for b in boxes):
+                raise ValueError("overlapping measured symbol bodies")
+            boxes.append(body)
+        if profile.schema_version >= 5:
+            _check_captions(cell, profile, drawing, boxes)
         for note in drawing.annotations:
             if any(_overlap(note.bounds, obstacle) for obstacle in boxes) or any(
                 _overlap(note.bounds, s.bounds) for s in drawing.labels

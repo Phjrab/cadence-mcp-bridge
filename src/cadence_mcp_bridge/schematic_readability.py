@@ -24,6 +24,7 @@ from cadence_mcp_bridge.variable_contracts import (
 
 if TYPE_CHECKING:
     from cadence_mcp_bridge.research_circuit import Circuit, Instance
+    from cadence_mcp_bridge.schematic_placement import Packing
 
 Tick = Annotated[int, Field(ge=-100000, le=100000)]
 XY = tuple[int, int]
@@ -101,8 +102,18 @@ class OverviewLabels(VariableModel):
     ports: tuple[Identifier, ...] = ()
 
 
+TextWidths = Annotated[
+    dict[
+        Annotated[str, Field(max_length=256, pattern=r"^[1-9][0-9]*:[ -~]+$")],
+        Annotated[int, Field(ge=1, le=4096)],
+    ],
+    Field(max_length=1024),
+]
+
+
 class Readability(VariableModel):
-    schema_version: Literal[1, 2, 3] = 1
+    schema_version: Literal[1, 2, 3, 4, 5, 6] = 1
+    text_widths: TextWidths = Field(default_factory=dict, exclude_if=lambda v: not v)
     style: ReadableStyle = ReadableStyle()
     symbols: Annotated[tuple[SymbolFrame, ...], Field(min_length=1, max_length=128)]
     slots: Annotated[tuple[StageSlot, ...], Field(min_length=1, max_length=128)]
@@ -123,9 +134,11 @@ class Readability(VariableModel):
     def measured_bounds(self) -> Self:
         from math import ceil, floor
 
-        if self.passive_values and self.schema_version != 3:
+        if self.text_widths and self.schema_version < 4:
+            raise ValueError("measured text widths require adaptive placement")
+        if self.passive_values and self.schema_version < 3:
             raise ValueError("passive value lanes require the compact typed display")
-        if self.prefer_direct_wires and self.schema_version != 3:
+        if self.prefer_direct_wires and self.schema_version < 3:
             raise ValueError("pin-aligned routing requires the compact typed display")
         if spec := self.overview_labels:
             lists = (
@@ -134,7 +147,7 @@ class Readability(VariableModel):
                 (spec.ports, set(self.port_sides)),
             )
             if (
-                self.schema_version != 3
+                self.schema_version < 3
                 or not any(names for names, _ in lists)
                 or any(
                     len(set(names)) != len(names) or not set(names) <= allowed
@@ -145,7 +158,7 @@ class Readability(VariableModel):
                     "overview labels must name distinct existing compact-sheet landmarks"
                 )
         if self.mirrored_y and (
-            self.schema_version != 3
+            self.schema_version < 3
             or len(self.mirrored_y) != len(set(self.mirrored_y))
             or not set(self.mirrored_y) <= {s.instance for s in self.slots}
         ):
@@ -192,11 +205,27 @@ class Annotation(VariableModel):
     bounds: Box
     height: int
 
+    @property
+    def native_role(self) -> str:
+        # Only legacy dimensions are dynamically formatted by the CDF helper.
+        return "mosSize" if self.role == "dimensions" and self.text else self.role
+
 
 class OverviewEstimate(VariableModel):
     canvas_px: tuple[int, int]
     instance_label_height_px: float
     shortest_mos_drain_source_span_px: float | None
+
+
+class ColumnGap(VariableModel):
+    left: int
+    right: int
+    pitch_ticks: float
+    width_ticks: int
+    ratio: float
+    tracks: int
+    extra_ticks: int
+    reason: str | None
 
 
 class Drawing(VariableModel):
@@ -214,6 +243,9 @@ class Drawing(VariableModel):
     annotations: tuple[Annotation, ...] = Field(default=(), exclude_if=lambda v: not v)
     orientations: dict[str, Literal["R0", "MY"]] = Field(
         default_factory=dict, exclude_if=lambda v: not v
+    )
+    column_spacing: tuple[ColumnGap, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
     )
     overview_estimate: OverviewEstimate | None = Field(default=None, exclude_if=lambda v: v is None)
 
@@ -334,9 +366,11 @@ def _route(
     blocked: set[XY],
     used: dict[XY, dict[str, set[XY]]],
     net: str,
+    incoming_axis: int = 0,
+    finish_axis: int = 0,
 ) -> list[XY]:
     """Search compressed rectilinear tracks. A foreign wire can only be crossed straight through."""
-    start_state = (start, 0)
+    start_state = (start, incoming_axis)
     queue = [(0, 0, start_state)]
     previous: dict[tuple[XY, int], tuple[XY, int]] = {}
     costs = {start_state: 0}
@@ -369,8 +403,9 @@ def _route(
                 cost
                 + abs(xs[p[0]] - xs[q[0]])
                 + abs(ys[p[1]] - ys[q[1]])
-                + (8 if incoming not in (0, axis) else 0)
-                + (48 if others else 0)
+                + ((16 if incoming_axis else 8) if incoming not in (0, axis) else 0)
+                + (16 if q in targets and finish_axis not in (0, axis) else 0)
+                + ((72 if incoming_axis else 48) if others else 0)
             )
             next_state = (q, axis)
             if next_cost >= costs.get(next_state, 2**62):
@@ -378,7 +413,9 @@ def _route(
             costs[next_state] = next_cost
             previous[next_state] = state
             heapq.heappush(queue, (next_cost, next_cost, next_state))
-    raise ValueError(f"no isolated Manhattan path for {net}")
+    from cadence_mcp_bridge.schematic_placement import Congestion
+
+    raise Congestion(f"no isolated Manhattan path for {net}", (xs[start[0]], ys[start[1]]))
 
 
 def _text_width(text: str, height: int) -> int:
@@ -447,7 +484,11 @@ def passive_text(inst: Instance) -> str | None:
 
 
 def _compact_origins(
-    cell: Circuit, profile: Readability, frames: dict[str, SymbolFrame], slots: dict[str, StageSlot]
+    cell: Circuit,
+    profile: Readability,
+    frames: dict[str, SymbolFrame],
+    slots: dict[str, StageSlot],
+    packing: Packing | None = None,
 ) -> dict[str, XY]:
     """Size each column and row using only its occupants and their visible annotation lane."""
     from cadence_mcp_bridge.research_circuit import Mos
@@ -486,7 +527,9 @@ def _compact_origins(
                     bottom_contacts[inst.connections[pin.terminal]].add(pin.at[0] + shift)
             prior_in_column[slot.column] = slot.row, bottom_contacts
         shifts[inst.name] = shift
-        # The native reader also checks the compact dimension text fits this lane.
+        if packing is not None:
+            continue
+        # Frozen v2/v3 layout. Its CDF-generated dimensions have a fixed upper bound.
         spec = profile.overview_labels
         id_height = spec.height if spec and inst.name in spec.instances else 3
         text_top = max(d, id_height + 3)
@@ -507,6 +550,8 @@ def _compact_origins(
         rows[slot.row].append(box)
         families[slot.row].add(slot.group)
 
+    if packing is not None:
+        return packing.origins(cell, profile, frames, slots, shifts)
     xs, ys = {}, {}
     right = None
     for column, boxes in sorted(columns.items()):
@@ -537,245 +582,75 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
 
     cell = Circuit.model_validate_json(cell_json)
     profile = Readability.model_validate_json(profile_json)
-    if cell.wires or any(
-        i.placement.orientation != "R0"
-        and not (i.placement.orientation == "MY" and i.name in profile.mirrored_y)
-        for i in cell.instances
-    ):
-        raise ValueError("unregistered schematic orientation or explicit wire geometry")
-    frames = {f.master: f for f in profile.symbols}
-    slots = {s.instance: s for s in profile.slots}
-    if (
-        len(frames) != len(profile.symbols)
-        or set(frames) != {_master(i, slots.get(i.name)) for i in cell.instances}
-        or set(slots) != {i.name for i in cell.instances}
-        or len(slots) != len(profile.slots)
-        or len({(s.column, s.row) for s in slots.values()}) != len(slots)
-    ):
-        raise ValueError("display slots or measured master set do not match circuit")
-    if set(profile.port_sides) != {p.name for p in cell.ports} or not set(
-        profile.label_nets
-    ) <= set(cell.nets):
-        raise ValueError("port edge or label net does not match circuit")
-    st = profile.style
-    pad = st.clearance
-    h = st.text_height
-    longest = max(_text_width(n, h) for n in tuple(cell.nets) + tuple(slots))
-    side_extent = max(abs(v) for f in frames.values() for v in f.bbox)
-    pitch = 2 * (side_extent + longest + 3 * pad + h)
-    origins = {
-        s.instance: (s.column * pitch, -s.row * (2 * side_extent + 8 * pad + 5 * h))
-        for s in slots.values()
-    }
-    compact = profile.schema_version >= 2
-    if compact:
-        origins = _compact_origins(cell, profile, frames, slots)
-    if not set(profile.port_anchors) <= set(profile.port_sides) or not set(
-        profile.port_anchors.values()
-    ) <= set(slots):
-        raise ValueError("unregistered port placement anchor")
-    obstacles = []
-    annotations: list[Annotation] = []
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import best_drawing
 
-    def annotate(
-        role: Literal["instance", "dimensions", "value", "group", "port"],
-        name: str,
-        x: int,
-        y: int,
-        width: int,
-        height: int,
-        text: str | None = None,
-    ) -> None:
-        bounds = x, y, x + width, y + height
-        obstacles.append(bounds)
-        annotations.append(
-            Annotation(role=role, name=name, at=(x, y), bounds=bounds, height=height, text=text)
-        )
+        return best_drawing(cell, profile)
+    if profile.schema_version < 4:
+        return _draw(cell, profile, None)
+    from cadence_mcp_bridge.schematic_placement import Congestion, Packing
 
-    instance_boxes: dict[str, Box] = {}
-    group_boxes: dict[str, list[Box]] = defaultdict(list)
-    leads: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
-    rail_sources: dict[tuple[str, str], list[XY]] = defaultdict(list)
-    rail_ports: dict[str, tuple[str, XY]] = {}
-    local_ties: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
-    for inst in cell.instances:
-        frame = display_frame(
-            frames[_master(inst, slots[inst.name])], inst.name in profile.mirrored_y
-        )
-        x, y = origins[inst.name]
-        a, b, c, d = frame.bbox
-        box = x + a, y + b, x + c, y + d
-        instance_boxes[inst.name] = box
-        obstacles.append(box)
-        group_boxes[slots[inst.name].group].append(box)
-        if compact:
-            from cadence_mcp_bridge.research_circuit import Mos
-
-            spec = profile.overview_labels
-            size = spec.height if spec and inst.name in spec.instances else 3
-            annotate("instance", inst.name, box[2] + 2, y + 2, _text_width(inst.name, size), size)
-            if isinstance(inst, Mos):
-                annotate("dimensions", inst.name, box[2] + 2, y - 4, 24, 1)
-            elif profile.passive_values and (value := passive_text(inst)):
-                annotate("value", inst.name, box[2] + 2, y - 4 - h, _text_width(value, h), h, value)
-        if set(inst.connections) != {pin.terminal for pin in frame.pins}:
-            raise ValueError("terminal names differ from measured symbol")
-        tips_by_pin = {}
-        for pin in frame.pins:
-            at = x + pin.at[0], y + pin.at[1]
-            # The first clear track outside a same-net body pin can connect to its own
-            # source below the glyph before reaching the adjacent name/dimension lane.
-            side_pad = (
-                1
-                if profile.prefer_direct_wires
-                and pin.terminal == "B"
-                and inst.connections.get("S") == inst.connections["B"]
-                else pad
-            )
-            end = {
-                "left": (box[0] - side_pad, at[1]),
-                "right": (box[2] + side_pad, at[1]),
-                "bottom": (at[0], box[1] - pad),
-                "top": (at[0], box[3] + pad),
-            }[pin.side]
-            leads[inst.connections[pin.terminal]].append((at, end))
-            tips_by_pin[pin.terminal] = end
-            if pin.side in ("top", "bottom"):
-                rail_sources[inst.connections[pin.terminal], pin.side].append(end)
-        if (
-            profile.prefer_direct_wires
-            and "B" in tips_by_pin
-            and inst.connections["B"] == inst.connections.get("S")
-        ):
-            local_ties[inst.connections["B"]].append((tips_by_pin["B"], tips_by_pin["S"]))
-    if compact:
-        for group, boxes in sorted(group_boxes.items()):
-            # Use the leftmost member on the group's top row. Keep its annotation in the
-            # right-hand lane and clear of the vertical source/drain terminal.
-            a, b, c, d = min(boxes, key=lambda box: (-box[3], box[0]))
-            right_lane = [
-                n.bounds[3]
-                for n in annotations
-                if n.role == "instance" and n.at[0] == c + 2 and slots[n.name].group == group
-            ]
-            spec = profile.overview_labels
-            size = spec.height if spec and group in spec.groups else 2
-            annotate("group", group, c + 2, max(d, *right_lane) + 2, _text_width(group, size), size)
-    extent = _bounds(obstacles, (5 * pad + 3) if compact else longest + 4 * pad)
-    ports: dict[str, XY] = {}
-    for side in ("top", "left", "right", "bottom"):
-        side_ports = [p for p in cell.ports if profile.port_sides[p.name] == side]
-        for k, port in enumerate(side_ports, 1):
-            a, b, c, d = extent
-            # Allocate enough independent ports even for high fan-out.
-            if side in ("top", "bottom"):
-                at = (
-                    a + (c - a) * k // (1 + len(side_ports)),
-                    d + pad if side == "top" else b - pad,
-                )
-                end = at[0], d if side == "top" else b
-            else:
-                at = (
-                    c + pad if side == "right" else a - pad,
-                    b + (d - b) * k // (1 + len(side_ports)),
-                )
-                end = c if side == "right" else a, at[1]
-            if compact and port.name in profile.port_anchors:
-                px, py = origins[profile.port_anchors[port.name]]
-                if side in ("left", "right"):
-                    at, end = (at[0], py), (end[0], py)
-                else:
-                    at, end = (px, at[1]), (px, end[1])
-            elif profile.prefer_direct_wires and len(side_ports) == 1 and side in ("left", "right"):
-                # Launch the port onto the clear gap between two vertically facing contacts.
-                above = rail_sources[port.net, "bottom"]
-                below = rail_sources[port.net, "top"]
-                gaps = sorted(
-                    (y - v, (y + v) // 2) for x, y in above for u, v in below if x == u and y > v
-                )
-                if gaps:
-                    at = (at[0], gaps[0][1])
-                    end = (end[0], at[1])
-            if profile.port_symbol:
-                left, bottom, right, top = profile.port_symbol.bbox
-                direction = {"top": (0, -1), "bottom": (0, 1), "right": (-1, 0), "left": (1, 0)}
-                dx, dy = direction[side]
-                reach = max(abs(v) for v in profile.port_symbol.bbox) + pad
-                end = at[0] + dx * reach, at[1] + dy * reach
-                obstacles.append((at[0] + left, at[1] + bottom, at[0] + right, at[1] + top))
-            ports[port.name] = at
-            leads[port.net].append((at, end))
-            if compact and side in ("top", "bottom"):
-                rail_ports[port.net] = side, end
-            if compact:
-                spec = profile.overview_labels
-                port_h = spec.height if spec and port.name in spec.ports else 3
-                size = _text_width(port.name, port_h)
-                nx = at[0] + 3 if side != "left" else at[0] - size - 3
-                annotate(
-                    "port",
-                    port.name,
-                    nx,
-                    at[1] + (-3 - port_h if side == "bottom" else 3),
-                    size,
-                    port_h,
-                )
-    ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
-    for i, (n, p, q) in enumerate(ends):
-        if any(_overlap(_segment_box(p, q), _segment_box(r, s)) for _, r, s in ends[i + 1 :]):
-            raise ValueError(f"overlapping pin escape for {n}")
-    labels = []
-    segments = [Segment(net=n, start=p, stop=q) for n, p, q in ends]
-    occupied_text: list[Box] = []
-    for net in sorted(leads):
-        # Each connected tree needs a name, including internal nets without schematic ports.
-        if (
-            profile.prefer_direct_wires
-            and net not in profile.label_nets
-            and any(p.name == p.net == net for p in cell.ports)
-        ):
+    packing = Packing()
+    for attempt in range(33):
+        try:
+            result = _draw(cell, profile, packing)
+            break
+        except Congestion as exc:
+            if attempt == 32 or not packing.relax(exc):
+                raise ValueError(
+                    f"cannot compact {cell.name} after {attempt} local expansions: {exc}"
+                ) from exc
+    # A later reroute can release tracks at an earlier cut. Take back any
+    # spare ticks, keeping both sides of a symmetric bank locked together.
+    for key in sorted(packing.extra):
+        if key > packing.partner.get(key, key):
             continue
-        alternate_anchors = profile.schema_version == 3 and net not in profile.label_nets
-        islands = leads[net] if net in profile.label_nets or alternate_anchors else leads[net][:1]
-        for start, end in islands:
-            ex, ey = end
-            width = _text_width(net, h)
-            options = (
-                ("lowerLeft", (ex, ey + 1, ex + width, ey + h + 1)),
-                ("upperLeft", (ex, ey - h - 1, ex + width, ey - 1)),
-                ("lowerRight", (ex - width, ey + 1, ex, ey + h + 1)),
-                ("upperRight", (ex - width, ey - h - 1, ex, ey - 1)),
-            )
-            for just, box in options:
-                if not any(_overlap(box, b) for b in obstacles + occupied_text) and not any(
-                    _overlap(box, _segment_box(p, q)) for _, p, q in ends
-                ):
-                    occupied_text.append(box)
-                    labels.append(
-                        Label.model_validate(
-                            {
-                                "segment": Segment(net=net, start=start, stop=end),
-                                "at": end,
-                                "bounds": box,
-                                "justify": just,
-                            }
-                        )
-                    )
-                    break
-            else:
-                if alternate_anchors and end != islands[-1][1]:
-                    continue
-                raise ValueError(f"no clear text anchor for {net}")
-            if alternate_anchors:
+        while packing.extra[key] and packing.spare(key, result.segments):
+            saved_spans = packing.spans.copy()
+            packing.adjust(key, -1)
+            try:
+                candidate = _draw(cell, profile, packing)
+            except ValueError:
+                packing.adjust(key, 1)
+                packing.spans = saved_spans
                 break
+            result = candidate
+    return result
+
+
+def _route_leads(
+    leads: dict[str, list[tuple[XY, XY]]],
+    obstacles: list[Box],
+    pad: int,
+    label_nets: tuple[str, ...],
+    compact: bool,
+    rail_ports: dict[str, tuple[str, XY]],
+    rail_sources: dict[tuple[str, str], list[XY]],
+    local_ties: dict[str, list[tuple[XY, XY]]],
+    buses: dict[str, tuple[XY, XY]] | None = None,
+    *,
+    packing: Packing | None = None,
+) -> tuple[list[Segment], list[XY], list[XY]]:
+    """Route terminal escapes around symbol and text bounds on either host plan."""
+    ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
+    segments = [Segment(net=n, start=p, stop=q) for n, p, q in ends]
+    buses = buses or {}
+    boxes = obstacles + [_segment_box(p, q) for _, p, q in ends]
     tracks_x: set[int] = set()
     tracks_y: set[int] = set()
     # Compress all geometry and neighboring clearance tracks; no iteration per physical tick.
-    for box in obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends]:
+    for box in boxes + [_segment_box(p, q) for p, q in buses.values()]:
         for v in (box[0], box[2]):
             tracks_x.update((v - pad, v - 1, v, v + 1, v + pad))
         for v in (box[1], box[3]):
             tracks_y.update((v - pad, v - 1, v, v + 1, v + pad))
+    if packing is not None:
+        # Each one-tick expansion must add usable routing capacity, including
+        # inside a gap whose edge coordinates have already been compressed.
+        for key, count in packing.extra.items():
+            center = packing.cuts[key]
+            tracks = tracks_x if key[0] == 0 else tracks_y
+            tracks.update(range(center - count // 2, center + (count + 1) // 2))
     xs = sorted(tracks_x)
     ys = sorted(tracks_y)
     if len(xs) * len(ys) > 500_000:
@@ -790,7 +665,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         return xs[p[0]], ys[p[1]]
 
     blocked: set[XY] = set()
-    for a, b, c, d in obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends]:
+    for a, b, c, d in boxes:
         for i in range(ix[a], ix[c] + 1):
             for j in range(iy[b], iy[d] + 1):
                 blocked.add((i, j))
@@ -801,14 +676,28 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         used.setdefault(q, {}).setdefault(net, set()).add(p)
 
     for net, rows in sorted(
-        leads.items(), key=lambda kv: (kv[0] not in rail_ports, len(kv[1]), kv[0])
+        leads.items(),
+        key=lambda kv: (kv[0] not in buses, kv[0] not in rail_ports, len(kv[1]), kv[0]),
     ):
-        if net in profile.label_nets or len(rows) < 2:
+        if net in label_nets or (len(rows) < 2 and net not in buses):
             continue
+        directions = (
+            {idx(q): 1 if p[1] == q[1] else 2 for p, q in rows}
+            if packing and packing.optimize
+            else {}
+        )
         tips = [idx(q) for _, q in rows]
         rail = rail_ports.get(net)
         source_tips = sorted(rail_sources[net, rail[0]]) if rail else []
-        if rail and len(source_tips) > 1 and source_tips[0][0] != source_tips[-1][0]:
+        if net in buses:
+            left, right = (idx(p) for p in buses[net])
+            chain = [(col, left[1]) for col in range(left[0], right[0] + 1)]
+            tree = set(chain)
+            if tree & blocked:
+                raise ValueError("documentation rail intersects reserved geometry")
+            for first, second in zip(chain, chain[1:], strict=False):
+                add(net, first, second)
+        elif rail and len(source_tips) > 1 and source_tips[0][0] != source_tips[-1][0]:
             # Connect both ends of a continuous power rail to real device terminals.
             # The centered port may form a true junction in the middle of the rail.
             mid = idx(rail[1])
@@ -859,7 +748,15 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                     break
             if not path:
                 path = _route(
-                    start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net
+                    start,
+                    targets,
+                    xs,
+                    ys,
+                    (blocked | (tree - targets)) - targets,
+                    used,
+                    net,
+                    directions.get(start, 0),
+                    directions.get(next(iter(targets)), 0) if len(tree) == 1 else 0,
                 )
             tips.remove(start)
             for first, second in zip(path, path[1:], strict=False):
@@ -893,6 +790,354 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                     prev, q = q, nxt
                 if p < q:
                     segments.append(Segment(net=net, start=point(p), stop=point(q)))
+    # Include pin leads in junction degree, even when a tree branches at a lead end.
+    incidence: dict[tuple[str, XY], int] = defaultdict(int)
+    for seg in segments:
+        for at in (seg.start, seg.stop):
+            incidence[seg.net, at] += 1
+    junctions = sorted({at for (_, at), degree in incidence.items() if degree > 2})
+    return segments, crossings, junctions
+
+
+def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawing:
+    from cadence_mcp_bridge.schematic_placement import Congestion, block_views, place_notes, width
+
+    if cell.wires or any(
+        i.placement.orientation != "R0"
+        and not (i.placement.orientation == "MY" and i.name in profile.mirrored_y)
+        for i in cell.instances
+    ):
+        raise ValueError("unregistered schematic orientation or explicit wire geometry")
+    frames = {f.master: f for f in profile.symbols}
+    slots = {s.instance: s for s in profile.slots}
+    if (
+        len(frames) != len(profile.symbols)
+        or set(frames) != {_master(i, slots.get(i.name)) for i in cell.instances}
+        or set(slots) != {i.name for i in cell.instances}
+        or len(slots) != len(profile.slots)
+        or len({(s.column, s.row) for s in slots.values()}) != len(slots)
+    ):
+        raise ValueError("display slots or measured master set do not match circuit")
+    if set(profile.port_sides) != {p.name for p in cell.ports} or not set(
+        profile.label_nets
+    ) <= set(cell.nets):
+        raise ValueError("port edge or label net does not match circuit")
+    st = profile.style
+    pad = st.clearance
+    h = st.text_height
+    longest = max(_text_width(n, h) for n in tuple(cell.nets) + tuple(slots))
+    side_extent = max(abs(v) for f in frames.values() for v in f.bbox)
+    pitch = 2 * (side_extent + longest + 3 * pad + h)
+    origins = {
+        s.instance: (s.column * pitch, -s.row * (2 * side_extent + 8 * pad + 5 * h))
+        for s in slots.values()
+    }
+    compact = profile.schema_version >= 2
+    if compact:
+        origins = _compact_origins(cell, profile, frames, slots, packing)
+    if not set(profile.port_anchors) <= set(profile.port_sides) or not set(
+        profile.port_anchors.values()
+    ) <= set(slots):
+        raise ValueError("unregistered port placement anchor")
+    obstacles = []
+    annotations: list[Annotation] = []
+
+    def annotate(
+        role: Literal["instance", "dimensions", "value", "group", "port"],
+        name: str,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        text: str | None = None,
+    ) -> None:
+        bounds = x, y, x + width, y + height
+        obstacles.append(bounds)
+        annotations.append(
+            Annotation(role=role, name=name, at=(x, y), bounds=bounds, height=height, text=text)
+        )
+
+    instance_boxes: dict[str, Box] = {}
+    group_boxes: dict[str, list[Box]] = defaultdict(list)
+    leads: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
+    rail_sources: dict[tuple[str, str], list[XY]] = defaultdict(list)
+    rail_ports: dict[str, tuple[str, XY]] = {}
+    local_ties: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
+    bulk: list[tuple[str, XY]] = []
+    for inst in cell.instances:
+        frame = display_frame(
+            frames[_master(inst, slots[inst.name])], inst.name in profile.mirrored_y
+        )
+        x, y = origins[inst.name]
+        a, b, c, d = frame.bbox
+        box = x + a, y + b, x + c, y + d
+        instance_boxes[inst.name] = box
+        obstacles.append(box)
+        group_boxes[slots[inst.name].group].append(box)
+        if compact and packing is None:
+            from cadence_mcp_bridge.research_circuit import Mos
+
+            spec = profile.overview_labels
+            size = spec.height if spec and inst.name in spec.instances else 3
+            annotate("instance", inst.name, box[2] + 2, y + 2, _text_width(inst.name, size), size)
+            if isinstance(inst, Mos):
+                annotate("dimensions", inst.name, box[2] + 2, y - 4, 24, 1)
+            elif profile.passive_values and (value := passive_text(inst)):
+                annotate("value", inst.name, box[2] + 2, y - 4 - h, _text_width(value, h), h, value)
+        if set(inst.connections) != {pin.terminal for pin in frame.pins}:
+            raise ValueError("terminal names differ from measured symbol")
+        mos = inst.kind in ("nmos", "pmos")
+        tips_by_pin = {}
+        for pin in frame.pins:
+            at = x + pin.at[0], y + pin.at[1]
+            # The first clear track outside a same-net body pin can connect to its own
+            # source below the glyph before reaching the adjacent name/dimension lane.
+            side_pad = (
+                1
+                if profile.prefer_direct_wires
+                and pin.terminal == "B"
+                and inst.connections.get("S") == inst.connections["B"]
+                else pad
+            )
+            # A diode-connected gate bus needs a clear track beyond the
+            # parallel drain tips. Avoid a one-tick dogleg around each tip.
+            if (
+                profile.schema_version >= 6
+                and mos
+                and pin.terminal == "D"
+                and inst.connections.get("G") == inst.connections["D"]
+            ):
+                side_pad += 1
+            vertical_pad = side_pad if profile.schema_version >= 6 else pad
+            end = {
+                "left": (box[0] - side_pad, at[1]),
+                "right": (box[2] + side_pad, at[1]),
+                "bottom": (at[0], box[1] - vertical_pad),
+                "top": (at[0], box[3] + vertical_pad),
+            }[pin.side]
+            leads[inst.connections[pin.terminal]].append((at, end))
+            tips_by_pin[pin.terminal] = end
+            if pin.side in ("top", "bottom"):
+                rail_sources[inst.connections[pin.terminal], pin.side].append(end)
+        if (
+            profile.prefer_direct_wires
+            and (profile.schema_version < 6 or mos)
+            and "B" in tips_by_pin
+            and inst.connections["B"] == inst.connections.get("S")
+        ):
+            local_ties[inst.connections["B"]].append((tips_by_pin["B"], tips_by_pin["S"]))
+        elif mos and "B" in tips_by_pin:
+            bulk.append((inst.connections["B"], tips_by_pin["B"]))
+    if compact and packing is None:
+        for group, boxes in sorted(group_boxes.items()):
+            # Use the leftmost member on the group's top row. Keep its annotation in the
+            # right-hand lane and clear of the vertical source/drain terminal.
+            a, b, c, d = min(boxes, key=lambda box: (-box[3], box[0]))
+            right_lane = [
+                n.bounds[3]
+                for n in annotations
+                if n.role == "instance" and n.at[0] == c + 2 and slots[n.name].group == group
+            ]
+            spec = profile.overview_labels
+            size = spec.height if spec and group in spec.groups else 2
+            annotate("group", group, c + 2, max(d, *right_lane) + 2, _text_width(group, size), size)
+    margin = (5 * pad + 3) if compact else longest + 4 * pad
+    if packing is not None:
+        margin = (
+            2 * pad
+            + 3
+            + (max(abs(v) for v in profile.port_symbol.bbox) if profile.port_symbol else 0)
+        )
+    extent = _bounds(obstacles, margin)
+    ports: dict[str, XY] = {}
+    aligned: dict[str, int] = {}
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import port_tracks
+
+        aligned = port_tracks(cell, profile, leads, rail_sources, bulk, pad)
+    for side in ("top", "left", "right", "bottom"):
+        side_ports = [p for p in cell.ports if profile.port_sides[p.name] == side]
+        for k, port in enumerate(side_ports, 1):
+            a, b, c, d = extent
+            if profile.schema_version >= 5 and side in ("top", "bottom"):
+                # Keep the continuous supply track clear of the two-line caption.
+                tips = rail_sources[port.net, side]
+                if len({x for x, _ in tips}) > 1:
+                    spec = profile.overview_labels
+                    height = spec.height if spec and spec.instances else 3
+                    # The margin already provides two clearances plus the
+                    # line gap and attachment. Preserve one clearance at the rail.
+                    room = max(0, height + h - pad)
+                    b -= room
+                    d += room
+            # Allocate enough independent ports even for high fan-out.
+            if side in ("top", "bottom"):
+                at = (
+                    a + (c - a) * k // (1 + len(side_ports)),
+                    d + pad if side == "top" else b - pad,
+                )
+                end = at[0], d if side == "top" else b
+            else:
+                at = (
+                    c + pad if side == "right" else a - pad,
+                    b + (d - b) * k // (1 + len(side_ports)),
+                )
+                end = c if side == "right" else a, at[1]
+            if compact and port.name in profile.port_anchors:
+                px, py = origins[profile.port_anchors[port.name]]
+                if side in ("left", "right"):
+                    at, end = (at[0], py), (end[0], py)
+                else:
+                    at, end = (px, at[1]), (px, end[1])
+            elif port.name in aligned:
+                track = aligned[port.name]
+                if side in ("left", "right"):
+                    at, end = (at[0], track), (end[0], track)
+                else:
+                    at, end = (track, at[1]), (track, end[1])
+            elif profile.prefer_direct_wires and len(side_ports) == 1 and side in ("left", "right"):
+                # Launch the port onto the clear gap between two vertically facing contacts.
+                above = rail_sources[port.net, "bottom"]
+                below = rail_sources[port.net, "top"]
+                gaps = sorted(
+                    (y - v, (y + v) // 2) for x, y in above for u, v in below if x == u and y > v
+                )
+                if gaps:
+                    at = (at[0], gaps[0][1])
+                    end = (end[0], at[1])
+            if profile.port_symbol:
+                left, bottom, right, top = profile.port_symbol.bbox
+                direction = {"top": (0, -1), "bottom": (0, 1), "right": (-1, 0), "left": (1, 0)}
+                dx, dy = direction[side]
+                reach = max(abs(v) for v in profile.port_symbol.bbox) + pad
+                end = at[0] + dx * reach, at[1] + dy * reach
+                obstacles.append((at[0] + left, at[1] + bottom, at[0] + right, at[1] + top))
+            ports[port.name] = at
+            leads[port.net].append((at, end))
+            if compact and side in ("top", "bottom"):
+                rail_ports[port.net] = side, end
+            if compact:
+                spec = profile.overview_labels
+                port_h = spec.height if spec and port.name in spec.ports else 3
+                size = (
+                    width(profile, port.name, port_h) if packing else _text_width(port.name, port_h)
+                )
+                nx = at[0] + 3 if side != "left" else at[0] - size - 3
+                annotate(
+                    "port",
+                    port.name,
+                    nx,
+                    at[1] + (-3 - port_h if side == "bottom" else 3),
+                    size,
+                    port_h,
+                )
+    ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
+    for i, (n, p, q) in enumerate(ends):
+        if any(_overlap(_segment_box(p, q), _segment_box(r, s)) for _, r, s in ends[i + 1 :]):
+            raise Congestion(f"overlapping pin escape for {n}", q)
+    labels = []
+    occupied_text: list[Box] = []
+    for net in sorted(leads):
+        # Each connected tree needs a name, including internal nets without schematic ports.
+        if (
+            profile.prefer_direct_wires
+            and net not in profile.label_nets
+            and any(p.name == p.net == net for p in cell.ports)
+        ):
+            continue
+        alternate_anchors = profile.schema_version >= 3 and net not in profile.label_nets
+        islands = leads[net] if net in profile.label_nets or alternate_anchors else leads[net][:1]
+        for start, end in islands:
+            ex, ey = end
+            label_width = width(profile, net, h) if packing else _text_width(net, h)
+            options = (
+                ("lowerLeft", (ex, ey + 1, ex + label_width, ey + h + 1)),
+                ("upperLeft", (ex, ey - h - 1, ex + label_width, ey - 1)),
+                ("lowerRight", (ex - label_width, ey + 1, ex, ey + h + 1)),
+                ("upperRight", (ex - label_width, ey - h - 1, ex, ey - 1)),
+            )
+            for just, box in options:
+                if not any(_overlap(box, b) for b in obstacles + occupied_text) and not any(
+                    _overlap(box, _segment_box(p, q)) for _, p, q in ends
+                ):
+                    occupied_text.append(box)
+                    labels.append(
+                        Label.model_validate(
+                            {
+                                "segment": Segment(net=net, start=start, stop=end),
+                                "at": end,
+                                "bounds": box,
+                                "justify": just,
+                            }
+                        )
+                    )
+                    break
+            else:
+                if alternate_anchors and end != islands[-1][1]:
+                    continue
+                raise Congestion(f"no clear text anchor for {net}", end)
+            if alternate_anchors:
+                break
+    wires_first = packing is not None and packing.wires_first
+    corridors: list[Box] = []
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import bulk_corridors, check_bulk
+
+        drops = [
+            pair
+            for net, pairs in local_ties.items()
+            if net not in profile.label_nets
+            for pair in pairs
+        ]
+        bulk = [(n, p) for n, p in bulk if n not in profile.label_nets]
+        corridors = bulk_corridors(drops, rail_ports, bulk)
+    if profile.schema_version >= 5 and not wires_first:
+        from cadence_mcp_bridge.schematic_placement import place_captions
+
+        reserves, captions = place_captions(
+            cell,
+            profile,
+            instance_boxes,
+            slots,
+            obstacles + occupied_text + corridors + [_segment_box(p, q) for _, p, q in ends],
+        )
+        annotations.extend(captions)
+        obstacles.extend(reserves)
+    segments, crossings, junctions = _route_leads(
+        leads,
+        obstacles + occupied_text,
+        pad,
+        profile.label_nets,
+        compact,
+        rail_ports,
+        rail_sources,
+        local_ties,
+        packing=packing,
+    )
+    if profile.schema_version >= 6:
+        check_bulk(segments, drops, rail_ports, bulk)
+        if wires_first:
+            from cadence_mcp_bridge.schematic_placement import place_captions
+
+            reserves, captions = place_captions(
+                cell,
+                profile,
+                instance_boxes,
+                slots,
+                obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments],
+            )
+            annotations.extend(captions)
+            obstacles.extend(reserves)
+    if packing is not None:
+        placed_notes = place_notes(
+            cell,
+            profile,
+            instance_boxes,
+            slots,
+            obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments],
+        )
+        annotations.extend(placed_notes)
+        obstacles.extend(n.bounds for n in placed_notes)
     whole = _bounds(
         obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments], pad * 2
     )
@@ -915,7 +1160,21 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         )
         fit = id_height >= st.min_text_px and (shortest is None or shortest >= 24)
     details = []
-    if compact:
+    if packing is not None:
+        fit = (
+            fit
+            and all(
+                min(b[2] - b[0], b[3] - b[1]) * overview.pixels_per_tick >= 24
+                for b in instance_boxes.values()
+            )
+            and all(
+                n.height * overview.pixels_per_tick >= st.min_text_px
+                for n in annotations
+                if profile.schema_version >= 5 or n.role != "dimensions"
+            )
+        )
+        details = block_views(profile, instance_boxes, annotations, fit)
+    elif compact:
         for name, boxes in sorted(group_boxes.items()):
             related = [
                 note.bounds
@@ -936,12 +1195,6 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                                 item_name, _expanded(instance_boxes[item_name], 3 * pad), st
                             )
                         )
-    # Include pin leads in junction degree, even when a tree branches at a lead end.
-    incidence: dict[tuple[str, XY], int] = defaultdict(int)
-    for seg in segments:
-        for at in (seg.start, seg.stop):
-            incidence[seg.net, at] += 1
-    junctions = sorted({at for (_, at), degree in incidence.items() if degree > 2})
     result = Drawing(
         semantic_sha256=_electrical(cell),
         origins=origins,
@@ -955,9 +1208,10 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         screen_fit=fit,
         annotations=tuple(annotations),
         orientations={s: ("MY" if s in profile.mirrored_y else "R0") for s in slots}
-        if profile.schema_version == 3
+        if profile.schema_version >= 3
         else {},
         overview_estimate=estimate,
+        column_spacing=packing.report(tuple(segments)) if packing else None,
     )
     from cadence_mcp_bridge.schematic_readability_checks import check_drawing
 
@@ -1062,7 +1316,7 @@ def render_routes(cell: Circuit) -> tuple[list[str], list[str]]:
         checks.append(f"m2Require(equal(inst~>master~>bBox list({lo} {hi})))")
         for pin in frame.pins:
             checks.append(f"rdContact(inst {_quote(pin.terminal)} {pt(pin.at)})")
-        if profile.schema_version == 3:
+        if profile.schema_version >= 3:
             orientation = drawing.orientations[inst.name]
             if inst.placement.orientation != orientation:
                 raise ValueError("stale schematic presentation orientation")
@@ -1106,7 +1360,7 @@ def render_routes(cell: Circuit) -> tuple[list[str], list[str]]:
         )
     for note in drawing.annotations:
         label_text = _quote(note.text or note.name)
-        args = f"cv {_quote(note.role)} {label_text} {pt(note.at)} {_num(note.height, grid)}"
+        args = f"cv {_quote(note.native_role)} {label_text} {pt(note.at)} {_num(note.height, grid)}"
         create.append(f"rdNote({args})")
         checks.append(f"rdCheckNote({args})")
     if drawing.annotations:
@@ -1123,10 +1377,14 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("circuit", type=Path)
-    parser.add_argument("profile", type=Path)
+    parser.add_argument("profile", type=Path, nargs="?")
     parser.add_argument("--cell", help="cell name within a complete research definition")
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--drawing", required=True, type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--drawing", type=Path)
+    parser.add_argument(
+        "--preview-style", "--style", choices=("geometry", "documentation"), default="geometry"
+    )
+    parser.add_argument("--reference", type=Path, help="reference definition for a redraw")
     parser.add_argument(
         "--preview-dir",
         type=Path,
@@ -1134,6 +1392,29 @@ def main() -> None:
     )
     args = parser.parse_args()
     raw = args.circuit.read_bytes()
+    documentation = args.preview_style == "documentation"
+    if args.reference and not documentation:
+        parser.error("--reference requires --preview-style documentation")
+
+    def redraw() -> dict[str, object]:
+        from cadence_mcp_bridge.schematic_readability_preview import write_documentation
+
+        return write_documentation(
+            args.preview_dir,
+            raw,
+            args.cell,
+            Readability.model_validate_json(args.profile.read_bytes()) if args.profile else None,
+            args.reference.read_bytes() if args.reference else None,
+        )
+
+    if documentation:
+        if not args.preview_dir:
+            parser.error("documentation requires --preview-dir")
+        if not args.output and not args.drawing:
+            print(json.dumps(redraw()))
+            return
+    if not (args.profile and args.output and args.drawing):
+        parser.error("native plans require a profile, --output and --drawing")
     definition = ResearchCircuit.model_validate_json(raw) if args.cell else None
     if definition:
         by_name = {c.name: c for c in definition.circuits}
@@ -1162,22 +1443,24 @@ def main() -> None:
     for path, data in zip(outputs, (result, drawing), strict=True):
         with path.open("x", encoding="utf-8") as out:
             out.write(data.model_dump_json(indent=2) + "\n")
-    if args.preview_dir:
+    summary: dict[str, object] = {
+        "semantic_sha256": drawing.semantic_sha256,
+        "display_sha256": canonical_digest(drawing),
+        "segments": len(drawing.segments),
+        "crossings": len(drawing.crossings),
+        "details": len(drawing.details),
+    }
+    if documentation:
+        summary["documentation"] = redraw()
+    elif args.preview_dir:
         from cadence_mcp_bridge.schematic_readability_preview import write_previews
 
         write_previews(args.preview_dir, styled, profile, drawing)
-    print(
-        json.dumps(
-            {
-                "semantic_sha256": drawing.semantic_sha256,
-                "display_sha256": canonical_digest(drawing),
-                "segments": len(drawing.segments),
-                "crossings": len(drawing.crossings),
-                "details": len(drawing.details),
-            }
-        )
-    )
+    print(json.dumps(summary))
 
 
 if __name__ == "__main__":
-    main()
+    # Use a single set of model classes for imported planners and the module CLI.
+    from cadence_mcp_bridge.schematic_readability import main as run
+
+    run()

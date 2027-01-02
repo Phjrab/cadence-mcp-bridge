@@ -10,14 +10,14 @@ from pydantic import Field
 
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.native_runtime import RemotePath
-from cadence_mcp_bridge.research_adapters import ResearchMosBlockRequest
+from cadence_mcp_bridge.research_adapters import ResearchMosBlockRequest, new_block
 from cadence_mcp_bridge.research_bench import (
     BenchNetlistConditions,
     _check_bench_conditions,
     plan_research_bench,
     render_research_bench,
 )
-from cadence_mcp_bridge.research_circuit import plan_owned_mos_block
+from cadence_mcp_bridge.schematic_defaults import WiringMode, wiring_by_cell
 from cadence_mcp_bridge.variable_contracts import (
     BindingName,
     Digest,
@@ -38,7 +38,7 @@ class ResearchGenerationPreparationRequest(ResearchMosBlockRequest):
     expected_plan_sha256: Digest | None = None
     primitive_cdf_sha256: Digest | None = None
     signed_ac_evidence_sha256: Digest | None = None
-    signed_ac_vsin_pair: bool = False
+    include_bench: Literal[True] = True
 
 
 class ResearchGenerationPreparationManifest(VariableModel):
@@ -48,6 +48,9 @@ class ResearchGenerationPreparationManifest(VariableModel):
     remote_contact: Literal[False] = False
     output_library: BindingName
     owned_library_path: RemotePath
+    input_definition_sha256: Digest
+    wiring_mode: WiringMode
+    wiring_by_cell: dict[str, WiringMode]
     definition_sha256: Digest
     plan_sha256: Digest
     bench_plan_sha256: Digest
@@ -84,19 +87,14 @@ def prepare_research_generation(
         raise ValueError("research generation conditions digest mismatch")
     if PurePosixPath(request.owned_library_path).name != request.output_library:
         raise ValueError("research generation path and library name mismatch")
-    dut = plan_owned_mos_block(
-        request.definition,
-        expected_binding=request.expected_binding,
-        expected_definition_sha256=request.expected_definition_sha256,
-        output_library=request.output_library,
-    )
+    definition, dut = new_block(request)
     plan_pin = canonical_digest(dut)
     if request.expected_plan_sha256 is not None and plan_pin != request.expected_plan_sha256:
         raise ValueError("research generation reviewed plan digest mismatch")
     bench = plan_research_bench(
-        request.definition,
+        definition,
         dut,
-        expected_definition_sha256=request.expected_definition_sha256,
+        expected_definition_sha256=dut.definition_sha256,
         expected_dut_plan_sha256=plan_pin,
         primitive_cdf_sha256=request.primitive_cdf_sha256,
         signed_ac_evidence_sha256=request.signed_ac_evidence_sha256,
@@ -112,7 +110,7 @@ def prepare_research_generation(
         owned_library_path=request.owned_library_path,
     )
     files = {
-        "definition.private.json": _canonical(request.definition.model_dump(mode="json")),
+        "definition.private.json": _canonical(definition.model_dump(mode="json")),
         "plan.private.json": _canonical(dut.model_dump(mode="json")),
         "bench-plan.private.json": _canonical(bench.model_dump(mode="json")),
         "conditions.private.json": _canonical(request.conditions.model_dump(mode="json")),
@@ -124,7 +122,10 @@ def prepare_research_generation(
     manifest = ResearchGenerationPreparationManifest(
         output_library=request.output_library,
         owned_library_path=request.owned_library_path,
-        definition_sha256=request.expected_definition_sha256,
+        definition_sha256=dut.definition_sha256,
+        input_definition_sha256=request.expected_definition_sha256,
+        wiring_mode=request.wiring_mode,
+        wiring_by_cell=wiring_by_cell(definition.circuits),
         plan_sha256=plan_pin,
         bench_plan_sha256=bench_pin,
         conditions_sha256=conditions_pin,

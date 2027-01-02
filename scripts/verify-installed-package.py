@@ -182,6 +182,16 @@ async def verify(
             cwd=str(workspace),
         )
         async with Client(parameters) as client:
+            listed = {str(r.uri) for r in (await client.list_resources()).resources}
+            for rule in ("schematic", "layout", "power-ground"):
+                uri = f"cadence://rules/{rule}"
+                if uri not in listed:
+                    raise ValueError("installed design rule resource missing")
+                response = await client.read_resource(uri)
+                if len(response.contents) != 1 or not getattr(
+                    response.contents[0], "text", ""
+                ).startswith("# "):
+                    raise ValueError("installed design rule resource unreadable")
             tools = await client.list_tools()
             names = {tool.name for tool in tools.tools}
             if len(names) != 93 or not baseline_names.issubset(names):

@@ -319,17 +319,31 @@ def test_research_circuit_export_is_exclusive_and_hash_checked(tmp_path, capsys)
     assert destination.read_bytes() == saved and request.read_bytes() == document
 
 
-def test_research_raw_netlist_compares_pinned_local_dut_only(tmp_path, capsys):
+@pytest.mark.parametrize("legacy", [True, False])
+def test_research_raw_netlist_compares_pinned_local_dut_only(tmp_path, capsys, legacy):
     from test_research_circuit import mos_block_fixture, raw_block_netlist
 
     from cadence_mcp_bridge.research_adapters import (
+        ResearchMosBlockPlanningResult,
         ResearchMosBlockPreparation,
         ResearchRawNetlistResult,
     )
     from cadence_mcp_bridge.variable_contracts import canonical_digest
 
     plan, _ = mos_block_fixture()
-    prepared = ResearchMosBlockPreparation(plan=plan, plan_sha256=canonical_digest(plan))
+    if legacy:
+        prepared = ResearchMosBlockPreparation(plan=plan, plan_sha256=canonical_digest(plan))
+        assert set(prepared.model_dump()) == {
+            "plan", "plan_sha256", "execution_authorized", "remote_contact"
+        }
+    else:
+        prepared = ResearchMosBlockPlanningResult(
+            plan=plan,
+            plan_sha256=canonical_digest(plan),
+            wiring_mode="label_only",
+            wiring_by_cell={cell.name: "label_only" for cell in plan.circuits},
+            input_definition_sha256=plan.definition_sha256,
+        )
     plan_path, netlist, destination = (tmp_path / name for name in ("plan.json", "dut.scs", "out"))
     plan_path.write_text(prepared.model_dump_json())
     raw = raw_block_netlist()

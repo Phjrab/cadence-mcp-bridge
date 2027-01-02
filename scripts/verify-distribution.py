@@ -88,6 +88,9 @@ def inspect_artifact(artifact: Path, project: Path) -> dict[str, object]:
             }
         )
     }
+    for name in ("schematic.md", "layout.md", "power-ground.md"):
+        key = "cadence_mcp_bridge/rules/" + name
+        source[key] = (project / "src" / key).read_bytes()
     starter_files = ("README.md", "environment.json", "designs.json", "pdks.json")
     source.update(
         {

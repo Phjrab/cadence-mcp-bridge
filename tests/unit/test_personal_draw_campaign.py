@@ -274,9 +274,13 @@ async def test_manual_cycle_and_restart_keep_history_and_pins(
         assert await _call(client, "inspect") == start and not driver.calls
         answer = await _run(client, "draw", first)
         assert answer["observed"] == _observed(1)
+        assert answer["design_review"] == preview["design_review"]
+        assert "symmetry_unregistered" in answer["design_review"]["warnings"]
+        assert answer["library_visibility"]["status"] == "unverified"
         assert answer["plan_sha256"] == preview["plan_sha256"]
         assert answer["next"] == "drc" and answer["parent"] is None
         drc = await _run(client, "verify")
+        assert drc["design_review"] == preview["design_review"]
         assert drc["next"] == "repair" and "proposal" not in drc
         assert drc["report"]["markers"] == [
             dict(
@@ -555,3 +559,31 @@ async def test_manual_limits_survive_recovery(
         assert await _call(client, "inspect") == final
         await _reject(client, "draw", _request(final["target"], _plan(3)))
         assert len(driver.calls) == revisions + checks
+
+
+def test_released_campaign_allows_receipt_replay_only(tmp_path: Path) -> None:
+    from cadence_mcp_bridge.personal_registration import reserve
+
+    grant, site = _fixture()
+    folder = tmp_path / grant.campaign
+    folder.mkdir()
+    enrollment = dict(scope=sha(grant.model_dump()), solver="a"*64, seeds=["a","b"],
+        drawing_engine="dc5371fc40695f194595281e763b67d5e65395d948083dc25be3d25fa734ef69")
+    reserve(folder / "enrollment.json", enrollment)
+    key = str(uuid4())
+    token = sha(enrollment)
+    command = dict(action="draw", operation=key, target=token, drawing=_plan())
+    reserve(folder / "0001.intent", command)
+    reserve(folder / "0001.receipt", dict(request=command, status="complete",
+            result={"revision":1}, state={"phase":"drc","items":[{}]}))
+    before = {p.name:p.read_bytes() for p in folder.iterdir()}
+    driver = _Driver(site)
+    session = Campaign(tmp_path, grant, site, driver)
+    try:
+        assert session.submit(key,token,"draw",_plan())["status"] == "complete"
+        assert session.lookup(key,True)["result"] == {"revision":1}
+        with pytest.raises(Refused, match="draw_code_changed"):
+            session.submit(str(uuid4()),session.token,"verify")
+        assert not driver.calls and {p.name:p.read_bytes() for p in folder.iterdir()} == before
+    finally:
+        session.close()

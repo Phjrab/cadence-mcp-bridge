@@ -49,7 +49,9 @@ def phase():
             if os.path.isfile(stage_dir+"/receipt.json"):return private_file(stage_dir+"/receipt.json",1048576)
             return canonical(dict(status="unknown",detail="native intent exists without terminal evidence"))
         if p["action"]=="status":return canonical(dict(status="absent"))
-        ordinary=library_report();assert ordinary["resolved_targets"]=={library:[root]}
+        ordinary=library_report()
+        if ordinary["resolved_targets"]!={library:[root]}:
+            return canonical(dict(status="blocked",detail="Check the ordinary Virtuoso library mapping. Preserve conflicting definitions. If absent, obtain approval before adding DEFINE "+library+" <persistent OA directory> to the active cds.lib, then refresh Library Manager."))
         assert all(proc["name"]=="virtuoso" for proc in processes())
         fs=os.statvfs(root);assert fs.f_bavail*fs.f_frsize>rt.profile["limits"]["disk_floor_bytes"]+4194304
         competitors=dict((n,rt.eda.size(root+"/"+n)[2]) for n in sorted(os.listdir(root)) if os.path.isdir(root+"/"+n) and not n in case)
@@ -74,6 +76,8 @@ def phase():
                 if stage=="reopen":
                     frame=private_file(run+"/reopened.txt",262144);assert frame.endswith("COMPLETE\n")
                     data["readback"]=base64.b64encode(frame)
+                    data["ordinary_library"]=library
+                    data["ordinary_path_sha256"]=sha(ordinary["resolved_targets"][library][0].encode("utf8"))
             else:
                 assert stage in ("dc","ac","tran")
                 job=ROOT+"/"+rt.accounting.JOBS+"/"+lease

@@ -27,6 +27,10 @@ def project(tmp_path: Path) -> Path:
     source.mkdir(parents=True)
     (source / "__init__.py").write_bytes(b"# Synthetic original source\n")
     (source / "py.typed").write_bytes(b"")
+    rules = source / "rules"
+    rules.mkdir()
+    for name in ("schematic.md", "layout.md", "power-ground.md"):
+        (rules / name).write_bytes(b"# Synthetic rules\n")
     starter = source / "operator_starter"
     starter.mkdir()
     for name in ("README.md", "environment.json", "designs.json", "pdks.json"):

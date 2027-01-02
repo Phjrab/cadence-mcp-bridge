@@ -2,6 +2,12 @@
 
 The circuit, testbench, sources, units, hierarchy and geometry use the existing `ResearchCircuit` definition. Each case adds one experiment ID, the testbench ground, process corner and typed measurement rules. A case contains data only. An operator catalog binds a case alias and the site profile to local files by SHA-256. The site profile supplies the installed execution path, model and evidence directory. Adding a circuit within the supported scope requires a new declaration and catalog entry.
 
+## Planning a new case
+
+For missing display profiles, [route from measured symbols](DESIGN_DEFAULTS.md)
+with `schematic plan` before registering the resulting case. Keep existing case
+files and operation IDs unchanged.
+
 ## Running and resuming
 
 Use the Python environment in which this revision of the bridge is installed. Paths in the operator catalog are absolute.

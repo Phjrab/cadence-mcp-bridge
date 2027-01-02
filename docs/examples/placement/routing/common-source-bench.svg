@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" viewBox="0 0 1528 806" font-family="Arial, sans-serif">
+<title>common-source / bench · Equal 758 × 740 px viewports</title>
+<rect width="1528" height="806" fill="#d9e3ec"/>
+<g transform="translate(0,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">0 crossings   ·   3 bends   ·   38 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-17.4 -11.5 75.8 74">
+<title>GsCommonSourceTbA1 · overview (host drawing preview)</title>
+<rect x="-17.4" y="-11.5" width="75.8" height="74.0" fill="white" />
+<rect x="13" y="18" width="34" height="34" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="51.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="17" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="28.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="34" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="41.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VDRIVE</text>
+<line x1="14" y1="35" x2="11" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="35" x2="0" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="35" x2="49" y2="35" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="19" x2="30" y2="16" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="0" x2="30" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="51" x2="30" y2="54" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="6" x2="30" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="41" x2="0" y2="44" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="32" x2="11" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="35" x2="11" y2="32" stroke="#125647" stroke-width="0.45" />
+<text x="30" y="57" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="30" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="0" y="47" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="30" y="15" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="30" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="0" y="31" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vin</text>
+<text x="49" y="34" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">vout</text>
+<text x="-13" y="32" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">VDRIVE</text>
+<text x="18" y="16" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="19" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="36" y="17" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Amplifier</text>
+<text x="-12" y="45" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Input</text>
+<text x="17" y="10" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+<g transform="translate(770,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v6</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">0 crossings   ·   3 bends   ·   38 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-17.4 -11 75.8 74">
+<title>GsCommonSourceTbA1 · overview (host drawing preview)</title>
+<rect x="-17.4" y="-11.0" width="75.8" height="74.0" fill="white" />
+<rect x="13" y="19" width="34" height="34" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="52.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="17" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="28.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="35" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="42.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VDRIVE</text>
+<line x1="14" y1="36" x2="11" y2="36" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="36" x2="0" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="36" x2="49" y2="36" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="20" x2="30" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="0" x2="30" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="52" x2="30" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="6" x2="30" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="42" x2="0" y2="45" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="33" x2="11" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="36" x2="11" y2="33" stroke="#125647" stroke-width="0.45" />
+<text x="30" y="58" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="30" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="0" y="48" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="30" y="16" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="30" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="0" y="32" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vin</text>
+<text x="49" y="35" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">vout</text>
+<text x="-13" y="33" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">VDRIVE</text>
+<text x="18" y="17" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="19" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="36" y="17" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Amplifier</text>
+<text x="-12" y="47" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Input</text>
+<text x="17" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+</svg>

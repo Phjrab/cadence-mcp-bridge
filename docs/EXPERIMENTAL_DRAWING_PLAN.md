@@ -12,6 +12,9 @@ tools are absent, stop. Inspection can still return the `place` phase.
 Automatic DRC/LVS repair, wire current-capacity verification, parasitic
 extraction and post-layout simulation are unsupported in 2.3.0.
 
+For 2.4.0, first read the [default checks and site registration fields](DESIGN_DEFAULTS.md).
+Review the reported omissions, supply paths and ordinary library visibility.
+
 ## Agent workflow
 
 Use `cadence_personal_inspect` before each action. Check the cell, source digest,

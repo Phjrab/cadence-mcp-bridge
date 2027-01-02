@@ -199,6 +199,20 @@ async def test_research_mos_block_mcp_plans_and_checks_pinned_projections(config
         "output_library": "OwnedBlock",
     }
     name = "cadence_plan_research_mos_block"
+    with pytest.raises(ToolError, match="measured geometry"):
+        await server.call_tool(name, {"request": requested})
+    from test_design_defaults import frames
+
+    measured = [f.model_dump(mode="json") for f in frames()]
+    routed = await server.call_tool(name, {"request": {**requested, "measured_symbols": measured}})
+    assert routed.structured_content["wiring_mode"] == "routed"
+    routed_cell = routed.structured_content["plan"]["circuits"][0]
+    assert routed_cell["readability"]["schema_version"] == 6
+    metrics = routed.structured_content["placement"][routed_cell["name"]]["routing"]
+    assert metrics["crossings"] >= 0 and metrics["bends"] >= 0 and metrics["length_ticks"] > 0
+    assert routed_cell["readability"]["slots"]
+    assert "overview" in routed.structured_content["placement"][routed_cell["name"]]
+    requested["wiring_mode"] = "label_only"
     planned = await server.call_tool(name, {"request": requested})
     assert not planned.is_error and planned.structured_content is not None
     assert planned.structured_content["plan"]["root"] == definition.dut
