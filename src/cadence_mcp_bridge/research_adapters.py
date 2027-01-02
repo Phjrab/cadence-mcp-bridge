@@ -40,7 +40,8 @@ from cadence_mcp_bridge.research_transient import ResearchTransientQuery, captur
 from cadence_mcp_bridge.result_reports import ResultReport
 from cadence_mcp_bridge.schematic_defaults import WiringMode, plan_new_sheets, wiring_by_cell
 from cadence_mcp_bridge.schematic_plan import RevisionBinding
-from cadence_mcp_bridge.schematic_readability import SymbolFrame
+from cadence_mcp_bridge.schematic_readability import SymbolFrame, TextWidths
+from cadence_mcp_bridge.schematic_readability_preview import SheetPreview, placement_previews
 from cadence_mcp_bridge.variable_contracts import (
     Digest,
     LogicalId,
@@ -81,6 +82,7 @@ class ResearchMosBlockRequest(ResearchCircuitRequest):
     output_library: BindingName
     wiring_mode: WiringMode = "routed"
     measured_symbols: tuple[SymbolFrame, ...] = Field(default=(), max_length=512)
+    measured_text_widths: TextWidths = Field(default_factory=dict)
     include_bench: bool = False
     signed_ac_vsin_pair: bool = False
 
@@ -106,6 +108,7 @@ class ResearchMosBlockPlanningResult(ResearchMosBlockPreparation):
     wiring_mode: WiringMode
     wiring_by_cell: dict[str, WiringMode]
     input_definition_sha256: Digest
+    placement: dict[str, SheetPreview] = Field(default_factory=dict, exclude_if=lambda v: not v)
 
 
 def new_block(request: ResearchMosBlockRequest) -> tuple[ResearchCircuit, OwnedMosBlockPlan]:
@@ -122,7 +125,7 @@ def new_block(request: ResearchMosBlockRequest) -> tuple[ResearchCircuit, OwnedM
         mode=request.wiring_mode,
         include_bench=request.include_bench,
         vsin=request.signed_ac_vsin_pair,
-        research_writer=True,
+        text_widths=request.measured_text_widths,
     )
     if planned == request.definition:
         return planned, original
@@ -144,6 +147,9 @@ def prepare_mos_block(request: ResearchMosBlockRequest) -> ResearchMosBlockPlann
             definition.circuits if request.include_bench else plan.circuits
         ),
         input_definition_sha256=request.expected_definition_sha256,
+        placement=placement_previews(
+            definition.circuits if request.include_bench else plan.circuits
+        ),
     )
 
 

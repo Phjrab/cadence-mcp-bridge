@@ -42,6 +42,40 @@ Validation still computes the digest of the original definition as supplied.
 cadence-mcp-bridge schematic plan --case input.json --symbols frames.json --output planned.json
 ```
 
+## Review new placement
+
+See [same-size synthetic comparisons](examples/placement/README.md) for the
+measured device sizes, frame coverage, before/after diagrams and block zooms.
+
+New automatic profiles use readability v4. Keep v1–v3 profiles for reproducible
+replay. When authoring a **new** v4 sheet, retain the stage slots, mirrors,
+port anchors, terminal evidence and electrical definition. Review it under a
+new revision. No existing sheet is rewritten.
+
+* The planner starts at the symbol clearance and pin escapes, routes real
+  conductors and fits instance names, MOS dimensions, passive values and group
+  notes into the remaining space. It tries the side and then the area above or
+  below a symbol. A blocked pin or text collision widens a nearby gap by one
+  grid tick. Symmetric banks widen together. The planner retries at most 32
+  increments and removes spare ticks after routing. Each accepted pass repeats
+  the connectivity and overlap checks.
+* `measured_text_widths` on the MCP request supplies native font measurements
+  for new automatic profiles. A v4 profile stores these as `text_widths`.
+  Keys combine the text height in grid ticks, a colon and the exact string.
+  For example, `{"3:MAMP": 13}` reserves a measured 13 ticks at height 3.
+  Without a measurement the host uses proportional glyph advances and enforces
+  the resulting width in the SVG. Native stick-font metrics can differ.
+  Dimension notes use the exact planned W/L, multiplier and finger string.
+* Inspect `placement` by cell in the planning result. Each `column_spacing`
+  entry reports center pitch, reference width, ratio, parallel track count,
+  extra ticks and the reason for any ratio above 2. The reference is the
+  narrowest measured symbol in the two columns. A single column has no ratio.
+* If the overview would make symbols, MOS contact spans or labels too small,
+  `svg` contains an overview and block details. A large stage splits into
+  smaller groups of complete devices. All views use the same validated wires.
+  An empty SVG map means the overview already fits. The placement report and
+  images are separate from the plan digest.
+
 ## Review an experimental drawing
 
 The optional personal drawing server checks new plans at preview and submission.

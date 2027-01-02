@@ -24,6 +24,7 @@ from cadence_mcp_bridge.variable_contracts import (
 
 if TYPE_CHECKING:
     from cadence_mcp_bridge.research_circuit import Circuit, Instance
+    from cadence_mcp_bridge.schematic_placement import Packing
 
 Tick = Annotated[int, Field(ge=-100000, le=100000)]
 XY = tuple[int, int]
@@ -101,8 +102,18 @@ class OverviewLabels(VariableModel):
     ports: tuple[Identifier, ...] = ()
 
 
+TextWidths = Annotated[
+    dict[
+        Annotated[str, Field(max_length=256, pattern=r"^[1-9][0-9]*:[ -~]+$")],
+        Annotated[int, Field(ge=1, le=4096)],
+    ],
+    Field(max_length=1024),
+]
+
+
 class Readability(VariableModel):
-    schema_version: Literal[1, 2, 3] = 1
+    schema_version: Literal[1, 2, 3, 4] = 1
+    text_widths: TextWidths = Field(default_factory=dict, exclude_if=lambda v: not v)
     style: ReadableStyle = ReadableStyle()
     symbols: Annotated[tuple[SymbolFrame, ...], Field(min_length=1, max_length=128)]
     slots: Annotated[tuple[StageSlot, ...], Field(min_length=1, max_length=128)]
@@ -123,9 +134,11 @@ class Readability(VariableModel):
     def measured_bounds(self) -> Self:
         from math import ceil, floor
 
-        if self.passive_values and self.schema_version != 3:
+        if self.text_widths and self.schema_version != 4:
+            raise ValueError("measured text widths require adaptive placement")
+        if self.passive_values and self.schema_version < 3:
             raise ValueError("passive value lanes require the compact typed display")
-        if self.prefer_direct_wires and self.schema_version != 3:
+        if self.prefer_direct_wires and self.schema_version < 3:
             raise ValueError("pin-aligned routing requires the compact typed display")
         if spec := self.overview_labels:
             lists = (
@@ -134,7 +147,7 @@ class Readability(VariableModel):
                 (spec.ports, set(self.port_sides)),
             )
             if (
-                self.schema_version != 3
+                self.schema_version < 3
                 or not any(names for names, _ in lists)
                 or any(
                     len(set(names)) != len(names) or not set(names) <= allowed
@@ -145,7 +158,7 @@ class Readability(VariableModel):
                     "overview labels must name distinct existing compact-sheet landmarks"
                 )
         if self.mirrored_y and (
-            self.schema_version != 3
+            self.schema_version < 3
             or len(self.mirrored_y) != len(set(self.mirrored_y))
             or not set(self.mirrored_y) <= {s.instance for s in self.slots}
         ):
@@ -192,11 +205,27 @@ class Annotation(VariableModel):
     bounds: Box
     height: int
 
+    @property
+    def native_role(self) -> str:
+        # Only legacy dimensions are dynamically formatted by the CDF helper.
+        return "mosSize" if self.role == "dimensions" and self.text else self.role
+
 
 class OverviewEstimate(VariableModel):
     canvas_px: tuple[int, int]
     instance_label_height_px: float
     shortest_mos_drain_source_span_px: float | None
+
+
+class ColumnGap(VariableModel):
+    left: int
+    right: int
+    pitch_ticks: float
+    width_ticks: int
+    ratio: float
+    tracks: int
+    extra_ticks: int
+    reason: str | None
 
 
 class Drawing(VariableModel):
@@ -214,6 +243,9 @@ class Drawing(VariableModel):
     annotations: tuple[Annotation, ...] = Field(default=(), exclude_if=lambda v: not v)
     orientations: dict[str, Literal["R0", "MY"]] = Field(
         default_factory=dict, exclude_if=lambda v: not v
+    )
+    column_spacing: tuple[ColumnGap, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
     )
     overview_estimate: OverviewEstimate | None = Field(default=None, exclude_if=lambda v: v is None)
 
@@ -378,7 +410,9 @@ def _route(
             costs[next_state] = next_cost
             previous[next_state] = state
             heapq.heappush(queue, (next_cost, next_cost, next_state))
-    raise ValueError(f"no isolated Manhattan path for {net}")
+    from cadence_mcp_bridge.schematic_placement import Congestion
+
+    raise Congestion(f"no isolated Manhattan path for {net}", (xs[start[0]], ys[start[1]]))
 
 
 def _text_width(text: str, height: int) -> int:
@@ -447,7 +481,11 @@ def passive_text(inst: Instance) -> str | None:
 
 
 def _compact_origins(
-    cell: Circuit, profile: Readability, frames: dict[str, SymbolFrame], slots: dict[str, StageSlot]
+    cell: Circuit,
+    profile: Readability,
+    frames: dict[str, SymbolFrame],
+    slots: dict[str, StageSlot],
+    packing: Packing | None = None,
 ) -> dict[str, XY]:
     """Size each column and row using only its occupants and their visible annotation lane."""
     from cadence_mcp_bridge.research_circuit import Mos
@@ -486,7 +524,9 @@ def _compact_origins(
                     bottom_contacts[inst.connections[pin.terminal]].add(pin.at[0] + shift)
             prior_in_column[slot.column] = slot.row, bottom_contacts
         shifts[inst.name] = shift
-        # The native reader also checks the compact dimension text fits this lane.
+        if packing is not None:
+            continue
+        # Frozen v2/v3 layout. Its CDF-generated dimensions have a fixed upper bound.
         spec = profile.overview_labels
         id_height = spec.height if spec and inst.name in spec.instances else 3
         text_top = max(d, id_height + 3)
@@ -507,6 +547,8 @@ def _compact_origins(
         rows[slot.row].append(box)
         families[slot.row].add(slot.group)
 
+    if packing is not None:
+        return packing.origins(cell, profile, frames, slots, shifts)
     xs, ys = {}, {}
     right = None
     for column, boxes in sorted(columns.items()):
@@ -537,6 +579,41 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
 
     cell = Circuit.model_validate_json(cell_json)
     profile = Readability.model_validate_json(profile_json)
+    if profile.schema_version < 4:
+        return _draw(cell, profile, None)
+    from cadence_mcp_bridge.schematic_placement import Congestion, Packing
+
+    packing = Packing()
+    for attempt in range(33):
+        try:
+            result = _draw(cell, profile, packing)
+            break
+        except Congestion as exc:
+            if attempt == 32 or not packing.relax(exc):
+                raise ValueError(
+                    f"cannot compact {cell.name} after {attempt} local expansions: {exc}"
+                ) from exc
+    # A later reroute can release tracks at an earlier cut. Take back any
+    # spare ticks, keeping both sides of a symmetric bank locked together.
+    for key in sorted(packing.extra):
+        if key > packing.partner.get(key, key):
+            continue
+        while packing.extra[key] and packing.spare(key, result.segments):
+            saved_spans = packing.spans.copy()
+            packing.adjust(key, -1)
+            try:
+                candidate = _draw(cell, profile, packing)
+            except ValueError:
+                packing.adjust(key, 1)
+                packing.spans = saved_spans
+                break
+            result = candidate
+    return result
+
+
+def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawing:
+    from cadence_mcp_bridge.schematic_placement import Congestion, block_views, place_notes, width
+
     if cell.wires or any(
         i.placement.orientation != "R0"
         and not (i.placement.orientation == "MY" and i.name in profile.mirrored_y)
@@ -569,7 +646,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     }
     compact = profile.schema_version >= 2
     if compact:
-        origins = _compact_origins(cell, profile, frames, slots)
+        origins = _compact_origins(cell, profile, frames, slots, packing)
     if not set(profile.port_anchors) <= set(profile.port_sides) or not set(
         profile.port_anchors.values()
     ) <= set(slots):
@@ -608,7 +685,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         instance_boxes[inst.name] = box
         obstacles.append(box)
         group_boxes[slots[inst.name].group].append(box)
-        if compact:
+        if compact and packing is None:
             from cadence_mcp_bridge.research_circuit import Mos
 
             spec = profile.overview_labels
@@ -648,7 +725,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             and inst.connections["B"] == inst.connections.get("S")
         ):
             local_ties[inst.connections["B"]].append((tips_by_pin["B"], tips_by_pin["S"]))
-    if compact:
+    if compact and packing is None:
         for group, boxes in sorted(group_boxes.items()):
             # Use the leftmost member on the group's top row. Keep its annotation in the
             # right-hand lane and clear of the vertical source/drain terminal.
@@ -661,7 +738,14 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             spec = profile.overview_labels
             size = spec.height if spec and group in spec.groups else 2
             annotate("group", group, c + 2, max(d, *right_lane) + 2, _text_width(group, size), size)
-    extent = _bounds(obstacles, (5 * pad + 3) if compact else longest + 4 * pad)
+    margin = (5 * pad + 3) if compact else longest + 4 * pad
+    if packing is not None:
+        margin = (
+            2 * pad
+            + 3
+            + (max(abs(v) for v in profile.port_symbol.bbox) if profile.port_symbol else 0)
+        )
+    extent = _bounds(obstacles, margin)
     ports: dict[str, XY] = {}
     for side in ("top", "left", "right", "bottom"):
         side_ports = [p for p in cell.ports if profile.port_sides[p.name] == side]
@@ -710,7 +794,9 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             if compact:
                 spec = profile.overview_labels
                 port_h = spec.height if spec and port.name in spec.ports else 3
-                size = _text_width(port.name, port_h)
+                size = (
+                    width(profile, port.name, port_h) if packing else _text_width(port.name, port_h)
+                )
                 nx = at[0] + 3 if side != "left" else at[0] - size - 3
                 annotate(
                     "port",
@@ -723,7 +809,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
     for i, (n, p, q) in enumerate(ends):
         if any(_overlap(_segment_box(p, q), _segment_box(r, s)) for _, r, s in ends[i + 1 :]):
-            raise ValueError(f"overlapping pin escape for {n}")
+            raise Congestion(f"overlapping pin escape for {n}", q)
     labels = []
     segments = [Segment(net=n, start=p, stop=q) for n, p, q in ends]
     occupied_text: list[Box] = []
@@ -735,16 +821,16 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             and any(p.name == p.net == net for p in cell.ports)
         ):
             continue
-        alternate_anchors = profile.schema_version == 3 and net not in profile.label_nets
+        alternate_anchors = profile.schema_version >= 3 and net not in profile.label_nets
         islands = leads[net] if net in profile.label_nets or alternate_anchors else leads[net][:1]
         for start, end in islands:
             ex, ey = end
-            width = _text_width(net, h)
+            label_width = width(profile, net, h) if packing else _text_width(net, h)
             options = (
-                ("lowerLeft", (ex, ey + 1, ex + width, ey + h + 1)),
-                ("upperLeft", (ex, ey - h - 1, ex + width, ey - 1)),
-                ("lowerRight", (ex - width, ey + 1, ex, ey + h + 1)),
-                ("upperRight", (ex - width, ey - h - 1, ex, ey - 1)),
+                ("lowerLeft", (ex, ey + 1, ex + label_width, ey + h + 1)),
+                ("upperLeft", (ex, ey - h - 1, ex + label_width, ey - 1)),
+                ("lowerRight", (ex - label_width, ey + 1, ex, ey + h + 1)),
+                ("upperRight", (ex - label_width, ey - h - 1, ex, ey - 1)),
             )
             for just, box in options:
                 if not any(_overlap(box, b) for b in obstacles + occupied_text) and not any(
@@ -765,7 +851,7 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             else:
                 if alternate_anchors and end != islands[-1][1]:
                     continue
-                raise ValueError(f"no clear text anchor for {net}")
+                raise Congestion(f"no clear text anchor for {net}", end)
             if alternate_anchors:
                 break
     tracks_x: set[int] = set()
@@ -776,6 +862,13 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
             tracks_x.update((v - pad, v - 1, v, v + 1, v + pad))
         for v in (box[1], box[3]):
             tracks_y.update((v - pad, v - 1, v, v + 1, v + pad))
+    if packing is not None:
+        # Each one-tick expansion must add usable routing capacity, including
+        # inside a gap whose edge coordinates have already been compressed.
+        for key, count in packing.extra.items():
+            center = packing.cuts[key]
+            tracks = tracks_x if key[0] == 0 else tracks_y
+            tracks.update(range(center - count // 2, center + (count + 1) // 2))
     xs = sorted(tracks_x)
     ys = sorted(tracks_y)
     if len(xs) * len(ys) > 500_000:
@@ -893,6 +986,16 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
                     prev, q = q, nxt
                 if p < q:
                     segments.append(Segment(net=net, start=point(p), stop=point(q)))
+    if packing is not None:
+        placed_notes = place_notes(
+            cell,
+            profile,
+            instance_boxes,
+            slots,
+            obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments],
+        )
+        annotations.extend(placed_notes)
+        obstacles.extend(n.bounds for n in placed_notes)
     whole = _bounds(
         obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments], pad * 2
     )
@@ -915,7 +1018,21 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         )
         fit = id_height >= st.min_text_px and (shortest is None or shortest >= 24)
     details = []
-    if compact:
+    if packing is not None:
+        fit = (
+            fit
+            and all(
+                min(b[2] - b[0], b[3] - b[1]) * overview.pixels_per_tick >= 24
+                for b in instance_boxes.values()
+            )
+            and all(
+                n.height * overview.pixels_per_tick >= st.min_text_px
+                for n in annotations
+                if n.role != "dimensions"
+            )
+        )
+        details = block_views(profile, instance_boxes, annotations, fit)
+    elif compact:
         for name, boxes in sorted(group_boxes.items()):
             related = [
                 note.bounds
@@ -955,9 +1072,10 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
         screen_fit=fit,
         annotations=tuple(annotations),
         orientations={s: ("MY" if s in profile.mirrored_y else "R0") for s in slots}
-        if profile.schema_version == 3
+        if profile.schema_version >= 3
         else {},
         overview_estimate=estimate,
+        column_spacing=packing.report(tuple(segments)) if packing else None,
     )
     from cadence_mcp_bridge.schematic_readability_checks import check_drawing
 
@@ -1062,7 +1180,7 @@ def render_routes(cell: Circuit) -> tuple[list[str], list[str]]:
         checks.append(f"m2Require(equal(inst~>master~>bBox list({lo} {hi})))")
         for pin in frame.pins:
             checks.append(f"rdContact(inst {_quote(pin.terminal)} {pt(pin.at)})")
-        if profile.schema_version == 3:
+        if profile.schema_version >= 3:
             orientation = drawing.orientations[inst.name]
             if inst.placement.orientation != orientation:
                 raise ValueError("stale schematic presentation orientation")
@@ -1106,7 +1224,7 @@ def render_routes(cell: Circuit) -> tuple[list[str], list[str]]:
         )
     for note in drawing.annotations:
         label_text = _quote(note.text or note.name)
-        args = f"cv {_quote(note.role)} {label_text} {pt(note.at)} {_num(note.height, grid)}"
+        args = f"cv {_quote(note.native_role)} {label_text} {pt(note.at)} {_num(note.height, grid)}"
         create.append(f"rdNote({args})")
         checks.append(f"rdCheckNote({args})")
     if drawing.annotations:

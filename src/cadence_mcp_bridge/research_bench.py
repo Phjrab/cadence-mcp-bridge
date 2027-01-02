@@ -13,6 +13,7 @@ from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, mod
 
 from cadence_mcp_bridge._native_rendering import partition_input, statements
 from cadence_mcp_bridge._readable_wire_skill import ANNOTATIONS as READABLE_ANNOTATIONS
+from cadence_mcp_bridge._readable_wire_skill import MIRRORED_CONTACTS
 from cadence_mcp_bridge._readable_wire_skill import PRELUDE as READABLE_PRELUDE
 from cadence_mcp_bridge.domain_provisioning import _canonical
 from cadence_mcp_bridge.m2_cdf import parse_frame
@@ -656,6 +657,13 @@ def render_research_bench(
         and READABLE_ANNOTATIONS not in dut.generate
     ):
         prelude += READABLE_ANNOTATIONS
+    # A new bench may accompany an older DUT without world-contact helpers.
+    if (
+        plan.bench.readability
+        and plan.bench.readability.schema_version == 4
+        and MIRRORED_CONTACTS not in dut.generate
+    ):
+        prelude += MIRRORED_CONTACTS
     return ResearchBenchScripts(
         plan_sha256=dut.plan_sha256,
         bench_plan_sha256=expected_plan_sha256,

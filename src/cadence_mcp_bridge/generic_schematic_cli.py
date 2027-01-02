@@ -240,6 +240,7 @@ def run_cli(args: argparse.Namespace) -> int:
             from cadence_mcp_bridge.generic_schematic_display import prepare_sheet
             from cadence_mcp_bridge.schematic_defaults import plan_new_sheets
             from cadence_mcp_bridge.schematic_readability import SymbolFrame
+            from cadence_mcp_bridge.schematic_readability_preview import placement_previews
 
             case = GenericSchematicCase.model_validate_json(_document(args.case))
             frames = TypeAdapter(tuple[SymbolFrame, ...]).validate_json(
@@ -248,11 +249,13 @@ def run_cli(args: argparse.Namespace) -> int:
             definition_new = plan_new_sheets(case.definition, frames)
             for cell in definition_new.circuits:
                 prepare_sheet(cell)
+            placement = placement_previews(definition_new.circuits)
             prepared_case = case.model_copy(update={"definition": definition_new})
             with args.output.open("x", encoding="utf-8") as planned_file:
                 planned_file.write(prepared_case.model_dump_json())
             out = dict(
                 wiring_mode="routed",
+                placement={key: item.model_dump(mode="json") for key, item in placement.items()},
                 acquisition_sha256=prepared_case.acquisition_sha256,
                 execution_authorized=False,
             )

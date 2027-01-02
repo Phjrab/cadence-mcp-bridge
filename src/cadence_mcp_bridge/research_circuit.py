@@ -1578,7 +1578,7 @@ def render_owned_mos_block(
                 *(
                     [MIRRORED_CONTACTS]
                     if any(
-                        c.readability and c.readability.schema_version == 3 for c in plan.circuits
+                        c.readability and c.readability.schema_version >= 3 for c in plan.circuits
                     )
                     else []
                 ),

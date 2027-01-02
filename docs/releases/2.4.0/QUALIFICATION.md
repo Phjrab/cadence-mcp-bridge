@@ -8,9 +8,10 @@ the wheel and source archive.
 The [transition verifier](../../../scripts/verify-version-transition.py)
 used the published 2.3.0 wheel and runtime lock. Upgrade, rollback and
 restoration preserved settings, synthetic journals, operation identities
-and duplicate-claim rejection. Six default layout descriptions and three
-conditional descriptions gained guidance. The conditional schematic planner
-also changed its input and output contracts.
+and duplicate-claim rejection. Six default layout tools and four conditional
+tools gained guidance. Three conditional tools share the extended readability
+schema. The schematic planner reports spacing and dense-sheet previews.
+See the [synthetic placement comparisons](../../examples/placement/README.md).
 
 Synthetic tests inspect generated wire and reopen instructions. They do
 not establish a native save or visibility in a particular Virtuoso session.

@@ -17,6 +17,10 @@ Use the same circuit connections, device values, port directions and stimuli thr
   or routing obstruction and revise the plan. Only an explicit wiring_mode of
   label_only requests named stubs on the research writer. The generic writer
   requires routed geometry. Report the mode of every sheet.
+* On new v4 sheets, provide measured_text_widths when available. Inspect
+  each cell's column_spacing in placement, including reasons for any pitch
+  above two symbol widths. Review the overview and block SVGs on dense sheets.
+  Keep older profiles intact.
 * Check the planned definition digest and review the new plan. Only after authorization
   create the fresh views. Reopen independently, compare contacts, wires and names,
   then compare the effective netlist. An offline preview cannot establish an OA save.

@@ -516,16 +516,26 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     })
 
 
-# Six default layout tools and three conditional tools gain fixed instructions.
-# The conditional planning tool also has a reviewed request and result extension.
+# Compare every declaration including the v4 readability definition shared
+# by the three conditional research tools. No unrelated change is allowed.
 _LAYOUT = {f"cadence_layout_{action}" for action in (
     "apply", "diff", "fork", "inspect", "plan", "select"
 )}
-_SCHEMATIC = {
-    "cadence_validate_research_circuit", "cadence_verify_research_mos_block",
-    "cadence_plan_registered_mos_change",
+_SCHEMATIC = {"cadence_plan_registered_mos_change"}
+_RESEARCH_PINS = {
+    "cadence_plan_research_mos_block": (
+        "87ed8e04928713c6399028ce489ea5c52eb0c30f2d94fba4df583490b6b97821",
+        "8b16d95f414380d54815995573fd9125a2f246e85ae2c8f74c0aea436d7a274e",
+    ),
+    "cadence_validate_research_circuit": (
+        "713762251f32e7b182dd620396c2135638f2ad4f8e9aca8fbe4afea4b469c9b8",
+        "a50e46bb1551961cc822053475af37b4471955a7bf5b2bbde0795769eef196b1",
+    ),
+    "cadence_verify_research_mos_block": (
+        "b6d1b8c64664da3faea647683b79a18cbf7fe34be36ced3039afcee0a139bd1f",
+        "9dec6b4c7e7846cbd131e03e649f6761a86c1fb8c912a0f6db7b4f349c519201",
+    ),
 }
-_PLANNER = "cadence_plan_research_mos_block"
 
 
 def check_design_declarations(old: dict[str, Any], new: dict[str, Any], *, native: bool) -> None:
@@ -533,12 +543,12 @@ def check_design_declarations(old: dict[str, Any], new: dict[str, Any], *, nativ
         raw = json.dumps(tool, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(raw).hexdigest()
 
-    if native and (pin(old.get(_PLANNER)), pin(new.get(_PLANNER))) != (
-        "87ed8e04928713c6399028ce489ea5c52eb0c30f2d94fba4df583490b6b97821",
-        "afb9f11c578f417e46451a3858fb984de68b9e74f93639079afded01fedfb5f5",
-    ):
-        raise ValueError("unexpected planning declaration")
     expected = dict(old)
+    if native:
+        for name, pins in _RESEARCH_PINS.items():
+            if (pin(old.get(name)), pin(new.get(name))) != pins:
+                raise ValueError("unexpected planning declaration: " + name)
+            expected[name] = new[name]
     for name in _LAYOUT | (_SCHEMATIC if native else set()):
         prefix = (
             "Read cadence://rules/layout and cadence://rules/power-ground first. "
@@ -547,8 +557,6 @@ def check_design_declarations(old: dict[str, Any], new: dict[str, Any], *, nativ
         if name not in old:
             raise ValueError("missing published declarations")
         expected[name] = dict(old[name], description=prefix + old[name]["description"])
-    if native:
-        expected[_PLANNER] = new[_PLANNER]
     if expected != new:
         raise ValueError("published declarations changed outside reviewed design rules")
 

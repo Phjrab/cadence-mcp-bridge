@@ -93,7 +93,7 @@ def profile_from_slots(
     if cell.ports and port_frame is None:
         raise ValueError("declared ports require measured basic iopin bounds")
     return Readability(
-        schema_version=3,
+        schema_version=4,
         style=ReadableStyle(
             viewport_px=canvas_px, min_text_px=12, max_text_px=20, clearance=2, text_height=2
         ),
@@ -243,7 +243,7 @@ def native_geometry(sheet: SheetDisplay) -> NativeGeometry:
         ],
         "dots": [xy(v) for v in drawing.junctions],
         "notes": [
-            [a.role, a.text or a.name, xy(a.at), float(grid * a.height)]
+            [a.native_role, a.text or a.name, xy(a.at), float(grid * a.height)]
             for a in drawing.annotations
         ],
         "ports": [

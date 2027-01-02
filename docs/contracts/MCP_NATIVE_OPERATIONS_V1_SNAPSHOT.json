@@ -2844,7 +2844,8 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -2954,6 +2955,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -4627,7 +4643,8 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -4737,6 +4754,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -6428,7 +6460,8 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -6538,6 +6571,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -6748,6 +6796,21 @@
               "wiring_mode": {
                 "$ref": "#/$defs/WiringMode",
                 "default": "routed"
+              },
+              "measured_text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Measured Text Widths",
+                "type": "object"
               }
             },
             "required": [
@@ -8089,7 +8152,8 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -8199,6 +8263,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },
@@ -8915,6 +8994,144 @@
               "label_only"
             ],
             "type": "string"
+          },
+          "ColumnGap": {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "title": "Left",
+                "type": "integer"
+              },
+              "right": {
+                "title": "Right",
+                "type": "integer"
+              },
+              "pitch_ticks": {
+                "title": "Pitch Ticks",
+                "type": "number"
+              },
+              "width_ticks": {
+                "title": "Width Ticks",
+                "type": "integer"
+              },
+              "ratio": {
+                "title": "Ratio",
+                "type": "number"
+              },
+              "tracks": {
+                "title": "Tracks",
+                "type": "integer"
+              },
+              "extra_ticks": {
+                "title": "Extra Ticks",
+                "type": "integer"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Reason"
+              }
+            },
+            "required": [
+              "left",
+              "right",
+              "pitch_ticks",
+              "width_ticks",
+              "ratio",
+              "tracks",
+              "extra_ticks",
+              "reason"
+            ],
+            "title": "ColumnGap",
+            "type": "object"
+          },
+          "Focus": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "bounds": {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "title": "Bounds",
+                "type": "array"
+              },
+              "pixels_per_tick": {
+                "title": "Pixels Per Tick",
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "bounds",
+              "pixels_per_tick"
+            ],
+            "title": "Focus",
+            "type": "object"
+          },
+          "SheetPreview": {
+            "additionalProperties": false,
+            "properties": {
+              "column_spacing": {
+                "items": {
+                  "$ref": "#/$defs/ColumnGap"
+                },
+                "title": "Column Spacing",
+                "type": "array"
+              },
+              "screen_fit": {
+                "title": "Screen Fit",
+                "type": "boolean"
+              },
+              "overview": {
+                "$ref": "#/$defs/Focus"
+              },
+              "blocks": {
+                "items": {
+                  "$ref": "#/$defs/Focus"
+                },
+                "title": "Blocks",
+                "type": "array"
+              },
+              "svg": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Svg",
+                "type": "object"
+              }
+            },
+            "required": [
+              "column_spacing",
+              "screen_fit",
+              "overview",
+              "blocks",
+              "svg"
+            ],
+            "title": "SheetPreview",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -8953,6 +9170,13 @@
           },
           "wiring_mode": {
             "$ref": "#/$defs/WiringMode"
+          },
+          "placement": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SheetPreview"
+            },
+            "title": "Placement",
+            "type": "object"
           }
         },
         "required": [
@@ -9864,7 +10088,8 @@
                 "enum": [
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -9974,6 +10199,21 @@
                   }
                 },
                 "title": "Port Anchors",
+                "type": "object"
+              },
+              "text_widths": {
+                "maxProperties": 1024,
+                "patternProperties": {
+                  "^[1-9][0-9]*:[ -~]+$": {
+                    "maximum": 4096,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 256
+                },
+                "title": "Text Widths",
                 "type": "object"
               }
             },

@@ -61,18 +61,31 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
         if Counter((n.role, n.name) for n in drawing.annotations) != Counter(required):
             raise ValueError("missing or duplicate display annotation")
         names = {i.name: i for i in cell.instances}
-        if any(
-            n.text != (passive_text(names[n.name]) if n.role == "value" else None)
-            for n in drawing.annotations
-        ):
-            raise ValueError("display value differs from the electrical declaration")
-        boxes = []
+        from cadence_mcp_bridge.schematic_placement import dimensions, width
+
+        for n in drawing.annotations:
+            text_expected = passive_text(names[n.name]) if n.role == "value" else None
+            if profile.schema_version == 4 and n.role == "dimensions":
+                device = names[n.name]
+                if not isinstance(device, Mos):
+                    raise ValueError("dimensions require a MOS device")
+                text_expected = dimensions(device)
+            if n.text != text_expected:
+                raise ValueError("display value differs from the electrical declaration")
+            if profile.schema_version == 4:
+                x, y = n.at
+                if n.bounds != (x, y, x + width(profile, n.text or n.name, n.height), y + n.height):
+                    raise ValueError("display text bounds differ from planned width")
+        boxes: list[tuple[int, int, int, int]] = []
         for i in cell.instances:
             x, y = drawing.origins[i.name]
             lft, bot, rgt, top = display_frame(
                 frames[_master(i, slots[i.name])], i.name in profile.mirrored_y
             ).bbox
-            boxes.append((lft + x, bot + y, rgt + x, top + y))
+            body = lft + x, bot + y, rgt + x, top + y
+            if profile.schema_version == 4 and any(_overlap(body, b) for b in boxes):
+                raise ValueError("overlapping measured symbol bodies")
+            boxes.append(body)
         for note in drawing.annotations:
             if any(_overlap(note.bounds, obstacle) for obstacle in boxes) or any(
                 _overlap(note.bounds, s.bounds) for s in drawing.labels

@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" viewBox="0 0 1528 806" font-family="Arial, sans-serif">
+<title>repeated-bridge / array · Equal 758 × 740 px viewports</title>
+<rect width="1528" height="806" fill="#d9e3ec"/>
+<g transform="translate(0,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 3.24×   ·   Device area 0.62%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-82 -49.1491 198 193.298">
+<title>GsSenseArrayQ1 · overview (host drawing preview)</title>
+<rect x="-82.0" y="-49.14907651715039" width="198.0" height="193.29815303430078" fill="white" />
+<rect x="-17" y="-16" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="0.0" y="16.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ARM_A</text>
+<rect x="-17" y="49" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="0.0" y="81.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ARM_B</text>
+<rect x="63" y="-1" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="76" y1="0" x2="76.0" y2="0.8999999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="76.0" y1="0.8999999999999999" x2="77.14" y2="1.2000000000000002" stroke="#125647" stroke-width="0.45" />
+<line x1="77.14" y1="1.2000000000000002" x2="74.86" y2="1.8000000000000003" stroke="#125647" stroke-width="0.45" />
+<line x1="74.86" y1="1.8000000000000003" x2="77.14" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="77.14" y1="2.4000000000000004" x2="74.86" y2="3.0" stroke="#125647" stroke-width="0.45" />
+<line x1="74.86" y1="3.0" x2="77.14" y2="3.6000000000000005" stroke="#125647" stroke-width="0.45" />
+<line x1="77.14" y1="3.6000000000000005" x2="74.86" y2="4.199999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="74.86" y1="4.199999999999999" x2="77.14" y2="4.800000000000001" stroke="#125647" stroke-width="0.45" />
+<line x1="77.14" y1="4.800000000000001" x2="76.0" y2="5.1" stroke="#125647" stroke-width="0.45" />
+<line x1="76.0" y1="5.1" x2="76" y2="6" stroke="#125647" stroke-width="0.45" />
+<line x1="-16" y1="0" x2="-21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="-44" y1="0" x2="-35" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="16" y1="0" x2="21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="0" x2="76" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="16" x2="0" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="81" x2="0" y2="86" stroke="#125647" stroke-width="0.45" />
+<line x1="45" y1="109" x2="45" y2="100" stroke="#125647" stroke-width="0.45" />
+<line x1="-16" y1="65" x2="-21" y2="65" stroke="#125647" stroke-width="0.45" />
+<line x1="-44" y1="65" x2="-35" y2="65" stroke="#125647" stroke-width="0.45" />
+<line x1="16" y1="65" x2="21" y2="65" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="6" x2="76" y2="11" stroke="#125647" stroke-width="0.45" />
+<line x1="-35" y1="0" x2="-21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="0" x2="38" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="0" x2="38" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="-5" x2="76" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="86" x2="38" y2="86" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="21" x2="38" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="86" x2="38" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="86" x2="45" y2="86" stroke="#125647" stroke-width="0.45" />
+<line x1="45" y1="100" x2="45" y2="86" stroke="#125647" stroke-width="0.45" />
+<line x1="-35" y1="65" x2="-21" y2="65" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="65" x2="76" y2="65" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="65" x2="76" y2="11" stroke="#125647" stroke-width="0.45" />
+<path d="M38 64 Q39.25 65 38 66" stroke="#125647" fill="white" stroke-width="0.5" />
+<circle cx="38" cy="86" r="0.7" fill="#125647" />
+<text x="0" y="24" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">common</text>
+<text x="-39" y="-1" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">drive_hi</text>
+<text x="-39" y="64" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">drive_lo</text>
+<text x="21" y="3" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">pick_a</text>
+<text x="21" y="68" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">pick_b</text>
+<circle cx="-44" cy="0" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drive_hi</title>
+</circle>
+<circle cx="-44" cy="65" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drive_lo</title>
+</circle>
+<circle cx="45" cy="109" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>common</title>
+</circle>
+<text x="19" y="-2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_A</text>
+<text x="19" y="63" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_B</text>
+<text x="88" y="-2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">RDIFF</text>
+<text x="88" y="6" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
+<text x="88" y="-7" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Bridge</text>
+<text x="19" y="-18" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">High_arm</text>
+<text x="19" y="47" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Low_arm</text>
+<text x="-74" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_hi</text>
+<text x="-74" y="62" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_lo</text>
+<text x="48" y="115" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">common</text>
+</svg>
+</g>
+<g transform="translate(770,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.46×   ·   Device area 1.37%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-64.423 -28 119.846 117">
+<title>GsSenseArrayQ1 · overview (host drawing preview)</title>
+<rect x="-64.42297297297299" y="-28.0" width="119.84594594594596" height="117.0" fill="white" />
+<rect x="-17" y="-16" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="0.0" y="16.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ARM_A</text>
+<rect x="-17" y="22" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="0.0" y="54.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ARM_B</text>
+<rect x="22" y="-1" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="35" y1="0" x2="35.0" y2="0.8999999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="35.0" y1="0.8999999999999999" x2="36.14" y2="1.2000000000000002" stroke="#125647" stroke-width="0.45" />
+<line x1="36.14" y1="1.2000000000000002" x2="33.86" y2="1.8000000000000003" stroke="#125647" stroke-width="0.45" />
+<line x1="33.86" y1="1.8000000000000003" x2="36.14" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="36.14" y1="2.4000000000000004" x2="33.86" y2="3.0" stroke="#125647" stroke-width="0.45" />
+<line x1="33.86" y1="3.0" x2="36.14" y2="3.6000000000000005" stroke="#125647" stroke-width="0.45" />
+<line x1="36.14" y1="3.6000000000000005" x2="33.86" y2="4.199999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="33.86" y1="4.199999999999999" x2="36.14" y2="4.800000000000001" stroke="#125647" stroke-width="0.45" />
+<line x1="36.14" y1="4.800000000000001" x2="35.0" y2="5.1" stroke="#125647" stroke-width="0.45" />
+<line x1="35.0" y1="5.1" x2="35" y2="6" stroke="#125647" stroke-width="0.45" />
+<line x1="-16" y1="0" x2="-21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="-37" y1="0" x2="-28" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="16" y1="0" x2="21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="35" y1="0" x2="35" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="16" x2="0" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="54" x2="0" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="14" y1="75" x2="14" y2="66" stroke="#125647" stroke-width="0.45" />
+<line x1="-16" y1="38" x2="-21" y2="38" stroke="#125647" stroke-width="0.45" />
+<line x1="-37" y1="38" x2="-28" y2="38" stroke="#125647" stroke-width="0.45" />
+<line x1="16" y1="38" x2="21" y2="38" stroke="#125647" stroke-width="0.45" />
+<line x1="35" y1="6" x2="35" y2="11" stroke="#125647" stroke-width="0.45" />
+<line x1="-28" y1="0" x2="-21" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="0" x2="21" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="-5" x2="35" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="59" x2="14" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="21" x2="29" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="14" y1="66" x2="14" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="14" y1="59" x2="29" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="59" x2="29" y2="21" stroke="#125647" stroke-width="0.45" />
+<line x1="-28" y1="38" x2="-21" y2="38" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="38" x2="35" y2="38" stroke="#125647" stroke-width="0.45" />
+<line x1="35" y1="38" x2="35" y2="11" stroke="#125647" stroke-width="0.45" />
+<path d="M29 37 Q30.25 38 29 39" stroke="#125647" fill="white" stroke-width="0.5" />
+<circle cx="14" cy="59" r="0.7" fill="#125647" />
+<text x="0" y="62" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">common</text>
+<text x="-30" y="-1" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">drive_hi</text>
+<text x="-30" y="37" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">drive_lo</text>
+<text x="35" y="-6" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">pick_a</text>
+<text x="21" y="37" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">pick_b</text>
+<circle cx="-37" cy="0" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drive_hi</title>
+</circle>
+<circle cx="-37" cy="38" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drive_lo</title>
+</circle>
+<circle cx="14" cy="75" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>common</title>
+</circle>
+<text x="-54" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_hi</text>
+<text x="-54" y="35" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_lo</text>
+<text x="17" y="81" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">common</text>
+<text x="-6" y="-17" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_A</text>
+<text x="22" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">RDIFF</text>
+<text x="22" y="-2" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
+<text x="-17" y="21" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_B</text>
+<text x="37" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Bridge</text>
+<text x="6" y="20" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">High_arm</text>
+<text x="-17" y="58" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Low_arm</text>
+</svg>
+</g>
+</svg>

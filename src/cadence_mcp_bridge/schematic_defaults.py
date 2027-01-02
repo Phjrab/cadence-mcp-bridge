@@ -9,6 +9,7 @@ from cadence_mcp_bridge.schematic_readability import (
     Side,
     StageSlot,
     SymbolFrame,
+    TextWidths,
     _master,
     prepare_readable_circuit,
     render_routes,
@@ -26,7 +27,7 @@ def wiring_by_cell(cells: tuple[Circuit, ...]) -> dict[str, WiringMode]:
 
 
 def _automatic(
-    cell: Circuit, catalog: dict[str, SymbolFrame], vsin: bool, *, compact_v2: bool
+    cell: Circuit, catalog: dict[str, SymbolFrame], vsin: bool, *, text_widths: TextWidths
 ) -> Circuit:
     # Stable slots preserve the original left-to-right order within each row.
     # Put complementary devices with the same drain in corresponding columns.
@@ -85,12 +86,8 @@ def _automatic(
         port_frame=port_frame,
         mirrored_y=tuple(i.name for i in cell.instances if i.placement.orientation == "MY"),
     )
-    if compact_v2:
-        # The pinned research renderer supplies v3 contact helpers only when
-        # a DUT uses v3. Keep its program unchanged for earlier DUT profiles.
-        profile = profile.model_copy(
-            update={"schema_version": 2, "passive_values": False, "prefer_direct_wires": False}
-        )
+    if text_widths:
+        profile = profile.model_copy(update={"text_widths": text_widths})
     return prepare_readable_circuit(cell, profile)
 
 
@@ -101,17 +98,12 @@ def plan_new_sheets[T: ResearchCircuit](
     mode: WiringMode = "routed",
     include_bench: bool = True,
     vsin: bool = False,
-    research_writer: bool = False,
+    text_widths: TextWidths | None = None,
 ) -> T:
     """Keep validation, rehydration and registered program rendering policy-free."""
     catalog = {f.master: f for f in frames}
     if len(catalog) != len(frames):
         raise RoutingError("Duplicate measured master. Supply one frame per symbol.")
-    older_dut = research_writer and all(
-        c.readability and c.readability.schema_version < 3
-        for c in definition.circuits
-        if c.name != definition.bench
-    )
     cells = []
     for cell in definition.circuits:
         if not include_bench and cell.name == definition.bench:
@@ -128,9 +120,7 @@ def plan_new_sheets[T: ResearchCircuit](
             planned = (
                 cell
                 if cell.readability
-                else _automatic(
-                    cell, catalog, vsin, compact_v2=older_dut and cell.name == definition.bench
-                )
+                else _automatic(cell, catalog, vsin, text_widths=text_widths or {})
             )
             draw, _ = render_routes(planned)
             if not any(line.startswith("rdWire(") for line in draw):

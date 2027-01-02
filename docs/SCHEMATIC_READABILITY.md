@@ -2,6 +2,10 @@
 
 A research `Circuit` may carry a versioned `readability` profile. The ordinary generation path for owned MOS blocks and their benches uses this profile to draw real Virtuoso wires. Existing registrations retain their original definition and program identities. For new plans, [provide measured frames or choose label-only explicitly](DESIGN_DEFAULTS.md). Use a fresh owned revision for a new display plan.
 
+New automatic plans use [adaptive placement](DESIGN_DEFAULTS.md#review-new-placement).
+See the [equal-viewport examples](examples/placement/README.md). Existing
+readability versions retain their coordinates and display identities.
+
 ## Compile and review
 
 From a checkout with the bridge installed, this synthetic inverter example creates a new full research definition, a machine-readable drawing and optional scaled previews. Use fresh output names.
