@@ -88,6 +88,22 @@ def _check_captions(
         alignments.setdefault(key, options.copy()).intersection_update(options)
         if not alignments[key]:
             raise ValueError("inconsistent device name positions within a row")
+    if profile.schema_version >= 6:
+        for note in drawing.annotations:
+            if note.role != "group":
+                continue
+            for inst, body in zip(cell.instances, bodies, strict=True):
+                if slots[inst.name].group != note.name:
+                    continue
+                try:
+                    _, guard = caption_guard(body, note.bounds)
+                except ValueError:
+                    continue
+                if not any(_overlap(guard, b) for b in occupied if b != note.bounds):
+                    occupied.append(guard)
+                    break
+            else:
+                raise ValueError("group name must be adjacent to an unobstructed member")
 
 
 def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None:
@@ -106,7 +122,7 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
     segments = drawing.segments
     crossings = set()
     named: dict[str, set[XY]] = defaultdict(set)
-    if profile.prefer_direct_wires:
+    if profile.prefer_direct_wires or profile.schema_version >= 6:
         for port in cell.ports:
             if port.name == port.net and port.net not in profile.label_nets:
                 named[port.net].add(drawing.ports[port.name])
@@ -124,7 +140,12 @@ def check_drawing(cell: Circuit, profile: Readability, drawing: Drawing) -> None
                 for i in cell.instances
                 if profile.passive_values and passive_text(i)
             ]
-            + [("group", g) for g in {s.group for s in profile.slots}]
+            + [
+                ("group", g)
+                for g in {s.group for s in profile.slots}
+                if profile.schema_version < 6
+                or any(n.role == "group" and n.name == g for n in drawing.annotations)
+            ]
             + [("port", p.name) for p in cell.ports]
         )
         if Counter((n.role, n.name) for n in drawing.annotations) != Counter(required):

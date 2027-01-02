@@ -10,14 +10,20 @@ the build to its CI run. Repeat affected checks after any code change.
 * The [placement comparison](../../examples/placement/README.md) covers
   15 sheets from seven examples. All stayed within two symbol widths.
   Eight sheets include MOS, resistor or capacitor frames. The maximum
-  observed ratio was 1.46. An intentionally oversized clearance returned
+  observed ratio was 1.70. An intentionally oversized clearance returned
   an explanation. Mirroring, overlap checks, connectivity and the synthetic
   netlist comparison passed.
 * [Grouped labels](../../examples/placement/labels/README.md) use the same
-  height for W/L and passive values. Compared with the previous candidate,
-  the common-source W/L increased from 6.8 to 13.7 pixels. The mirror's
-  three captions align below the devices at 1.40 symbol widths of pitch.
-  The v4 definition, drawing and native program digests remain pinned.
+  height for W/L and passive values. The current mirror's three captions
+  align below the devices at 1.65 symbol widths of pitch. The v4 and v5
+  definition, drawing and native program digests remain pinned.
+* [Routing checks](../../examples/placement/routing/README.md) cover all
+  15 sheets, including benches. From v5 to v6, crossings fell from 9 to 4,
+  bends from 251 to 126 and length from 4,278 to 3,766 grid ticks. The
+  mirror returned to its single pre-label crossing. Its three body ties
+  drop directly to local source taps. No sheet gained crossings or bends.
+  The second track-and-hold bench added 23 ticks to remove one crossing
+  and five bends. Group headings fit beside their members or were omitted.
 * Historical definitions, drawing data, native instructions and 55 geometry
   SVGs matched the pre-placement build. The documentation integration also
   preserved all 55 v4 geometry previews and the corresponding native plans.

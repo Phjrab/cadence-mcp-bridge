@@ -3,7 +3,10 @@
 A research `Circuit` may carry a versioned `readability` profile. The ordinary generation path for owned MOS blocks and their benches uses this profile to draw real Virtuoso wires. Existing registrations retain their original definition and program identities. For new plans, [provide measured frames or choose label-only explicitly](DESIGN_DEFAULTS.md). Use a fresh owned revision for a new display plan.
 
 New automatic plans use [adaptive placement](DESIGN_DEFAULTS.md#review-new-placement).
-See the [equal-viewport examples](examples/placement/README.md). Existing
+See the [equal-viewport examples](examples/placement/README.md) and
+[route measurements](examples/placement/routing/README.md). The v6 planner
+tries direct bulk ties and wider gaps before rerouting around device labels.
+Headings only appear next to a member with enough room. Existing
 readability versions retain their coordinates and display identities.
 
 ## Compile and review
@@ -23,7 +26,7 @@ The profile groups instances by stage and assigns relative rows and columns. Ori
 Geometry remains the default. Select `--preview-style documentation` to redraw
 one sheet for a report. This host command reads the definition and profile and
 writes only to a fresh preview directory. It needs no session, simulation or
-netlist. The same option accepts v5 slots and earlier profiles.
+netlist. The same option accepts v6 slots and earlier profiles.
 
 ```powershell
 python -m cadence_mcp_bridge.schematic_readability docs/examples/research/inverter.synthetic.json docs/examples/research/inverter-readability.synthetic.json --cell Dut --preview-style documentation --preview-dir inverter-doc

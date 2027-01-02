@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Literal
 from xml.etree import ElementTree as ET
 
+from pydantic import Field
+
 from cadence_mcp_bridge._schematic_documentation import (
     GATE,
     HEIGHT,
@@ -32,6 +34,7 @@ from cadence_mcp_bridge.schematic_readability import (
     display_frame,
     plan_readable,
 )
+from cadence_mcp_bridge.schematic_routing import RouteMetrics, route_metrics
 from cadence_mcp_bridge.variable_contracts import VariableModel
 
 
@@ -41,6 +44,7 @@ class SheetPreview(VariableModel):
     overview: Focus
     blocks: tuple[Focus, ...]
     svg: dict[str, str]
+    routing: RouteMetrics | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 def placement_previews(cells: tuple[Circuit, ...]) -> dict[str, SheetPreview]:
@@ -54,6 +58,7 @@ def placement_previews(cells: tuple[Circuit, ...]) -> dict[str, SheetPreview]:
         views = (drawing.overview, *drawing.details) if not drawing.screen_fit else ()
         reports[cell.name] = SheetPreview(
             column_spacing=drawing.column_spacing or (),
+            routing=route_metrics(drawing) if profile.schema_version >= 6 else None,
             screen_fit=drawing.screen_fit,
             overview=drawing.overview,
             blocks=drawing.details,

@@ -75,6 +75,8 @@ class Packing:
     partner: dict[tuple[int, int], tuple[int, int]] = field(default_factory=dict)
     widths: dict[int, int] = field(default_factory=dict)
     capped: set[tuple[int, int]] = field(default_factory=set)
+    wires_first: bool = False
+    optimize: bool = False
 
     def adjust(self, key: tuple[int, int], delta: int) -> None:
         for cut in {key, self.partner.get(key, key)}:
@@ -434,6 +436,37 @@ def place_notes(
     for group, members in sorted(groups.items()):
         body = _bounds(members)
         size = spec.height if spec and group in spec.groups else h
+        if profile.schema_version >= 6:
+            # Group headings never move a conductor. A heading must fit
+            # immediately against the edge of one of its own members.
+            w = width(profile, group, size)
+            for a, b, c, d in members:
+                if w > c - a:
+                    continue
+                for x, y in (
+                    (a, d + 2),
+                    (c - w, d + 2),
+                    (a, b - size - 2),
+                    (c - w, b - size - 2),
+                    (c + 2, d - size),
+                    (a - w - 2, d - size),
+                    (c + 2, b),
+                    (a - w - 2, b),
+                ):
+                    rect = x, y, x + w, y + size
+                    _, guard = caption_guard((a, b, c, d), rect)
+                    if not any(_overlap(guard, o) for o in occupied):
+                        notes.append(
+                            Annotation(
+                                role="group", name=group, height=size, at=(x, y), bounds=rect
+                            )
+                        )
+                        occupied.append(guard)
+                        break
+                else:
+                    continue
+                break
+            continue
         add(Annotation(role="group", name=group, height=size, at=(0, 0), bounds=body), body)
     return notes
 

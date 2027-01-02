@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" viewBox="0 0 1528 806" font-family="Arial, sans-serif">
+<title>track-hold-r2 / bench · Equal 758 × 740 px viewports</title>
+<rect width="1528" height="806" fill="#d9e3ec"/>
+<g transform="translate(0,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">3 crossings   ·   29 bends   ·   673 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-23 -16.8127 100 97.6253">
+<title>GsTrackHoldTbA2 · overview (host drawing preview)</title>
+<rect x="-23.0" y="-16.812664907651715" width="100.0" height="97.62532981530343" fill="white" />
+<rect x="13" y="16" width="34" height="34" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="49.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="17" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="28.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="57" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="64.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VCLOCK</text>
+<rect x="18" y="57" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="29.0" y="64.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VCLOCKB</text>
+<rect x="-12" y="32" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="39.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSAMPLE</text>
+<line x1="14" y1="33" x2="11" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="33" x2="0" y2="30" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="33" x2="49" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="61" y1="32" x2="54" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="22" y1="17" x2="22" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="58" x2="0" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="17" x2="38" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="58" x2="30" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="22" y1="49" x2="22" y2="52" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="0" x2="30" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="49" x2="38" y2="52" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="6" x2="30" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="64" x2="0" y2="67" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="64" x2="30" y2="67" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="39" x2="0" y2="42" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="30" x2="11" y2="30" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="33" x2="11" y2="30" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="33" x2="54" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="54" y1="33" x2="54" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="55" x2="-18" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="55" x2="0" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="14" x2="22" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="55" x2="37" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="37" y1="56" x2="37" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="37" y1="56" x2="72" y2="56" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="14" x2="72" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="72" y1="56" x2="72" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="52" x2="-19" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="52" x2="22" y2="52" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="-7" x2="30" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="-3" x2="30" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="71" x2="0" y2="67" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="71" x2="11" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="42" x2="11" y2="42" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="71" x2="11" y2="42" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="71" x2="30" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="71" x2="30" y2="67" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="67" x2="44" y2="67" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="9" x2="73" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="52" x2="44" y2="52" stroke="#125647" stroke-width="0.45" />
+<line x1="44" y1="67" x2="44" y2="57" stroke="#125647" stroke-width="0.45" />
+<line x1="44" y1="57" x2="44" y2="52" stroke="#125647" stroke-width="0.45" />
+<line x1="44" y1="57" x2="73" y2="57" stroke="#125647" stroke-width="0.45" />
+<line x1="73" y1="57" x2="73" y2="9" stroke="#125647" stroke-width="0.45" />
+<path d="M-18 51 Q-16.75 52 -18 53" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M11 51 Q12.25 52 11 53" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M44 55 Q45.25 56 44 57" stroke="#125647" fill="white" stroke-width="0.5" />
+<circle cx="11" cy="71" r="0.7" fill="#125647" />
+<circle cx="30" cy="67" r="0.7" fill="#125647" />
+<circle cx="44" cy="57" r="0.7" fill="#125647" />
+<text x="0" y="29" font-size="2" font-family="sans-serif" fill="#273444" textLength="8" lengthAdjust="spacingAndGlyphs">applied</text>
+<text x="22" y="13" font-size="2" font-family="sans-serif" fill="#273444" textLength="6" lengthAdjust="spacingAndGlyphs">clock</text>
+<text x="38" y="13" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">clock_b</text>
+<text x="38" y="55" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="49" y="36" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">held</text>
+<text x="22" y="55" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<circle cx="61" cy="32" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>held</title>
+</circle>
+<text x="64" y="29" font-size="3" font-family="sans-serif" fill="#18334d" textLength="7" lengthAdjust="spacingAndGlyphs">held</text>
+<text x="-14" y="70" font-size="3" font-family="sans-serif" fill="#18334d" textLength="13" lengthAdjust="spacingAndGlyphs">VCLOCK</text>
+<text x="13" y="70" font-size="3" font-family="sans-serif" fill="#18334d" textLength="16" lengthAdjust="spacingAndGlyphs">VCLOCKB</text>
+<text x="-17" y="30" font-size="3" font-family="sans-serif" fill="#18334d" textLength="16" lengthAdjust="spacingAndGlyphs">VSAMPLE</text>
+<text x="49" y="40" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="19" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="32" y="70" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Clocks</text>
+<text x="-12" y="43" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Input</text>
+<text x="13" y="10" font-size="2" font-family="sans-serif" fill="#945023" textLength="9" lengthAdjust="spacingAndGlyphs">Sampler</text>
+<text x="32" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+<g transform="translate(770,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v6</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">2 crossings   ·   24 bends   ·   696 ticks</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-23 -16.8127 100 97.6253">
+<title>GsTrackHoldTbA2 · overview (host drawing preview)</title>
+<rect x="-23.0" y="-16.812664907651715" width="100.0" height="97.62532981530343" fill="white" />
+<rect x="13" y="15" width="34" height="34" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="30.0" y="48.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">XCORE</text>
+<rect x="17" y="-1" width="23" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="28.5" y="6.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSUP</text>
+<rect x="-12" y="61" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="68.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VCLOCK</text>
+<rect x="18" y="61" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="29.0" y="68.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VCLOCKB</text>
+<rect x="-12" y="31" width="22" height="8" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
+<text x="-1.0" y="38.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">VSAMPLE</text>
+<line x1="14" y1="32" x2="11" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="32" x2="0" y2="29" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="32" x2="49" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="61" y1="32" x2="54" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="22" y1="16" x2="22" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="62" x2="0" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="16" x2="38" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="62" x2="30" y2="59" stroke="#125647" stroke-width="0.45" />
+<line x1="22" y1="48" x2="22" y2="51" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="0" x2="30" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="48" x2="38" y2="51" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="6" x2="30" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="68" x2="0" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="68" x2="30" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="38" x2="0" y2="41" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="29" x2="11" y2="29" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="32" x2="11" y2="29" stroke="#125647" stroke-width="0.45" />
+<line x1="49" y1="32" x2="54" y2="32" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="42" x2="-18" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="42" x2="0" y2="42" stroke="#125647" stroke-width="0.45" />
+<line x1="-18" y1="13" x2="22" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="59" x2="0" y2="42" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="59" x2="30" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="55" x2="72" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="38" y1="13" x2="72" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="72" y1="55" x2="72" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="51" x2="-19" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="51" x2="22" y2="51" stroke="#125647" stroke-width="0.45" />
+<line x1="-19" y1="-7" x2="30" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="-3" x2="30" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="71" x2="12" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="41" x2="12" y2="41" stroke="#125647" stroke-width="0.45" />
+<line x1="12" y1="71" x2="12" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="12" y1="71" x2="30" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="12" y1="55" x2="12" y2="41" stroke="#125647" stroke-width="0.45" />
+<line x1="12" y1="55" x2="29" y2="55" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="55" x2="29" y2="51" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="51" x2="38" y2="51" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="71" x2="73" y2="71" stroke="#125647" stroke-width="0.45" />
+<line x1="30" y1="9" x2="73" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="73" y1="71" x2="73" y2="9" stroke="#125647" stroke-width="0.45" />
+<path d="M0 50 Q1.25 51 0 52" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M12 50 Q13.25 51 12 52" stroke="#125647" fill="white" stroke-width="0.5" />
+<circle cx="12" cy="71" r="0.7" fill="#125647" />
+<circle cx="12" cy="55" r="0.7" fill="#125647" />
+<circle cx="30" cy="71" r="0.7" fill="#125647" />
+<text x="0" y="28" font-size="2" font-family="sans-serif" fill="#273444" textLength="8" lengthAdjust="spacingAndGlyphs">applied</text>
+<text x="22" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="6" lengthAdjust="spacingAndGlyphs">clock</text>
+<text x="38" y="12" font-size="2" font-family="sans-serif" fill="#273444" textLength="9" lengthAdjust="spacingAndGlyphs">clock_b</text>
+<text x="38" y="54" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gnd!</text>
+<text x="22" y="54" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<circle cx="61" cy="32" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>held</title>
+</circle>
+<text x="64" y="29" font-size="3" font-family="sans-serif" fill="#18334d" textLength="7" lengthAdjust="spacingAndGlyphs">held</text>
+<text x="-14" y="59" font-size="3" font-family="sans-serif" fill="#18334d" textLength="13" lengthAdjust="spacingAndGlyphs">VCLOCK</text>
+<text x="13" y="59" font-size="3" font-family="sans-serif" fill="#18334d" textLength="16" lengthAdjust="spacingAndGlyphs">VCLOCKB</text>
+<text x="-17" y="29" font-size="3" font-family="sans-serif" fill="#18334d" textLength="16" lengthAdjust="spacingAndGlyphs">VSAMPLE</text>
+<text x="49" y="37" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">XCORE</text>
+<text x="19" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">VSUP</text>
+<text x="2" y="59" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Clocks</text>
+<text x="49" y="17" font-size="2" font-family="sans-serif" fill="#945023" textLength="9" lengthAdjust="spacingAndGlyphs">Sampler</text>
+<text x="32" y="-3" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Supply</text>
+</svg>
+</g>
+</svg>

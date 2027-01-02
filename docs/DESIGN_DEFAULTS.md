@@ -47,8 +47,8 @@ cadence-mcp-bridge schematic plan --case input.json --symbols frames.json --outp
 See [same-size synthetic comparisons](examples/placement/README.md) for the
 measured device sizes, frame coverage, before/after diagrams and block zooms.
 
-New automatic profiles use readability v5. Keep v1–v4 profiles for reproducible
-replay. When authoring a **new** v5 sheet, retain the stage slots, mirrors,
+New automatic profiles use readability v6. Keep v1–v5 profiles for reproducible
+replay. When authoring a **new** v6 sheet, retain the stage slots, mirrors,
 port anchors, terminal evidence and electrical definition. Review it under a
 new revision. No existing sheet is rewritten.
 
@@ -58,13 +58,21 @@ new revision. No existing sheet is rewritten.
   same kind in a row share an attachment side and name alignment. Routing
   keeps the rectangle and the strip to its owner clear. The independent
   drawing check verifies the final wires, text and symbol bounds.
-* A blocked pin or text collision widens a nearby gap by one grid tick.
-  Symmetric banks widen together. Extra ticks cannot push a column beyond
-  two symbol widths. If no aligned caption fits, the planner reports the
-  obstruction. It retries at most 32 increments and removes spare ticks
-  after routing. See the [label comparisons](examples/placement/labels/README.md).
+* Fit captions around direct routes first. Try wider gaps before letting
+  labels divert wires. Symmetric banks widen together. Extra ticks cannot
+  push a column beyond two symbol widths. If needed the planner retries up
+  to 32 local increments and reports the obstruction if no option fits.
+  A group name is optional and must fit immediately beside a member.
+  See the [label comparisons](examples/placement/labels/README.md).
+* Keep body ties local to the source or the corresponding supply rail.
+  Align ports with terminal escapes and remove unnecessary elbows.
+  Each new v6 cell in `placement` reports `routing.crossings`, `routing.bends`
+  and `routing.length_ticks`. The bounded search scores each checked drawing
+  by adding 72 ticks per crossing and 16 per right-angle bend to wire length.
+  Straight splits and T junctions do not count as bends. Review the
+  [routing comparisons](examples/placement/routing/README.md).
 * `measured_text_widths` on the MCP request supplies native font measurements
-  for new automatic profiles. A v4 or v5 profile stores these as `text_widths`.
+  for new automatic profiles. A v4 or later profile stores these as `text_widths`.
   Keys combine the text height in grid ticks, a colon and the exact string.
   For example, `{"3:MAMP": 13}` reserves a measured 13 ticks at height 3.
   Without a measurement the host uses proportional glyph advances and enforces

@@ -15,6 +15,7 @@ from cadence_mcp_bridge.schematic_defaults import plan_new_sheets
 from cadence_mcp_bridge.schematic_placement import Congestion, Packing, width
 from cadence_mcp_bridge.schematic_readability import (
     ReadableStyle,
+    Segment,
     StageSlot,
     plan_readable,
     prepare_readable_circuit,
@@ -22,6 +23,7 @@ from cadence_mcp_bridge.schematic_readability import (
 )
 from cadence_mcp_bridge.schematic_readability_checks import check_drawing
 from cadence_mcp_bridge.schematic_readability_preview import placement_previews
+from cadence_mcp_bridge.schematic_routing import check_bulk, route_metrics
 from cadence_mcp_bridge.variable_contracts import canonical_digest
 
 
@@ -106,7 +108,7 @@ def test_real_notes_and_measured_advance_do_not_claim_a_fixed_mos_lane():
         )
 
 
-@pytest.mark.parametrize("version", [4, 5])
+@pytest.mark.parametrize("version", [4, 5, 6])
 def test_same_synthetic_spectre_input_still_matches(version):
     example = case()
     original = example.definition
@@ -145,7 +147,7 @@ def test_empty_gap_uses_minimum_and_active_tracks_are_counted():
     )
     fresh = plan_new_sheets(raw, tuple(catalog.values()))
     body, bench = fresh.circuits
-    assert body.readability.schema_version == 5
+    assert body.readability.schema_version == 6
     gaps = plan_readable(bench, bench.readability).column_spacing
     assert any(g.tracks > 0 for g in gaps)
     empty = [g for g in gaps if not g.tracks]
@@ -260,8 +262,6 @@ def test_same_kind_row_uses_one_name_baseline_and_anchor(case_name, names):
 
 
 def test_reject_a_wire_between_caption_and_body_and_misaligned_peers():
-    from cadence_mcp_bridge.schematic_readability import Segment
-
     cell = cells("current-mirror")[0]
     profile = cell.readability.model_copy(update={"schema_version": 5})
     d = plan_readable(cell, profile)
@@ -326,3 +326,111 @@ def test_grouped_five_branch_bank_gets_full_size_block_captions():
             if (e.text or "").startswith("W/L ")
         ]
         assert lines and all(e.get("font-size") == str(profile.style.text_height) for e in lines)
+
+
+def test_v5_pre_routing_mirror_stays_pinned():
+    cell = cells("current-mirror")[0]
+    sheet = prepare_sheet(cell, cell.readability.model_copy(update={"schema_version": 5}))
+    assert canonical_digest(sheet.cell) == (
+        "72e59a3a2968923fe4ef59d9533c3a962f266b9b68a5ae4e3b0b25f54cf21ddb"
+    )
+    assert canonical_digest(sheet.drawing) == (
+        "4d8257665c70db33f2c387c460c907dd17305658715745e92dba708efd950498"
+    )
+    assert hashlib.sha256(json.dumps(render_routes(sheet.cell)).encode()).hexdigest() == (
+        "a699521fd1d56469d622de6983af24398fe9d023592a7c1e103be7f255382518"
+    )
+    assert "routing" not in placement_previews((sheet.cell,))[cell.name].model_dump()
+
+
+def test_bends_exclude_splits_and_three_way_junctions():
+    c = cells("common-source")[0]
+    d = plan_readable(c, c.readability)
+    pairs = [
+        ((0, 0), (1, 0)),
+        ((1, 0), (3, 0)),
+        ((3, 0), (4, 0)),
+        ((3, 0), (3, 3)),
+        ((4, 0), (4, 2)),
+    ]
+    wires = tuple(Segment(net="signal", start=a, stop=b) for a, b in pairs)
+    metrics = route_metrics(d.model_copy(update={"segments": wires, "crossings": ((2, 0),)}))
+    assert (metrics.crossings, metrics.bends, metrics.length_ticks) == (1, 1, 9)
+    assert metrics.rank()[0] == 9 + 16 + 72
+
+
+@pytest.mark.parametrize(
+    "case_name",
+    [
+        "common-source",
+        "common-source-r2",
+        "common-source-r3",
+        "current-mirror",
+        "repeated-bridge",
+        "track-hold",
+        "track-hold-r2",
+    ],
+)
+def test_new_routes_keep_electrical_graph_and_reduce_cost(case_name):
+    for cell in cells(case_name):
+        source = cell.model_dump_json()
+        old, new = (cell.readability.model_copy(update={"schema_version": v}) for v in (5, 6))
+        before, after = plan_readable(cell, old), plan_readable(cell, new)
+        check_drawing(cell, new, after)
+        assert before.semantic_sha256 == after.semantic_sha256
+        assert max(g.ratio for g in after.column_spacing) <= 2
+        a, b = route_metrics(before), route_metrics(after)
+        assert b.crossings <= a.crossings and b.bends <= a.bends
+        assert b.rank() <= a.rank()
+        assert cell.model_dump_json() == source
+        if case_name == "current-mirror" and cell.ports:
+            prior = plan_readable(cell, old.model_copy(update={"schema_version": 4}))
+            assert b.crossings <= len(prior.crossings) == 1
+            assert (a.crossings, a.bends) == (5, 29)
+            assert b.bends <= 14 and b.length_ticks < a.length_ticks
+            assert len({g.pitch_ticks for g in after.column_spacing}) == 1
+            assert all(g.extra_ticks > 0 for g in after.column_spacing)
+            assert len({n.at[1] for n in after.annotations if n.role == "instance"}) == 1
+            for x, y in after.origins.values():
+                # Horizontal bulk escape, straight down, then into the local source tap.
+                assert any(
+                    s.net == "vss" and {s.start, s.stop} == {(x + 14, y), (x + 14, y - 8)}
+                    for s in after.segments
+                )
+                assert any(
+                    s.net == "vss" and {s.start, s.stop} == {(x + 14, y - 8), (x + 4, y - 8)}
+                    for s in after.segments
+                )
+        if case_name == "track-hold" and cell.ports:
+            # A one-tick jog used to separate the NMOS body from the ground port.
+            assert b.bends <= 7
+            assert {n.name for n in after.annotations if n.role == "group"} == {"Hold"}
+
+
+def test_reject_body_escape_away_from_supply_and_detached_heading():
+    with pytest.raises(Congestion, match="direct supply"):
+        check_bulk([Segment(net="vss", start=(2, 0), stop=(2, 3))], [((2, 0), (0, -3))], {}, [])
+    with pytest.raises(Congestion, match="detours"):
+        check_bulk(
+            [
+                Segment(net="vss", start=(2, 0), stop=(2, -3)),
+                Segment(net="vss", start=(2, -3), stop=(5, -3)),
+            ],
+            [],
+            {"vss": ("bottom", (0, -5))},
+            [("vss", (2, 0))],
+        )
+    cell = cells("current-mirror")[0]
+    p = cell.readability.model_copy(update={"schema_version": 6})
+    d = plan_readable(cell, p)
+    note = next(n for n in d.annotations if n.role == "group" and n.name == "Branches")
+    x, y, u, v = note.bounds
+    detached = note.model_copy(update={"at": (x + 100, y), "bounds": (x + 100, y, u + 100, v)})
+    with pytest.raises(ValueError, match="group name must be adjacent"):
+        check_drawing(
+            cell,
+            p,
+            d.model_copy(
+                update={"annotations": tuple(detached if n is note else n for n in d.annotations)}
+            ),
+        )

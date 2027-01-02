@@ -10,6 +10,10 @@ and [verification limits](QUALIFICATION.md).
 * New automatic profiles use measured symbol and text widths, compact routing
   and local retries. Review reasons for pitch above two symbol widths and
   [same-size comparisons](../../examples/placement/README.md).
+* [Routing comparisons](../../examples/placement/routing/README.md) show
+  crossings, bends and wire length. New plans fit labels around straight
+  supply drops and compare wider gaps before diverting wires. Group names
+  appear only next to a member with enough room.
 * [Device names and values](../../examples/placement/labels/README.md)
   stay together. W/L matches passive value height. Like devices on one
   row share a consistent name position. Earlier profiles keep their geometry.

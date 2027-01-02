@@ -93,7 +93,7 @@ def profile_from_slots(
     if cell.ports and port_frame is None:
         raise ValueError("declared ports require measured basic iopin bounds")
     return Readability(
-        schema_version=5,
+        schema_version=6,
         style=ReadableStyle(
             viewport_px=canvas_px, min_text_px=12, max_text_px=20, clearance=2, text_height=2
         ),

@@ -18,6 +18,7 @@ from cadence_mcp_bridge.schematic_readability import (
     plan_readable,
 )
 from cadence_mcp_bridge.schematic_readability_preview import preview_svg
+from cadence_mcp_bridge.schematic_routing import route_metrics
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "docs/examples"
 DESTINATION = EXAMPLES / "placement"
@@ -72,10 +73,21 @@ def measure(cell: Circuit, profile: Readability, d: Drawing) -> dict[str, float]
     return sizes
 
 
-def panel(cell: Circuit, profile: Readability, drawing: Drawing, x: int, title: str) -> str:
+def panel(
+    cell: Circuit,
+    profile: Readability,
+    drawing: Drawing,
+    x: int,
+    title: str,
+    *,
+    routing: bool = False,
+) -> str:
     stats = measure(cell, profile, drawing)
     svg = preview_svg(cell, profile, drawing, drawing.overview, comparison=True)
     summary = f"Pitch {stats['pitch']:.2f}×   ·   Device area {stats['drawing']:.2f}%"
+    if routing:
+        m = route_metrics(drawing)
+        summary = f"{m.crossings} crossings   ·   {m.bends} bends   ·   {m.length_ticks} ticks"
     return (
         f'<g transform="translate({x},0)">\n'
         '<rect width="758" height="66" fill="#102f47"/>\n'
@@ -83,6 +95,120 @@ def panel(cell: Circuit, profile: Readability, drawing: Drawing, x: int, title: 
         f'<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">{summary}</text>\n'
         + svg.replace("<svg ", '<svg y="66" overflow="hidden" ', 1).replace("><", ">\n<")
         + "\n</g>"
+    )
+
+
+def write_pair(
+    destination: Path,
+    slug: str,
+    title: str,
+    cell: Circuit,
+    old: Readability,
+    new: Readability,
+    before: Drawing,
+    after: Drawing,
+    *,
+    routing: bool = False,
+) -> None:
+    panels = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" '
+        'viewBox="0 0 1528 806" font-family="Arial, sans-serif">',
+        f"<title>{title} · Equal 758 × 740 px viewports</title>",
+        '<rect width="1528" height="806" fill="#d9e3ec"/>',
+        panel(cell, old, before, 0, f"Before · v{old.schema_version}", routing=routing),
+        panel(cell, new, after, 770, f"After · v{new.schema_version}", routing=routing),
+        "</svg>",
+    ]
+    (destination / f"{slug}.svg").write_text(
+        "\n".join(panels) + "\n", encoding="utf8", newline="\n"
+    )
+
+
+def routing_gallery(destination: Path) -> None:
+    destination.mkdir(exist_ok=True)
+    table = [
+        "| Public sheet | Crossings before labels (v4) | "
+        "Crossings | Bends | Length (ticks) | Max pitch |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    totals = [0] * 7
+    largest = 0.0
+    for case in CASES:
+        source = EXAMPLES / "generic-schematic" / f"{case}.json"
+        rows = json.loads(source.read_bytes())["definition"]["circuits"]
+        for i, raw in enumerate(rows):
+            cell = Circuit.model_validate_json(json.dumps(raw))
+            p = cell.readability
+            assert p is not None
+            baseline, old, new = [p.model_copy(update={"schema_version": n}) for n in (4, 5, 6)]
+            prior, before, after = [plan_readable(cell, v) for v in (baseline, old, new)]
+            assert prior.semantic_sha256 == before.semantic_sha256 == after.semantic_sha256
+            a, b = route_metrics(before), route_metrics(after)
+            if case == "current-mirror":
+                assert b.crossings <= len(prior.crossings)
+            peak = max(g.ratio for g in after.column_spacing or ())
+            assert peak <= 2
+            largest = max(largest, peak)
+            suffix = "" if not i else "bench" if i == len(rows) - 1 else "array"
+            slug = "-".join(filter(None, (case, suffix)))
+            title = " / ".join(filter(None, (case, suffix)))
+            write_pair(destination, slug, title, cell, old, new, before, after, routing=True)
+            counts = [
+                len(prior.crossings),
+                a.crossings,
+                b.crossings,
+                a.bends,
+                b.bends,
+                a.length_ticks,
+                b.length_ticks,
+            ]
+            totals = [x + y for x, y in zip(totals, counts, strict=True)]
+            table.append(
+                f"| [{title}]({slug}.svg) | {counts[0]} | {a.crossings} → {b.crossings} | "
+                f"{a.bends} → {b.bends} | "
+                f"{a.length_ticks} → {b.length_ticks} | {peak:.2f}× |"
+            )
+    table.append(
+        f"| **All sheets** | {totals[0]} | **{totals[1]} → {totals[2]}** | "
+        f"**{totals[3]} → {totals[4]}** | "
+        f"**{totals[5]} → {totals[6]}** | {largest:.2f}× |"
+    )
+    introduction = """# Routing before and after
+
+Open a sheet for equal 758 × 740 px views. The arrows compare
+[the grouped labels build (v5)](https://github.com/Phjrab/cadence-mcp-bridge/commit/387115fab76fe8a77c4c2b883223b852c09a047b)
+with the new routing (v6). The first count uses
+[the build before the label change (v4)](https://github.com/Phjrab/cadence-mcp-bridge/commit/e21a37323eed27fd554dc1dd0346b270f0dd8784).
+All three runs use identical public synthetic connections, symbols and stage slots.
+
+"""
+    notes = """
+## How to read the results
+
+A crossing is an intersection of independent nets. A bend is a two-edge
+right angle on one net. Straight splits and three-way taps add no bends.
+Length counts the horizontal and vertical grid ticks of each wire once,
+including pin leads. Pitch uses the narrowest symbol of two neighboring
+columns. See the [device sizes and coverage](../README.md).
+
+The planner tries roomier columns before routing around captions. It compares
+legal candidates by adding 72 ticks per crossing and 16 per bend to wire length.
+A longer route can win when it removes enough crossings or turns. Only clear
+headings next to a group member are shown. Omitting a heading leaves group
+membership and block views intact.
+
+## Current mirror
+
+![Current mirror routing with the same name and value sizes](current-mirror.svg)
+
+## Track and hold
+
+![Track and hold with direct supply drops](track-hold.svg)
+
+Reproduce with `python scripts/compare-schematic-placement.py` from the checkout.
+"""
+    (destination / "README.md").write_text(
+        introduction + "\n".join(table) + "\n" + notes, encoding="utf8", newline="\n"
     )
 
 
@@ -105,7 +231,7 @@ def compare(previous_version: int, destination: Path) -> None:
             old = cell.readability
             assert old and old.schema_version == 3 and old.style.viewport_px == (758, 740)
             old = old.model_copy(update={"schema_version": previous_version})
-            new = old.model_copy(update={"schema_version": 5})
+            new = old.model_copy(update={"schema_version": 5 if previous_version == 4 else 6})
             before, after = (plan_readable(cell, p) for p in (old, new))
             assert before.semantic_sha256 == after.semantic_sha256
             first, second = measure(cell, old, before), measure(cell, new, after)
@@ -165,18 +291,7 @@ def compare(previous_version: int, destination: Path) -> None:
                 heights.append(
                     f"| [{title}]({slug}.svg) | {sizes} | {', '.join(sorted(locations))} |"
                 )
-            panels = [
-                '<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" '
-                'viewBox="0 0 1528 806" font-family="Arial, sans-serif">',
-                f"<title>{title} · Equal 758 × 740 px viewports</title>",
-                '<rect width="1528" height="806" fill="#d9e3ec"/>',
-                panel(cell, old, before, 0, f"Before · v{previous_version}"),
-                panel(cell, new, after, 770, "After · v5"),
-                "</svg>",
-            ]
-            (destination / f"{slug}.svg").write_text(
-                "\n".join(panels) + "\n", encoding="utf8", newline="\n"
-            )
+            write_pair(destination, slug, title, cell, old, new, before, after)
             if "-r" not in case and not index:
                 gallery.extend(
                     [
@@ -202,8 +317,9 @@ def compare(previous_version: int, destination: Path) -> None:
         "See also the [original spacing comparison](../README.md)."
         if previous_version == 4
         else "# Schematic placement comparison\n\n"
-        "Compare the original v3 geometry with the current v5 placement. "
-        "For the change from v4, see [name and W/L placement](labels/README.md)."
+        "Compare the original v3 geometry with the current v6 placement. "
+        "For the change from v4, see [name and W/L placement](labels/README.md). "
+        "Review [all routed sheets](routing/README.md) for the change from v5."
     )
     introduction = (
         heading
@@ -240,3 +356,4 @@ in the overview. Smaller text can also be read in the block views.
 if __name__ == "__main__":
     compare(3, DESTINATION)
     compare(4, DESTINATION / "labels")
+    routing_gallery(DESTINATION / "routing")

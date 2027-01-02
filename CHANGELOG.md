@@ -8,6 +8,9 @@
   bodies, visible notes and routed tracks. Report excessive pitch and supply
   block views on dense sheets. Keep each name and value together, align
   like devices in a row and match W/L text height to passive values.
+- Compare [routed candidates](docs/examples/placement/routing/README.md)
+  by crossings, bends and length. Keep bulk ties local and hide group names
+  that cannot fit next to their devices. Preserve v1–v5 geometry on replay.
 - Add opt-in [documentation SVGs](docs/examples/documentation/README.md)
   from [#193](https://github.com/Phjrab/cadence-mcp-bridge/pull/193).
   Geometry remains the default. Keep exact values and unresolved links with

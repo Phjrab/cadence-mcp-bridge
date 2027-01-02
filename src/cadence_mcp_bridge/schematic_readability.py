@@ -112,7 +112,7 @@ TextWidths = Annotated[
 
 
 class Readability(VariableModel):
-    schema_version: Literal[1, 2, 3, 4, 5] = 1
+    schema_version: Literal[1, 2, 3, 4, 5, 6] = 1
     text_widths: TextWidths = Field(default_factory=dict, exclude_if=lambda v: not v)
     style: ReadableStyle = ReadableStyle()
     symbols: Annotated[tuple[SymbolFrame, ...], Field(min_length=1, max_length=128)]
@@ -366,9 +366,11 @@ def _route(
     blocked: set[XY],
     used: dict[XY, dict[str, set[XY]]],
     net: str,
+    incoming_axis: int = 0,
+    finish_axis: int = 0,
 ) -> list[XY]:
     """Search compressed rectilinear tracks. A foreign wire can only be crossed straight through."""
-    start_state = (start, 0)
+    start_state = (start, incoming_axis)
     queue = [(0, 0, start_state)]
     previous: dict[tuple[XY, int], tuple[XY, int]] = {}
     costs = {start_state: 0}
@@ -401,8 +403,9 @@ def _route(
                 cost
                 + abs(xs[p[0]] - xs[q[0]])
                 + abs(ys[p[1]] - ys[q[1]])
-                + (8 if incoming not in (0, axis) else 0)
-                + (48 if others else 0)
+                + ((16 if incoming_axis else 8) if incoming not in (0, axis) else 0)
+                + (16 if q in targets and finish_axis not in (0, axis) else 0)
+                + ((72 if incoming_axis else 48) if others else 0)
             )
             next_state = (q, axis)
             if next_cost >= costs.get(next_state, 2**62):
@@ -579,6 +582,10 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
 
     cell = Circuit.model_validate_json(cell_json)
     profile = Readability.model_validate_json(profile_json)
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import best_drawing
+
+        return best_drawing(cell, profile)
     if profile.schema_version < 4:
         return _draw(cell, profile, None)
     from cadence_mcp_bridge.schematic_placement import Congestion, Packing
@@ -674,6 +681,11 @@ def _route_leads(
     ):
         if net in label_nets or (len(rows) < 2 and net not in buses):
             continue
+        directions = (
+            {idx(q): 1 if p[1] == q[1] else 2 for p, q in rows}
+            if packing and packing.optimize
+            else {}
+        )
         tips = [idx(q) for _, q in rows]
         rail = rail_ports.get(net)
         source_tips = sorted(rail_sources[net, rail[0]]) if rail else []
@@ -736,7 +748,15 @@ def _route_leads(
                     break
             if not path:
                 path = _route(
-                    start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net
+                    start,
+                    targets,
+                    xs,
+                    ys,
+                    (blocked | (tree - targets)) - targets,
+                    used,
+                    net,
+                    directions.get(start, 0),
+                    directions.get(next(iter(targets)), 0) if len(tree) == 1 else 0,
                 )
             tips.remove(start)
             for first, second in zip(path, path[1:], strict=False):
@@ -843,6 +863,7 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
     rail_sources: dict[tuple[str, str], list[XY]] = defaultdict(list)
     rail_ports: dict[str, tuple[str, XY]] = {}
     local_ties: dict[str, list[tuple[XY, XY]]] = defaultdict(list)
+    bulk: list[tuple[str, XY]] = []
     for inst in cell.instances:
         frame = display_frame(
             frames[_master(inst, slots[inst.name])], inst.name in profile.mirrored_y
@@ -865,6 +886,7 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 annotate("value", inst.name, box[2] + 2, y - 4 - h, _text_width(value, h), h, value)
         if set(inst.connections) != {pin.terminal for pin in frame.pins}:
             raise ValueError("terminal names differ from measured symbol")
+        mos = inst.kind in ("nmos", "pmos")
         tips_by_pin = {}
         for pin in frame.pins:
             at = x + pin.at[0], y + pin.at[1]
@@ -877,11 +899,21 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 and inst.connections.get("S") == inst.connections["B"]
                 else pad
             )
+            # A diode-connected gate bus needs a clear track beyond the
+            # parallel drain tips. Avoid a one-tick dogleg around each tip.
+            if (
+                profile.schema_version >= 6
+                and mos
+                and pin.terminal == "D"
+                and inst.connections.get("G") == inst.connections["D"]
+            ):
+                side_pad += 1
+            vertical_pad = side_pad if profile.schema_version >= 6 else pad
             end = {
                 "left": (box[0] - side_pad, at[1]),
                 "right": (box[2] + side_pad, at[1]),
-                "bottom": (at[0], box[1] - pad),
-                "top": (at[0], box[3] + pad),
+                "bottom": (at[0], box[1] - vertical_pad),
+                "top": (at[0], box[3] + vertical_pad),
             }[pin.side]
             leads[inst.connections[pin.terminal]].append((at, end))
             tips_by_pin[pin.terminal] = end
@@ -889,10 +921,13 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 rail_sources[inst.connections[pin.terminal], pin.side].append(end)
         if (
             profile.prefer_direct_wires
+            and (profile.schema_version < 6 or mos)
             and "B" in tips_by_pin
             and inst.connections["B"] == inst.connections.get("S")
         ):
             local_ties[inst.connections["B"]].append((tips_by_pin["B"], tips_by_pin["S"]))
+        elif mos and "B" in tips_by_pin:
+            bulk.append((inst.connections["B"], tips_by_pin["B"]))
     if compact and packing is None:
         for group, boxes in sorted(group_boxes.items()):
             # Use the leftmost member on the group's top row. Keep its annotation in the
@@ -915,6 +950,11 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
         )
     extent = _bounds(obstacles, margin)
     ports: dict[str, XY] = {}
+    aligned: dict[str, int] = {}
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import port_tracks
+
+        aligned = port_tracks(cell, profile, leads, rail_sources, bulk, pad)
     for side in ("top", "left", "right", "bottom"):
         side_ports = [p for p in cell.ports if profile.port_sides[p.name] == side]
         for k, port in enumerate(side_ports, 1):
@@ -949,6 +989,12 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                     at, end = (at[0], py), (end[0], py)
                 else:
                     at, end = (px, at[1]), (px, end[1])
+            elif port.name in aligned:
+                track = aligned[port.name]
+                if side in ("left", "right"):
+                    at, end = (at[0], track), (end[0], track)
+                else:
+                    at, end = (track, at[1]), (track, end[1])
             elif profile.prefer_direct_wires and len(side_ports) == 1 and side in ("left", "right"):
                 # Launch the port onto the clear gap between two vertically facing contacts.
                 above = rail_sources[port.net, "bottom"]
@@ -1032,7 +1078,20 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 raise Congestion(f"no clear text anchor for {net}", end)
             if alternate_anchors:
                 break
-    if profile.schema_version >= 5:
+    wires_first = packing is not None and packing.wires_first
+    corridors: list[Box] = []
+    if profile.schema_version >= 6:
+        from cadence_mcp_bridge.schematic_routing import bulk_corridors, check_bulk
+
+        drops = [
+            pair
+            for net, pairs in local_ties.items()
+            if net not in profile.label_nets
+            for pair in pairs
+        ]
+        bulk = [(n, p) for n, p in bulk if n not in profile.label_nets]
+        corridors = bulk_corridors(drops, rail_ports, bulk)
+    if profile.schema_version >= 5 and not wires_first:
         from cadence_mcp_bridge.schematic_placement import place_captions
 
         reserves, captions = place_captions(
@@ -1040,7 +1099,7 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
             profile,
             instance_boxes,
             slots,
-            obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends],
+            obstacles + occupied_text + corridors + [_segment_box(p, q) for _, p, q in ends],
         )
         annotations.extend(captions)
         obstacles.extend(reserves)
@@ -1055,6 +1114,20 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
         local_ties,
         packing=packing,
     )
+    if profile.schema_version >= 6:
+        check_bulk(segments, drops, rail_ports, bulk)
+        if wires_first:
+            from cadence_mcp_bridge.schematic_placement import place_captions
+
+            reserves, captions = place_captions(
+                cell,
+                profile,
+                instance_boxes,
+                slots,
+                obstacles + occupied_text + [_segment_box(s.start, s.stop) for s in segments],
+            )
+            annotations.extend(captions)
+            obstacles.extend(reserves)
     if packing is not None:
         placed_notes = place_notes(
             cell,

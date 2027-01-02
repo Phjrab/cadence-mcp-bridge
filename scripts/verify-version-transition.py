@@ -516,7 +516,7 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     })
 
 
-# Compare every declaration including the v5 readability definition shared
+# Compare every declaration including the v6 readability definition shared
 # by the three conditional research tools. No unrelated change is allowed.
 _LAYOUT = {f"cadence_layout_{action}" for action in (
     "apply", "diff", "fork", "inspect", "plan", "select"
@@ -525,15 +525,15 @@ _SCHEMATIC = {"cadence_plan_registered_mos_change"}
 _RESEARCH_PINS = {
     "cadence_plan_research_mos_block": (
         "87ed8e04928713c6399028ce489ea5c52eb0c30f2d94fba4df583490b6b97821",
-        "cdda80fe7e6ae2e1a5aad628ab18697596dce0abb59e02b7454d1649f190f5ed",
+        "ed876a3be8514a3751bf6b123a77be365189fc7408ba246cb97c76c8501129c3",
     ),
     "cadence_validate_research_circuit": (
         "713762251f32e7b182dd620396c2135638f2ad4f8e9aca8fbe4afea4b469c9b8",
-        "2e5b7c4e6b268aea941073bb67f87f38d66bfe51eb532d3a5f17af4f8bb23b80",
+        "1daa0239409ae73b2dd3a5d95ee17331ba10fb5fa90a23be3466bb1ca42663f6",
     ),
     "cadence_verify_research_mos_block": (
         "b6d1b8c64664da3faea647683b79a18cbf7fe34be36ced3039afcee0a139bd1f",
-        "b72dd72a797f21a79dae623a03c629a8a5953c9fff966598ba744a50218ad0cb",
+        "2a63ee1084a7ea7cda323a1056a93c26975c00da1999af715f3fd468e1abd816",
     ),
 }
 

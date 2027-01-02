@@ -2846,7 +2846,8 @@
                   2,
                   3,
                   4,
-                  5
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -4646,7 +4647,8 @@
                   2,
                   3,
                   4,
-                  5
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -6464,7 +6466,8 @@
                   2,
                   3,
                   4,
-                  5
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -8157,7 +8160,8 @@
                   2,
                   3,
                   4,
-                  5
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
@@ -9125,6 +9129,17 @@
                 },
                 "title": "Svg",
                 "type": "object"
+              },
+              "routing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RouteMetrics"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -9135,6 +9150,30 @@
               "svg"
             ],
             "title": "SheetPreview",
+            "type": "object"
+          },
+          "RouteMetrics": {
+            "additionalProperties": false,
+            "properties": {
+              "crossings": {
+                "title": "Crossings",
+                "type": "integer"
+              },
+              "bends": {
+                "title": "Bends",
+                "type": "integer"
+              },
+              "length_ticks": {
+                "title": "Length Ticks",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "crossings",
+              "bends",
+              "length_ticks"
+            ],
+            "title": "RouteMetrics",
             "type": "object"
           }
         },
@@ -10094,7 +10133,8 @@
                   2,
                   3,
                   4,
-                  5
+                  5,
+                  6
                 ],
                 "title": "Schema Version",
                 "type": "integer"
