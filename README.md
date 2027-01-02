@@ -11,6 +11,7 @@ the status of a submitted job after a lost response.
 
 | Build | Status | Start here |
 | --- | --- | --- |
+| **2.4.0** | Unreleased candidate for review. | [Isolated installation and rollback](docs/releases/2.4.0/INSTALL.md) · [Release notes](docs/releases/2.4.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.4.0/QUALIFICATION.md) |
 | **2.3.0** | [Release assets and checksums](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.3.0). See the qualification record for tested environments. | [Installation and rollback](docs/releases/2.3.0/INSTALL.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.3.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.3.0/QUALIFICATION.md) |
 | **2.2.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.2.0). Use its own assets. | [Install and roll back](docs/releases/2.2.0/INSTALL.md) · [Release notes](docs/releases/2.2.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.2.0/QUALIFICATION.md) |
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
