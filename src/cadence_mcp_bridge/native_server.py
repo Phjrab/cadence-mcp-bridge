@@ -48,7 +48,7 @@ from cadence_mcp_bridge.research_adapters import (
     ResearchCircuitRequest,
     ResearchCircuitValidation,
     ResearchMosBlockEvidenceRequest,
-    ResearchMosBlockPreparation,
+    ResearchMosBlockPlanningResult,
     ResearchMosBlockRequest,
     ResearchMosBlockVerification,
     ResearchMosPlan,
@@ -176,7 +176,7 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
     )
     def cadence_plan_research_mos_block(
         request: ResearchMosBlockRequest,
-    ) -> ResearchMosBlockPreparation:
+    ) -> ResearchMosBlockPlanningResult:
         try:
             return prepare_mos_block(request)
         except RoutingError as exc:

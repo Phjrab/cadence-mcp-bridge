@@ -95,13 +95,17 @@ class ResearchMosBlockRequest(ResearchCircuitRequest):
 
 
 class ResearchMosBlockPreparation(VariableModel):
+    # Preserve the 2.3 document for offline comparison and round trips.
     plan: OwnedMosBlockPlan
-    wiring_mode: WiringMode
-    wiring_by_cell: dict[str, WiringMode]
-    input_definition_sha256: Digest
     plan_sha256: Digest
     execution_authorized: Literal[False] = False
     remote_contact: Literal[False] = False
+
+
+class ResearchMosBlockPlanningResult(ResearchMosBlockPreparation):
+    wiring_mode: WiringMode
+    wiring_by_cell: dict[str, WiringMode]
+    input_definition_sha256: Digest
 
 
 def new_block(request: ResearchMosBlockRequest) -> tuple[ResearchCircuit, OwnedMosBlockPlan]:
@@ -130,9 +134,9 @@ def new_block(request: ResearchMosBlockRequest) -> tuple[ResearchCircuit, OwnedM
     )
 
 
-def prepare_mos_block(request: ResearchMosBlockRequest) -> ResearchMosBlockPreparation:
+def prepare_mos_block(request: ResearchMosBlockRequest) -> ResearchMosBlockPlanningResult:
     definition, plan = new_block(request)
-    return ResearchMosBlockPreparation(
+    return ResearchMosBlockPlanningResult(
         plan=plan,
         plan_sha256=canonical_digest(plan),
         wiring_mode=request.wiring_mode,

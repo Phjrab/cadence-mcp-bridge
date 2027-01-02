@@ -8957,12 +8957,12 @@
         },
         "required": [
           "plan",
+          "plan_sha256",
           "wiring_mode",
           "wiring_by_cell",
-          "input_definition_sha256",
-          "plan_sha256"
+          "input_definition_sha256"
         ],
-        "title": "ResearchMosBlockPreparation",
+        "title": "ResearchMosBlockPlanningResult",
         "type": "object"
       },
       "icons": null,
