@@ -134,8 +134,30 @@ def test_unreadable_populated_sweep_cannot_certify_transition(tmp_path: Path, na
 def test_current_candidate_has_a_pinned_published_baseline() -> None:
     from cadence_mcp_bridge import __version__
 
-    assert __version__ == TRANSITION.REPAIR_CANDIDATE
-    assert ("2.2.0", __version__) in TRANSITION.PUBLISHED_PINS
+    assert __version__ == TRANSITION.DESIGN_CANDIDATE
+    assert ("2.3.0", __version__) in TRANSITION.PUBLISHED_PINS
+    assert ("2.2.0", "2.3.0") in TRANSITION.PUBLISHED_PINS
+
+
+def test_design_transition_only_accepts_exact_guidance_and_restoration():
+    old = {name: {"description": "Original", "inputSchema": {}} for name in TRANSITION._LAYOUT}
+    old.update({str(i): {"value": i} for i in range(93 - len(old))})
+    new = deepcopy(old)
+    for name in TRANSITION._LAYOUT:
+        new[name]["description"] = (
+            "Read cadence://rules/layout and cadence://rules/power-ground first. Original"
+        )
+    compare = TRANSITION.compare_catalogs
+    assert compare([old, new, old, new], "2.4.0") == []
+    for key in ("description", "inputSchema"):
+        changed = deepcopy(new)
+        changed["cadence_layout_plan"][key] = "different"
+        with pytest.raises(ValueError, match="published declarations"):
+            compare([old, changed, old, changed], "2.4.0")
+        with pytest.raises(ValueError, match="rollback or restored"):
+            compare([old, new, old, changed], "2.4.0")
+    with pytest.raises(ValueError, match="planning declaration"):
+        TRANSITION.check_design_declarations(old, new, native=True)
 
 
 @pytest.mark.parametrize("candidate", ["2.1.0", "2.2.0", "2.3.0"])

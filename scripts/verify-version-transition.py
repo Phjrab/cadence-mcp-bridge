@@ -29,6 +29,8 @@ from unittest.mock import MagicMock
 
 # Each transition starts at the exact published wheel and runtime lock.
 REPAIR_CANDIDATE = "2.3.0"
+DESIGN_CANDIDATE = "2.4.0"
+CHECK_SURFACES = (REPAIR_CANDIDATE, DESIGN_CANDIDATE)
 PUBLISHED_PINS = {
     ("2.0.0", "2.1.0"): (
         "4633549b869ba8e6fc3b900454dbd96d96d51dd6e52d04bde3a78400d548203c",
@@ -40,6 +42,10 @@ PUBLISHED_PINS = {
     ),
     ("2.2.0", REPAIR_CANDIDATE): (
         "300c4fea553f6aeac4a88279520a6d09da7677ae8c376ddb7d10640d0f651535",
+        "988a6b2a9f808d982df94f82626a41d13f76614088164379283457d0a377eddc",
+    ),
+    (REPAIR_CANDIDATE, DESIGN_CANDIDATE): (
+        "cc81aea8489c40157ae1d1e37a62fecf225dc4f00cc27d5fd093d3190086c583",
         "988a6b2a9f808d982df94f82626a41d13f76614088164379283457d0a377eddc",
     ),
 }
@@ -363,7 +369,7 @@ async def protocol(workspace: Path) -> dict[str, Any]:
             tool.name: tool.model_dump(mode="json", by_alias=True) for tool in tools.tools
         }
         version = wheel_version(workspace / "selected.whl")
-        expected = 93 if version in ("2.2.0", REPAIR_CANDIDATE) else 85
+        expected = 93 if version in ("2.2.0", *CHECK_SURFACES) else 85
         if len(declarations) != expected or len(declarations) != len(tools.tools):
             raise ValueError("v2 public tool inventory changed")
         identity = client.server_info
@@ -487,7 +493,9 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     published = schema if label == "published-before" else json.loads(
         (workspace / "published-before-compat.json").read_bytes()
     )["config"]
-    defaults = retired_defaults(published)
+    # The published 2.3 wheel already has empty transport defaults.
+    cleared = all(published["properties"][k].get("default") == "" for k in _RETIRED_DEFAULTS)
+    defaults = {} if cleared else retired_defaults(published)
     env.update({"CADENCE_MCP_" + k.upper(): v for k, v in defaults.items()})
     replay = run(
         [sys.executable, "-I", "-X", "utf8", "-m", "cadence_mcp_bridge", "config-check"],
@@ -508,14 +516,60 @@ def compatibility_probe(workspace: Path, state: Path, label: str) -> None:
     })
 
 
-def compare_surfaces(surfaces: list[dict[str, Any]]) -> dict[str, Any]:
+# Six default layout tools and three conditional tools gain fixed instructions.
+# The conditional planning tool also has a reviewed request and result extension.
+_LAYOUT = {f"cadence_layout_{action}" for action in (
+    "apply", "diff", "fork", "inspect", "plan", "select"
+)}
+_SCHEMATIC = {
+    "cadence_validate_research_circuit", "cadence_verify_research_mos_block",
+    "cadence_plan_registered_mos_change",
+}
+_PLANNER = "cadence_plan_research_mos_block"
+
+
+def check_design_declarations(old: dict[str, Any], new: dict[str, Any], *, native: bool) -> None:
+    def pin(tool: Any) -> str:
+        raw = json.dumps(tool, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(raw).hexdigest()
+
+    if native and (pin(old.get(_PLANNER)), pin(new.get(_PLANNER))) != (
+        "87ed8e04928713c6399028ce489ea5c52eb0c30f2d94fba4df583490b6b97821",
+        "afb9f11c578f417e46451a3858fb984de68b9e74f93639079afded01fedfb5f5",
+    ):
+        raise ValueError("unexpected planning declaration")
+    expected = dict(old)
+    for name in _LAYOUT | (_SCHEMATIC if native else set()):
+        prefix = (
+            "Read cadence://rules/layout and cadence://rules/power-ground first. "
+            if name in _LAYOUT else "Read cadence://rules/schematic first. "
+        )
+        if name not in old:
+            raise ValueError("missing published declarations")
+        expected[name] = dict(old[name], description=prefix + old[name]["description"])
+    if native:
+        expected[_PLANNER] = new[_PLANNER]
+    if expected != new:
+        raise ValueError("published declarations changed outside reviewed design rules")
+
+
+def compare_surfaces(
+    surfaces: list[dict[str, Any]], candidate: str = REPAIR_CANDIDATE,
+) -> dict[str, Any]:
     old, new, rollback, restored = surfaces
     if old != rollback or new != restored:
         raise ValueError("installed command or settings replay differs")
-    check_config_transition(old["config"], new["config"])
-    for key in ("context_sha256", "native"):
-        if old[key] != new[key]:
-            raise ValueError("installed compatibility mismatch: " + key)
+    design = candidate == DESIGN_CANDIDATE
+    if design:
+        if json.dumps(old["config"], sort_keys=True) != json.dumps(new["config"], sort_keys=True):
+            raise ValueError("installed compatibility mismatch: config")
+        check_design_declarations(old["native"], new["native"], native=True)
+    else:
+        check_config_transition(old["config"], new["config"])
+        if old["native"] != new["native"]:
+            raise ValueError("installed compatibility mismatch: native")
+    if old["context_sha256"] != new["context_sha256"]:
+        raise ValueError("installed compatibility mismatch: context_sha256")
     for command, options in old["cli"].items():
         if command not in new["cli"]:
             raise ValueError("published command missing")
@@ -534,10 +588,12 @@ def compare_surfaces(surfaces: list[dict[str, Any]]) -> dict[str, Any]:
                 raise ValueError("published argument changed")
     return {
         "preserved_parser_nodes": len(old["cli"]), "candidate_parser_nodes": len(new["cli"]),
-        "conditional_declarations_equal": len(old["native"]),
-        "settings_schema_and_context_digest_equal": False,
+        "conditional_declarations_equal": sum(
+            v == new["native"][k] for k, v in old["native"].items()
+        ),
+        "settings_schema_and_context_digest_equal": design,
         "settings_schema_equal_except_retired_defaults": True,
-        "settings_defaults_cleared": sorted(_RETIRED_DEFAULTS),
+        "settings_defaults_cleared": [] if design else sorted(_RETIRED_DEFAULTS),
         "context_digest_equal": True,
     }
 
@@ -570,7 +626,7 @@ def installed_probe(workspace: Path, wheel: Path, label: str, compatibility: boo
     if snapshot(state) != expected:
         raise ValueError("transition modified operator files before probe")
     state_replay(state)
-    if version in ("2.1.0", "2.2.0", REPAIR_CANDIDATE):
+    if version in ("2.1.0", "2.2.0", *CHECK_SURFACES):
         account_claim(workspace, state, first=not extended.exists())
         expected = json.loads(extended.read_bytes())
     # Wheel selection is a disposable probe input outside protected state.
@@ -643,6 +699,11 @@ def compare_catalogs(catalogs: list[dict[str, Any]], candidate_version: str) -> 
     published, upgraded, rollback, restored = catalogs
     if published != rollback or upgraded != restored:
         raise ValueError("rollback or restored declarations differ")
+    if candidate_version == DESIGN_CANDIDATE:
+        if len(published) != 93:
+            raise ValueError("published declarations missing")
+        check_design_declarations(published, upgraded, native=False)
+        return []
     count = 93 if candidate_version == REPAIR_CANDIDATE else 85
     if len(published) != count or any(upgraded.get(k) != v for k, v in published.items()):
         raise ValueError("published declarations changed or missing")
@@ -676,7 +737,7 @@ def verify(args: argparse.Namespace) -> None:
     )
     # An exact dependency sync removes the bridge itself. With the same hash-locked
     # runtime, sync once and replace each installed wheel directly in the same venv.
-    in_place = pair[1] == REPAIR_CANDIDATE and sha(old_lock) == sha(new_lock)
+    in_place = pair[1] in CHECK_SURFACES and sha(old_lock) == sha(new_lock)
     for label, wheel, lock in transitions:
         if any(sha(path) != digest for path, digest in inputs.items()):
             raise ValueError("a frozen transition input changed")
@@ -690,7 +751,7 @@ def verify(args: argparse.Namespace) -> None:
                 workspace, label + "-dependency-check")
         run([str(interpreter), "-I", "-X", "utf8", str(Path(__file__).resolve()),
              "--probe", "--workspace", str(workspace), "--candidate-wheel", str(wheel),
-             "--label", label, *(["--compatibility"] if pair[1] == REPAIR_CANDIDATE else [])],
+             "--label", label, *(["--compatibility"] if pair[1] in CHECK_SURFACES else [])],
             workspace, label + "-probe", environment=clean_environment(workspace))
         if any(sha(path) != digest for path, digest in inputs.items()):
             raise ValueError("a frozen transition input changed")
@@ -698,18 +759,22 @@ def verify(args: argparse.Namespace) -> None:
                 for label, _, _ in transitions]
     additions = compare_catalogs(catalogs, pair[1])
     compatibility = {}
-    if pair[1] == REPAIR_CANDIDATE:
+    if pair[1] in CHECK_SURFACES:
         compatibility = compare_surfaces([
             json.loads((workspace / (label + "-compat.json")).read_bytes())
             for label, _, _ in transitions
-        ])
+        ], pair[1])
     write_json(workspace / "transition-receipt.json", {
         **compatibility,
-        **({"legacy_operator_defaults_replayed": True} if compatibility else {}),
+        **({"legacy_operator_defaults_replayed": pair[1] == REPAIR_CANDIDATE}
+           if compatibility else {}),
         "status": "PASS", "versions": list(pair) * 2,
         "published_wheel_sha256": sha(published), "candidate_wheel_sha256": sha(candidate),
         "published_lock_sha256": sha(old_lock), "candidate_lock_sha256": sha(new_lock),
-        "full_public_declarations_equal": len(catalogs[0]),
+        "full_public_declarations_equal": sum(v == catalogs[1][k] for k, v in catalogs[0].items()),
+        "reviewed_public_description_changes": sorted(
+            k for k, v in catalogs[0].items() if v != catalogs[1][k]
+        ),
         "new_public_tools": additions,
         "protocol_mode": "UNCONFIGURED_OPERATOR_EMPTY_CATALOG_SETUP_REQUIRED",
         "populated_sweep_replay": "LEGACY_FAILED_NOT_RUN_NATIVE_SUCCEEDED_UNKNOWN_SAME_IDS",
