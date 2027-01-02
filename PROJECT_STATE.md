@@ -1,3 +1,10 @@
+## 2.4.0 design defaults under review
+
+[New design plans](docs/DESIGN_DEFAULTS.md) describe measured schematic routing,
+analog coverage warnings, power geometry, ordinary library evidence and the
+installed rules. Synthetic verification only. VM qualification, merge and
+publication remain pending separate approval.
+
 ## Experimental drawing plans for retained children
 
 > Public copy. Environment identifiers and paths are examples. Recorded results and digests refer to the original observations. These substitutions grant no access or execution authority.

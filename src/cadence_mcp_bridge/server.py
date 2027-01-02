@@ -53,6 +53,7 @@ from cadence_mcp_bridge.analyses import (
 )
 from cadence_mcp_bridge.bandwidth_study import BandwidthStudyResult
 from cadence_mcp_bridge.config import BridgeConfig
+from cadence_mcp_bridge.design_rules import READ_FIRST, register_rules
 from cadence_mcp_bridge.design_sweep_service import (
     DesignSweepExecutionPlan,
     DesignSweepExecutionResult,
@@ -515,6 +516,7 @@ def create_server(
         title="Cadence MCP Bridge",
         description="Restricted stdio bridge to the fixed Cadence runner.",
         instructions=(
+            READ_FIRST +
             "Use only the reviewed allowlisted tools. Discovery returns names and existence "
             "metadata only; no raw command or proprietary file-content interface exists. "
             "Experimental layout operations are disabled without an explicitly registered "
@@ -533,6 +535,8 @@ def create_server(
     )
     def feature_guidance() -> dict[str, Any]:
         return service_guidance(service)
+
+    register_rules(server)
 
     @server.tool(
         name="cadence_runtime_info",

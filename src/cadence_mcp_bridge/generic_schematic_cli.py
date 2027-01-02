@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from pydantic import Field, model_validator
 
 from cadence_mcp_bridge.analysis_store import AnalysisStore
+from cadence_mcp_bridge.design_rules import READ_FIRST, READ_SCHEMATIC, register_rules
 from cadence_mcp_bridge.domain_provisioning import _closed_document
 from cadence_mcp_bridge.errors import BridgeError
 from cadence_mcp_bridge.prelayout_retained import ReportLeaf, leaf_bytes
@@ -110,13 +111,16 @@ def registered(
 def register_tools(server: MCPServer, catalog: SchematicCatalog) -> None:
     from mcp.types import ToolAnnotations
 
+    register_rules(server)
+
     @server.tool(
         name="cadence_schematic_run",
         structured_output=True,
         annotations=ToolAnnotations(
             read_only_hint=False, destructive_hint=False, idempotent_hint=True
         ),
-        description="Run or resume the registered schematic using its original operation ID.",
+        description=READ_SCHEMATIC
+        + "Run or resume the registered schematic using its original operation ID.",
     )
     async def schematic_run(case: Alias) -> dict[str, Any]:
         return await asyncio.to_thread(registered, catalog, case, "run")
@@ -127,7 +131,8 @@ def register_tools(server: MCPServer, catalog: SchematicCatalog) -> None:
         annotations=ToolAnnotations(
             read_only_hint=True, destructive_hint=False, idempotent_hint=True
         ),
-        description="Check registered evidence and evaluate retained traces without submitting.",
+        description=READ_SCHEMATIC
+        + "Check registered evidence and evaluate retained traces without submitting.",
     )
     async def schematic_lookup(case: Alias) -> dict[str, Any]:
         return await asyncio.to_thread(registered, catalog, case, "lookup")
@@ -136,6 +141,10 @@ def register_tools(server: MCPServer, catalog: SchematicCatalog) -> None:
 def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     generic = subparsers.add_parser("schematic", help="Declared GPDK schematic workflow")
     actions = generic.add_subparsers(dest="schematic_action", required=True)
+    plan = actions.add_parser("plan", help="Route a fresh case before registration")
+    plan.add_argument("--case", type=Path, required=True)
+    plan.add_argument("--symbols", type=Path)
+    plan.add_argument("--output", type=Path, required=True)
     validate = actions.add_parser("validate")
     validate.add_argument("--case", type=Path, required=True)
     for name in ("prepare-solve", "bind-solve"):
@@ -225,6 +234,28 @@ def run_cli(args: argparse.Namespace) -> int:
             with args.output.open("x", encoding="utf-8") as out_file:
                 out_file.write(catalog.model_dump_json(indent=2))
             out = dict(catalog=str(args.output.absolute()), cases=sorted(cases))
+        elif args.schematic_action == "plan":
+            from pydantic import TypeAdapter
+
+            from cadence_mcp_bridge.generic_schematic_display import prepare_sheet
+            from cadence_mcp_bridge.schematic_defaults import plan_new_sheets
+            from cadence_mcp_bridge.schematic_readability import SymbolFrame
+
+            case = GenericSchematicCase.model_validate_json(_document(args.case))
+            frames = TypeAdapter(tuple[SymbolFrame, ...]).validate_json(
+                _document(args.symbols) if args.symbols else b"[]"
+            )
+            definition_new = plan_new_sheets(case.definition, frames)
+            for cell in definition_new.circuits:
+                prepare_sheet(cell)
+            prepared_case = case.model_copy(update={"definition": definition_new})
+            with args.output.open("x", encoding="utf-8") as planned_file:
+                planned_file.write(prepared_case.model_dump_json())
+            out = dict(
+                wiring_mode="routed",
+                acquisition_sha256=prepared_case.acquisition_sha256,
+                execution_authorized=False,
+            )
         elif args.schematic_action == "validate":
             case = GenericSchematicCase.model_validate_json(_document(args.case))
             out = dict(
@@ -237,7 +268,7 @@ def run_cli(args: argparse.Namespace) -> int:
             if args.schematic_action == "serve":
                 from mcp.server.mcpserver import MCPServer
 
-                server = MCPServer(name="cadence-schematic-workflow")
+                server = MCPServer(name="cadence-schematic-workflow", instructions=READ_FIRST)
                 register_tools(server, catalog)
                 server.run("stdio")
                 return 0

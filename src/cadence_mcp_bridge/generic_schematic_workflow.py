@@ -24,6 +24,7 @@ from cadence_mcp_bridge.generic_schematic_evidence import (
     verify_generic_netlist,
 )
 from cadence_mcp_bridge.generic_schematic_readback import retained_library, verify_readback
+from cadence_mcp_bridge.library_visibility import Visibility, check_visibility
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.research_circuit import (
     Mos,
@@ -287,6 +288,25 @@ def _verify_deck(
     ).semantic_sha256
 
 
+def _visibility(
+    case: GenericSchematicCase,
+    site: SchematicSite,
+    receipt: StageReceipt,
+) -> Visibility:
+    files = receipt.artifacts
+    library = retained_library(case.definition, files["readback"].read(site.evidence_root))
+    library = library or ""
+    views = _json(files["oa"].read(site.evidence_root))
+    if "ordinary" in files and _json(files["ordinary"].read(site.evidence_root)) == {
+        "library": library,
+        "views_sha256": digest(views),
+    }:
+        return Visibility(
+            library=library, status="visible", required_views=sorted(views), missing_views=[]
+        )
+    return check_visibility(library, "", set(views), case.acquisition_sha256, None)
+
+
 def execute(
     case: GenericSchematicCase,
     site: SchematicSite,
@@ -401,9 +421,7 @@ def execute(
         elapsed[stage] = perf_counter() - tick
         if status != "succeeded":
             break
-        _verify(
-            response, site, case, history, metrics, from_journal=bool(prior and prior[1])
-        )
+        _verify(response, site, case, history, metrics, from_journal=bool(prior and prior[1]))
         if not prior or not prior[1]:
             raw = response.model_dump_json()
             with store.connection(create=True) as db:
@@ -434,6 +452,12 @@ def execute(
         detail=detail,
         complete=complete,
         evidence_verified=list(history),
+        wiring_mode="routed" if "reopen" in history else None,
+        library_visibility=(
+            _visibility(case, site, history["reopen"]).model_dump(mode="json")
+            if "reopen" in history
+            else None
+        ),
         functional_pass=all(m["passed"] for m in metrics) if complete else None,
         performance_adopted=None,
         acquisition_sha256=case.acquisition_sha256,

@@ -28,6 +28,7 @@ def _request() -> tuple[ResearchGenerationPreparationRequest, dict[str, bytes]]:
     return (
         ResearchGenerationPreparationRequest(
             definition=definition,
+            wiring_mode="label_only",
             expected_binding=definition.binding,
             expected_definition_sha256=canonical_digest(definition),
             output_library=dut.output_library,

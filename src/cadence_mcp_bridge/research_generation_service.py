@@ -8,6 +8,7 @@ from hashlib import sha256
 from typing import Literal, Protocol
 
 from cadence_mcp_bridge.generic_ade import LIMIT as ADE_INPUT_LIMIT
+from cadence_mcp_bridge.library_visibility import OrdinaryInventory, Visibility, check_visibility
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.native_runtime import RemotePath
 from cadence_mcp_bridge.operator_operations import OperationRejected
@@ -26,6 +27,7 @@ from cadence_mcp_bridge.research_circuit import (
     _check_mos_target_stdout,
     verify_mos_block_handoff,
 )
+from cadence_mcp_bridge.schematic_defaults import WiringMode, wiring_by_cell
 from cadence_mcp_bridge.variable_contracts import (
     BindingName,
     Digest,
@@ -110,6 +112,8 @@ class ResearchGenerationStatus(VariableModel):
     status: Literal["NOT_SUBMITTED", "OUTCOME_UNKNOWN", "VERIFIED"]
     completed_phases: tuple[Phase, ...] = ()
     replayed: bool
+    wiring_by_cell: dict[str, WiringMode]
+    library_visibility: Visibility | None = None
     handoff_sha256: Digest | None = None
 
 
@@ -126,7 +130,9 @@ class RegisteredResearchGeneration:
         provider: ResearchGenerationProvider,
         *,
         expected_binding_sha256: Digest,
+        ordinary_inventory: OrdinaryInventory | None = None,
     ) -> None:
+        self._ordinary = ordinary_inventory
         self._binding = ResearchGenerationBinding.model_validate_json(binding.model_dump_json())
         self._plan = OwnedMosBlockPlan.model_validate_json(plan.model_dump_json())
         self._bench = ResearchBenchPlan.model_validate_json(bench.model_dump_json())
@@ -259,7 +265,21 @@ class RegisteredResearchGeneration:
         replayed: bool,
         handoff: MosBlockRegistrationHandoff | None = None,
     ) -> ResearchGenerationStatus:
+        cells = (*self._plan.circuits, self._bench.bench)
+        visibility = None
+        if handoff:
+            views = {c.name + "/schematic" for c in cells}
+            views.update(c.name + "/symbol" for c in cells if c.symbol)
+            visibility = check_visibility(
+                self._binding.output_library,
+                self._binding.owned_library_path,
+                views,
+                handoff.handoff_sha256,
+                self._ordinary,
+            )
         return ResearchGenerationStatus(
+            wiring_by_cell=wiring_by_cell(cells),
+            library_visibility=visibility,
             operation_id=self._binding.operation_id,
             binding_sha256=self._binding_sha256,
             status=status,

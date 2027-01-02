@@ -12,6 +12,7 @@ from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import BaseModel, BeforeValidator
 
 from cadence_mcp_bridge.config import BridgeConfig
+from cadence_mcp_bridge.design_rules import READ_LAYOUT
 from cadence_mcp_bridge.errors import ConfigurationError, InvalidInputError
 from cadence_mcp_bridge.layout_engine import LayoutRejected
 from cadence_mcp_bridge.layout_models import (
@@ -155,28 +156,40 @@ def register_layout_tools(server: MCPServer, settings: BridgeConfig | None) -> N
 
     layout = LazyLayoutService(settings)
     write = ToolAnnotations(
-        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False,
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
     )
 
     @server.tool(
-        name="cadence_layout_inspect", annotations=_READ_ONLY, structured_output=True,
-        description="Inspect one registered layout revision, objects and observed DBU/grid/LPP. "
+        name="cadence_layout_inspect",
+        annotations=_READ_ONLY,
+        structured_output=True,
+        description=READ_LAYOUT
+        + "Inspect one registered layout revision, objects and observed DBU/grid/LPP. "
         "Requires a configured development context; no caller paths or commands.",
     )
     async def inspect(request: InspectInput) -> Annotated[CallToolResult, LayoutSnapshot]:
         return await _layout_result(layout.inspect(request))
 
     @server.tool(
-        name="cadence_layout_fork", annotations=write, structured_output=True,
-        description="Fork a registered source into an exclusive owned working revision. "
+        name="cadence_layout_fork",
+        annotations=write,
+        structured_output=True,
+        description=READ_LAYOUT
+        + "Fork a registered source into an exclusive owned working revision. "
         "Original remains protected; operation identity prevents duplicate copies.",
     )
     async def fork(request: ForkInput) -> Annotated[CallToolResult, LayoutResult]:
         return await _layout_result(layout.fork(request))
 
     @server.tool(
-        name="cadence_layout_plan", annotations=_READ_ONLY, structured_output=True,
-        description="Validate typed move/add_rect/add_pin edits against an observed revision. "
+        name="cadence_layout_plan",
+        annotations=_READ_ONLY,
+        structured_output=True,
+        description=READ_LAYOUT
+        + "Validate typed move/add_rect/add_pin edits against an observed revision. "
         "Absolute orient and create-only connect_terminal edits require qualified routes. "
         "Returns exact plan hash and predicted diff; planning performs no layout write.",
     )
@@ -184,8 +197,11 @@ def register_layout_tools(server: MCPServer, settings: BridgeConfig | None) -> N
         return await _layout_result(layout.plan(request))
 
     @server.tool(
-        name="cadence_layout_apply", annotations=write, structured_output=True,
-        description="Apply the exact hashed plan within configured owned-revision authority. "
+        name="cadence_layout_apply",
+        annotations=write,
+        structured_output=True,
+        description=READ_LAYOUT
+        + "Apply the exact hashed plan within configured owned-revision authority. "
         "Retains uncertain outcomes; identical operation retries never resend a write. "
         "Save/reopen verification is separate from DRC/LVS/PEX qualification.",
     )
@@ -193,16 +209,21 @@ def register_layout_tools(server: MCPServer, settings: BridgeConfig | None) -> N
         return await _layout_result(layout.apply(request))
 
     @server.tool(
-        name="cadence_layout_diff", annotations=_READ_ONLY, structured_output=True,
-        description="Read retained layout changes and save/reopen/source-preservation evidence "
+        name="cadence_layout_diff",
+        annotations=_READ_ONLY,
+        structured_output=True,
+        description=READ_LAYOUT
+        + "Read retained layout changes and save/reopen/source-preservation evidence "
         "against an exact previous revision; no new apply or physical verification.",
     )
     async def diff(request: DiffInput) -> Annotated[CallToolResult, LayoutResult]:
         return await _layout_result(layout.diff(request))
 
     @server.tool(
-        name="cadence_layout_select", annotations=write, structured_output=True,
-        description="Select a preserved layout revision by exact baseline hash. "
+        name="cadence_layout_select",
+        annotations=write,
+        structured_output=True,
+        description=READ_LAYOUT + "Select a preserved layout revision by exact baseline hash. "
         "Preserves subsequent revisions and partial results; never overwrites the original.",
     )
     async def select(request: SelectInput) -> Annotated[CallToolResult, LayoutResult]:

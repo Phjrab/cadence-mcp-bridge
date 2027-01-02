@@ -1,6 +1,6 @@
 # Routed analog schematics
 
-A research `Circuit` may carry a versioned `readability` profile. The ordinary generation path for owned MOS blocks and their benches uses this profile to draw real Virtuoso wires. Its absence preserves existing definitions and generated programs. Use a fresh owned revision for a new display plan.
+A research `Circuit` may carry a versioned `readability` profile. The ordinary generation path for owned MOS blocks and their benches uses this profile to draw real Virtuoso wires. Existing registrations retain their original definition and program identities. For new plans, [provide measured frames or choose label-only explicitly](DESIGN_DEFAULTS.md). Use a fresh owned revision for a new display plan.
 
 ## Compile and review
 

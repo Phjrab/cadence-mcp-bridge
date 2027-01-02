@@ -38,7 +38,9 @@ from cadence_mcp_bridge.research_measurements import (
 )
 from cadence_mcp_bridge.research_transient import ResearchTransientQuery, capture_research_transient
 from cadence_mcp_bridge.result_reports import ResultReport
+from cadence_mcp_bridge.schematic_defaults import WiringMode, plan_new_sheets, wiring_by_cell
 from cadence_mcp_bridge.schematic_plan import RevisionBinding
+from cadence_mcp_bridge.schematic_readability import SymbolFrame
 from cadence_mcp_bridge.variable_contracts import (
     Digest,
     LogicalId,
@@ -77,23 +79,68 @@ class ResearchMosBlockRequest(ResearchCircuitRequest):
     expected_binding: RevisionBinding
     expected_definition_sha256: Digest
     output_library: BindingName
+    wiring_mode: WiringMode = "routed"
+    measured_symbols: tuple[SymbolFrame, ...] = Field(default=(), max_length=512)
+    include_bench: bool = False
+    signed_ac_vsin_pair: bool = False
+
+    @field_validator("measured_symbols", mode="before")
+    @classmethod
+    def measured_frames(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            return tuple(
+                SymbolFrame.model_validate_json(json.dumps(f, allow_nan=False)) for f in value
+            )
+        return value
 
 
 class ResearchMosBlockPreparation(VariableModel):
     plan: OwnedMosBlockPlan
+    wiring_mode: WiringMode
+    wiring_by_cell: dict[str, WiringMode]
+    input_definition_sha256: Digest
     plan_sha256: Digest
     execution_authorized: Literal[False] = False
     remote_contact: Literal[False] = False
 
 
-def prepare_mos_block(request: ResearchMosBlockRequest) -> ResearchMosBlockPreparation:
-    plan = plan_owned_mos_block(
+def new_block(request: ResearchMosBlockRequest) -> tuple[ResearchCircuit, OwnedMosBlockPlan]:
+    # Check the original pin before deriving a new presentation and its own pin.
+    original = plan_owned_mos_block(
         request.definition,
         expected_binding=request.expected_binding,
         expected_definition_sha256=request.expected_definition_sha256,
         output_library=request.output_library,
     )
-    return ResearchMosBlockPreparation(plan=plan, plan_sha256=canonical_digest(plan))
+    planned = plan_new_sheets(
+        request.definition,
+        request.measured_symbols,
+        mode=request.wiring_mode,
+        include_bench=request.include_bench,
+        vsin=request.signed_ac_vsin_pair,
+        research_writer=True,
+    )
+    if planned == request.definition:
+        return planned, original
+    return planned, plan_owned_mos_block(
+        planned,
+        expected_binding=request.expected_binding,
+        expected_definition_sha256=canonical_digest(planned),
+        output_library=request.output_library,
+    )
+
+
+def prepare_mos_block(request: ResearchMosBlockRequest) -> ResearchMosBlockPreparation:
+    definition, plan = new_block(request)
+    return ResearchMosBlockPreparation(
+        plan=plan,
+        plan_sha256=canonical_digest(plan),
+        wiring_mode=request.wiring_mode,
+        wiring_by_cell=wiring_by_cell(
+            definition.circuits if request.include_bench else plan.circuits
+        ),
+        input_definition_sha256=request.expected_definition_sha256,
+    )
 
 
 class ResearchMosBlockEvidenceRequest(VariableModel):

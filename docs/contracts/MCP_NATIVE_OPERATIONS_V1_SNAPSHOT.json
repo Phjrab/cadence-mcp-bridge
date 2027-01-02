@@ -2003,7 +2003,7 @@
     "cadence_validate_research_circuit": {
       "name": "cadence_validate_research_circuit",
       "title": null,
-      "description": "Validate an explicit circuit definition and compute its canonical digest. Local only; unresolved inputs are retained and no native circuit is generated.",
+      "description": "Read cadence://rules/schematic first. Validate an explicit circuit definition and compute its canonical digest. Local only; unresolved inputs are retained and no native circuit is generated.",
       "inputSchema": {
         "$defs": {
           "Analysis": {
@@ -5587,7 +5587,7 @@
     "cadence_plan_research_mos_block": {
       "name": "cadence_plan_research_mos_block",
       "title": null,
-      "description": "Prepare a bounded DUT hierarchy from a pinned circuit definition and logical library name. Local declaration only; grants no generation authority.",
+      "description": "Read cadence://rules/schematic first. Prepare a bounded DUT hierarchy from a pinned circuit definition and logical library name. Supply measured_symbols for missing profiles. Requires explicit label_only for stubs. Local only.",
       "inputSchema": {
         "$defs": {
           "Analysis": {
@@ -6725,6 +6725,29 @@
                 "pattern": "^[A-Za-z][A-Za-z0-9_#-]{0,63}$",
                 "title": "Output Library",
                 "type": "string"
+              },
+              "include_bench": {
+                "default": false,
+                "title": "Include Bench",
+                "type": "boolean"
+              },
+              "measured_symbols": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/SymbolFrame"
+                },
+                "maxItems": 512,
+                "title": "Measured Symbols",
+                "type": "array"
+              },
+              "signed_ac_vsin_pair": {
+                "default": false,
+                "title": "Signed Ac Vsin Pair",
+                "type": "boolean"
+              },
+              "wiring_mode": {
+                "$ref": "#/$defs/WiringMode",
+                "default": "routed"
               }
             },
             "required": [
@@ -7373,6 +7396,13 @@
             ],
             "title": "OverviewLabels",
             "type": "object"
+          },
+          "WiringMode": {
+            "enum": [
+              "routed",
+              "label_only"
+            ],
+            "type": "string"
           }
         },
         "properties": {
@@ -8878,6 +8908,13 @@
             ],
             "title": "OverviewLabels",
             "type": "object"
+          },
+          "WiringMode": {
+            "enum": [
+              "routed",
+              "label_only"
+            ],
+            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -8901,10 +8938,28 @@
             "default": false,
             "title": "Remote Contact",
             "type": "boolean"
+          },
+          "input_definition_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Input Definition Sha256",
+            "type": "string"
+          },
+          "wiring_by_cell": {
+            "additionalProperties": {
+              "$ref": "#/$defs/WiringMode"
+            },
+            "title": "Wiring By Cell",
+            "type": "object"
+          },
+          "wiring_mode": {
+            "$ref": "#/$defs/WiringMode"
           }
         },
         "required": [
           "plan",
+          "wiring_mode",
+          "wiring_by_cell",
+          "input_definition_sha256",
           "plan_sha256"
         ],
         "title": "ResearchMosBlockPreparation",
@@ -8923,7 +8978,7 @@
     "cadence_verify_research_mos_block": {
       "name": "cadence_verify_research_mos_block",
       "title": null,
-      "description": "Compare typed reopen and Spectre projections against an exact MOS-block plan and artifact pins. Native artifact provenance requires independent verification.",
+      "description": "Read cadence://rules/schematic first. Compare typed reopen and Spectre projections against an exact MOS-block plan and artifact pins. Native artifact provenance requires independent verification.",
       "inputSchema": {
         "$defs": {
           "Capacitor": {
@@ -11051,7 +11106,7 @@
     "cadence_plan_registered_mos_change": {
       "name": "cadence_plan_registered_mos_change",
       "title": null,
-      "description": "Plan one finite MOS property change from supplied qualification evidence. Local only; creates no native authority or artifact provenance.",
+      "description": "Read cadence://rules/schematic first. Plan one finite MOS property change from supplied qualification evidence. Local only; creates no native authority or artifact provenance.",
       "inputSchema": {
         "$defs": {
           "CandidateSourceTarget": {

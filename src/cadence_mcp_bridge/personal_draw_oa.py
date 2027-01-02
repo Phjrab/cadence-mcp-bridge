@@ -542,7 +542,7 @@ if(errset(doaRun() t) then exit(0) else exit(1))
 def render(site: Data, plan: Data, rev: int) -> tuple[bytes, bytes, list[str]]:
     """Compile locally and return create, read-only reopen and sorted expected records."""
     try:
-        inventory = personal_draw.compile_plan(site, plan)["inventory"]
+        inventory = personal_draw.validate_geometry(site, plan)["inventory"]
         target, libraries = _target(site, rev)
         scale = site["geometry"]["scale"]
         require(type(scale) is int and 0 < scale <= 10**9, _INVALID)

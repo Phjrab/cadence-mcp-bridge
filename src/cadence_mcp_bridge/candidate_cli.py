@@ -42,6 +42,7 @@ from cadence_mcp_bridge.runtime_context import (
     load_runtime,
     validate_runtime_document,
 )
+from cadence_mcp_bridge.schematic_defaults import RoutingError
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel, canonical_digest
 
 if TYPE_CHECKING:
@@ -2047,6 +2048,9 @@ def candidates_cli(arguments: argparse.Namespace) -> int:
         result.update(remote_contact=remote_contact, budget_reset_or_refund=False)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
         return 0
+    except RoutingError as exc:
+        print(json.dumps({"status": "SCHEMATIC_ROUTING_REJECTED", "reason": str(exc)}))
+        return 2
     except (OSError, ValueError, BridgeError, sqlite3.Error, KeyError, TypeError, RecursionError):
         if action == "apply-pmos-default":
             guidance = (

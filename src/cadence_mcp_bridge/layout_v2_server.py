@@ -10,6 +10,7 @@ from pydantic import BeforeValidator
 
 from cadence_mcp_bridge import __version__
 from cadence_mcp_bridge.config import BridgeConfig
+from cadence_mcp_bridge.design_rules import READ_FIRST, READ_LAYOUT, register_rules
 from cadence_mcp_bridge.errors import ConfigurationError
 from cadence_mcp_bridge.layout_models import (
     LayoutDiffRequest,
@@ -89,7 +90,7 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         version=__version__,
         log_level="WARNING",
         instructions=(
-            "Experimental layout profile. Use one registered version per context. "
+            READ_FIRST + "Experimental layout profile. Use one registered version per context. "
             "Inspect the source, technology, "
             "schematic CDF and rule pack. Stop and identify missing prerequisites. "
             "Present the floorplan table and obtain user approval before forking. "
@@ -101,6 +102,7 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
             "V2 is synthetic-tested only. No physical verification engine is exposed."
         ),
     )
+    register_rules(server)
     register_layout_tools(server, settings)
     layout = LazyLayoutV2(settings)
     write = ToolAnnotations(
@@ -111,7 +113,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_inspect_v2",
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Inspect a registered revision and its geometry inventory. Check DBU, grid, "
+        description=READ_LAYOUT
+        + "Inspect a registered revision and its geometry inventory. Check DBU, grid, "
         "layer purposes and catalog pins. Present the block, rail, pin and matching floorplan "
         "before requesting a fork. Stop on missing rule or schematic registration.",
     )
@@ -122,7 +125,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_fork_v2",
         annotations=write,
         structured_output=True,
-        description="After floorplan review, fork one protected revision into an exclusive "
+        description=READ_LAYOUT
+        + "After floorplan review, fork one protected revision into an exclusive "
         "registered destination. A pinned rule pack is required. Reuse the exact ID for lookup.",
     )
     async def fork(request: ForkInput) -> Annotated[CallToolResult, LayoutResultV2]:
@@ -132,7 +136,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_plan_v2",
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Preview place_instance, add_path and add_via edits on a fork. Require exact "
+        description=READ_LAYOUT
+        + "Preview place_instance, add_path and add_via edits on a fork. Require exact "
         "schematic CDF, registered widths and via definitions. Review the diff and plan hash. "
         "This preflight cannot establish DRC or LVS.",
     )
@@ -143,7 +148,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_apply_v2",
         annotations=write,
         structured_output=True,
-        description="Apply the exact approved hash once on a verified fork. Require saved, "
+        description=READ_LAYOUT
+        + "Apply the exact approved hash once on a verified fork. Require saved, "
         "reopened geometry and unchanged source. Resolve uncertainty by same-ID lookup only. "
         "Review the diff before independent DRC, then LVS and a report.",
     )
@@ -154,7 +160,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_diff_v2",
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Compare two registered revisions including path vertices, via identity "
+        description=READ_LAYOUT
+        + "Compare two registered revisions including path vertices, via identity "
         "and PCell parameters. Stop on unexplained differences or repeated failures.",
     )
     async def diff(request: DiffInput) -> Annotated[CallToolResult, LayoutResultV2]:
@@ -164,7 +171,8 @@ def create_layout_v2_server(settings: BridgeConfig) -> MCPServer:
         name="cadence_layout_select_v2",
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Check a pinned revision for selection without changing the source. "
+        description=READ_LAYOUT
+        + "Check a pinned revision for selection without changing the source. "
         "Report exact revision and separate DRC and LVS evidence or mark them NOT_RUN.",
     )
     async def select(request: SelectInput) -> Annotated[CallToolResult, LayoutResultV2]:

@@ -11,7 +11,7 @@
         "readOnlyHint": false,
         "title": null
       },
-      "description": "Apply the exact approved hash once on a verified fork. Require saved, reopened geometry and unchanged source. Resolve uncertainty by same-ID lookup only. Review the diff before independent DRC, then LVS and a report.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Apply the exact approved hash once on a verified fork. Require saved, reopened geometry and unchanged source. Resolve uncertainty by same-ID lookup only. Review the diff before independent DRC, then LVS and a report.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -2124,7 +2124,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Compare two registered revisions including path vertices, via identity and PCell parameters. Stop on unexplained differences or repeated failures.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Compare two registered revisions including path vertices, via identity and PCell parameters. Stop on unexplained differences or repeated failures.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -3341,7 +3341,7 @@
         "readOnlyHint": false,
         "title": null
       },
-      "description": "After floorplan review, fork one protected revision into an exclusive registered destination. A pinned rule pack is required. Reuse the exact ID for lookup.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. After floorplan review, fork one protected revision into an exclusive registered destination. A pinned rule pack is required. Reuse the exact ID for lookup.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -4557,7 +4557,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Inspect a registered revision and its geometry inventory. Check DBU, grid, layer purposes and catalog pins. Present the block, rail, pin and matching floorplan before requesting a fork. Stop on missing rule or schematic registration.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Inspect a registered revision and its geometry inventory. Check DBU, grid, layer purposes and catalog pins. Present the block, rail, pin and matching floorplan before requesting a fork. Stop on missing rule or schematic registration.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -5470,7 +5470,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Preview place_instance, add_path and add_via edits on a fork. Require exact schematic CDF, registered widths and via definitions. Review the diff and plan hash. This preflight cannot establish DRC or LVS.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Preview place_instance, add_path and add_via edits on a fork. Require exact schematic CDF, registered widths and via definitions. Review the diff and plan hash. This preflight cannot establish DRC or LVS.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -6812,7 +6812,7 @@
         "readOnlyHint": true,
         "title": null
       },
-      "description": "Check a pinned revision for selection without changing the source. Report exact revision and separate DRC and LVS evidence or mark them NOT_RUN.",
+      "description": "Read cadence://rules/layout and cadence://rules/power-ground first. Check a pinned revision for selection without changing the source. Report exact revision and separate DRC and LVS evidence or mark them NOT_RUN.",
       "execution": null,
       "icons": null,
       "inputSchema": {
@@ -8014,5 +8014,5 @@
       "title": null
     }
   },
-  "v1_snapshot_sha256": "b833b94586a76c5aa3a978f3bf23fdb255f548118d667fe93435ce1d7ac07ae4"
+  "v1_snapshot_sha256": "b5e4a33d578fde15e2171975b9ff0e4223f27558f909ef3735047b0b7e8ea9f5"
 }

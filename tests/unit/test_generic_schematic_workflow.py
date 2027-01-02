@@ -123,6 +123,7 @@ def test_resume_and_remeasure_without_another_submission(experiment):
     case, site, store = experiment
     first = workflow.execute(case, site, store, stop_after="reopen")
     assert first["evidence_verified"] == ["save", "reopen"]
+    assert first["library_visibility"]["status"] == "unverified"
     assert not first["complete"]
     result = workflow.execute(case, site, store)
     assert result["complete"] and result["functional_pass"]
@@ -245,6 +246,10 @@ def test_verified_netlist_prefix_resumes_only_unclaimed_mode(experiment, monkeyp
             ]
             frame = "\n".join([f"GENERIC_READBACK|{stage_id}", *checks, "COMPLETE"]).encode()
             evidence["readback"] = base64.b64encode(frame).decode()
+            evidence["ordinary_library"] = location.design_library
+            evidence["ordinary_path_sha256"] = hashlib.sha256(
+                location.library_path.encode()
+            ).hexdigest()
         elif native_stage in {"dc", "ac"}:
             raw = native_stage.encode()
             evidence.update(
@@ -274,7 +279,9 @@ def test_verified_netlist_prefix_resumes_only_unclaimed_mode(experiment, monkeyp
 
     monkeypatch.setattr(operator, "_perform", native)
     monkeypatch.setattr(site, "exchange", exchange)
-    workflow.execute(case, site, store, stop_after="reopen")
+    reopened = workflow.execute(case, site, store, stop_after="reopen")
+    assert reopened["library_visibility"]["status"] == "visible"
+    assert reopened["library_visibility"]["required_views"] == sorted(views)
     original_open = Path.open
 
     def stop_after_first_mode(path, mode="r", *args, **kwargs):

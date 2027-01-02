@@ -15,6 +15,7 @@ from pydantic import Field, JsonValue
 from cadence_mcp_bridge.amplifier_pm0_service import _fixed_guest
 from cadence_mcp_bridge.domain_provisioning import _canonical, _closed_document
 from cadence_mcp_bridge.generic_ade import LIMIT as ADE_INPUT_LIMIT
+from cadence_mcp_bridge.library_visibility import OrdinaryInventory
 from cadence_mcp_bridge.native_diagnostics import OperationId
 from cadence_mcp_bridge.native_runtime import KIND, NativeLibrary, RemotePath
 from cadence_mcp_bridge.onboarding import _local_path
@@ -51,6 +52,9 @@ _CAPTURE_SUFFIXES = (
 
 
 class _Registration(VariableModel):
+    ordinary_inventory: OrdinaryInventory | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     schema_version: Literal[1]
     binding: ResearchGenerationBinding
     binding_sha256: Digest
@@ -439,6 +443,7 @@ def registered_research_generation(
         conditions,
         cdf,
         _FixedResearchGenerationProvider(context, directory, registration),
+        ordinary_inventory=registration.ordinary_inventory,
         expected_binding_sha256=registration.binding_sha256,
     )
 

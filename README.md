@@ -16,6 +16,13 @@ the status of a submitted job after a lost response.
 | **2.1.0** | Published [release](https://github.com/Phjrab/cadence-mcp-bridge/releases/tag/v2.1.0) at `36f7583`. Install the release assets for this version. | [Installation](docs/releases/2.1.0/INSTALL.md) · [Release notes](docs/releases/2.1.0/RELEASE_NOTES.md) · [Qualification limits](docs/releases/2.1.0/QUALIFICATION.md) |
 | Guided Windows EXE | Development only. | Use the manual installation below. |
 
+## Planning in 2.4.0 (unreleased)
+
+Read the [design rules and migration notes](docs/DESIGN_DEFAULTS.md) before
+preparing a new schematic or drawing. The installed MCP server exposes
+`cadence://rules/schematic`, `cadence://rules/layout` and `cadence://rules/power-ground`.
+Existing registrations retain their original operation identities.
+
 ## What it does
 
 - **Register your circuit.** Your schematic, ADE L state, PDK models and result signals are

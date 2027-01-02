@@ -10,6 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import ValidationInfo, field_validator
 
+from cadence_mcp_bridge.design_rules import READ_SCHEMATIC
 from cadence_mcp_bridge.native_service import (
     NativeOperationPlan,
     NativeOperationQuery,
@@ -66,6 +67,7 @@ from cadence_mcp_bridge.research_adapters import (
     validate_circuit,
 )
 from cadence_mcp_bridge.research_measurements import DeviceOpQuery
+from cadence_mcp_bridge.schematic_defaults import RoutingError
 from cadence_mcp_bridge.server import _READ_ONLY, _stable_result
 from cadence_mcp_bridge.variable_contracts import Digest, VariableModel
 
@@ -103,7 +105,8 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
     from cadence_mcp_bridge.result_reports import capture, job_page, report_view
 
     @server.resource(
-        "cadence://operations", mime_type="application/json",
+        "cadence://operations",
+        mime_type="application/json",
         description="First page of retained native job identities; local journal only.",
     )
     def operations() -> dict[str, Any]:
@@ -120,7 +123,8 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
             return {"status": "BLOCKED", "reason": "result_catalog_unavailable"}
 
     @server.resource(
-        "cadence://operation/{operation_id}/{plan_sha256}/report", mime_type="application/json",
+        "cadence://operation/{operation_id}/{plan_sha256}/report",
+        mime_type="application/json",
         description="Report an already succeeded retained job through verified result lookup. "
         "Never reconcile, simulate, reserve or rerun extraction; use existing status if stale.",
     )
@@ -153,7 +157,8 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
     @server.tool(
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Validate an explicit circuit definition and compute its canonical digest. "
+        description=READ_SCHEMATIC
+        + "Validate an explicit circuit definition and compute its canonical digest. "
         "Local only; unresolved inputs are retained and no native circuit is generated.",
     )
     def cadence_validate_research_circuit(
@@ -164,21 +169,26 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
     @server.tool(
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Prepare a bounded DUT hierarchy from a pinned circuit definition and "
-        "logical library name. Local declaration only; grants no generation authority.",
+        description=READ_SCHEMATIC
+        + "Prepare a bounded DUT hierarchy from a pinned circuit definition and "
+        "logical library name. Supply measured_symbols for missing profiles. "
+        "Requires explicit label_only for stubs. Local only.",
     )
     def cadence_plan_research_mos_block(
         request: ResearchMosBlockRequest,
     ) -> ResearchMosBlockPreparation:
         try:
             return prepare_mos_block(request)
+        except RoutingError as exc:
+            raise ToolError(str(exc)) from None
         except ValueError as exc:
             raise ToolError("research_mos_block_plan_rejected") from exc
 
     @server.tool(
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Compare typed reopen and Spectre projections against an exact MOS-block "
+        description=READ_SCHEMATIC
+        + "Compare typed reopen and Spectre projections against an exact MOS-block "
         "plan and artifact pins. Native artifact provenance requires independent verification.",
     )
     def cadence_verify_research_mos_block(
@@ -192,7 +202,8 @@ def register_native_tools(server: MCPServer, native: NativeOperationService) -> 
     @server.tool(
         annotations=_READ_ONLY,
         structured_output=True,
-        description="Plan one finite MOS property change from supplied qualification evidence. "
+        description=READ_SCHEMATIC
+        + "Plan one finite MOS property change from supplied qualification evidence. "
         "Local only; creates no native authority or artifact provenance.",
     )
     def cadence_plan_registered_mos_change(request: RegisteredMosChangeRequest) -> ResearchMosPlan:

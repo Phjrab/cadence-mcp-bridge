@@ -16,6 +16,7 @@ from cadence_mcp_bridge import __version__
 from cadence_mcp_bridge.candidate_cli import read_candidate_document
 from cadence_mcp_bridge.candidate_execution import PmosDefaultChangeRequest
 from cadence_mcp_bridge.config import BridgeConfig
+from cadence_mcp_bridge.design_rules import READ_FIRST, register_rules
 from cadence_mcp_bridge.errors import BridgeError, ConfigurationError
 from cadence_mcp_bridge.mos_dc_operator import (
     MosDcCompareRequest,
@@ -127,7 +128,13 @@ def create_registered_mos_edit_server(config: BridgeConfig) -> MCPServer:
     except (OSError, ValueError, BridgeError):
         raise ConfigurationError("Registered MOS edit is unavailable") from None
 
-    server = MCPServer(name="cadence-registered-mos-edit", version=__version__, log_level="WARNING")
+    server = MCPServer(
+        name="cadence-registered-mos-edit",
+        version=__version__,
+        log_level="WARNING",
+        instructions=READ_FIRST,
+    )
+    register_rules(server)
     context_pin = context.context_sha256
     if isinstance(registered, RegisteredMosSizing):
         _register_sizing_tools(server, config, context_pin, registered.enrollment_sha256)
@@ -150,7 +157,9 @@ def create_registered_mos_edit_server(config: BridgeConfig) -> MCPServer:
     def cadence_plan_registered_mos_edit(
         request: PmosDefaultChangeRequest,
     ) -> RegisteredMosPlan:
-        """Read the exact reviewed MOS change plan and its operation pins."""
+        """Read cadence://rules/schematic first.
+
+        Read the exact reviewed MOS change plan and its operation pins."""
         try:
             service = service_for(request)
             return _plan(service)
@@ -161,7 +170,9 @@ def create_registered_mos_edit_server(config: BridgeConfig) -> MCPServer:
     def cadence_apply_registered_mos_edit(
         request: PmosDefaultChangeRequest,
     ) -> RegisteredMosEditResult:
-        """Apply the registered change or replay the retained outcome for the same identity."""
+        """Read cadence://rules/schematic first.
+
+        Apply the registered change or replay the retained outcome for the same ID."""
         try:
             return service_for(request).apply(request)
         except (OSError, ValueError, BridgeError):
@@ -171,7 +182,9 @@ def create_registered_mos_edit_server(config: BridgeConfig) -> MCPServer:
     def cadence_lookup_registered_mos_edit(
         request: PmosDefaultChangeRequest,
     ) -> RegisteredMosEditResult:
-        """Read retained MOS edit evidence without dispatching a writer."""
+        """Read cadence://rules/schematic first.
+
+        Read retained MOS edit evidence without dispatching a writer."""
         try:
             return service_for(request).lookup(request)
         except (OSError, ValueError, BridgeError):
@@ -198,7 +211,9 @@ def _register_sizing_tools(
 
     @server.tool(annotations=_READ, structured_output=True)
     def cadence_inspect_registered_mos_sizing() -> MosSizingRegistrationInfo:
-        """Read the pinned target, current dimensions and registered W/L admission."""
+        """Read cadence://rules/schematic first.
+
+        Read the pinned target, current dimensions and registered W/L admission."""
         try:
             return current().inspect()
         except (OSError, ValueError, BridgeError):
@@ -206,7 +221,9 @@ def _register_sizing_tools(
 
     @server.tool(annotations=_READ, structured_output=True)
     def cadence_plan_registered_mos_sizing(request: MosSizingCandidate) -> MosSizingPreview:
-        """Validate and preview a new W/L candidate within the registered slot and bounds."""
+        """Read cadence://rules/schematic first.
+
+        Validate and preview a new W/L candidate within the registered slot and bounds."""
         try:
             return current().plan(request)
         except (OSError, ValueError, BridgeError):
@@ -214,7 +231,9 @@ def _register_sizing_tools(
 
     @server.tool(annotations=_APPLY, structured_output=True)
     def cadence_apply_registered_mos_sizing(request: MosSizingApply) -> RegisteredMosSizingResult:
-        """Apply the exact previewed W/L plan or return the existing same-ID outcome."""
+        """Read cadence://rules/schematic first.
+
+        Apply the exact previewed W/L plan or return the existing same-ID outcome."""
         try:
             return current().apply(request)
         except (OSError, ValueError, BridgeError):
@@ -222,7 +241,9 @@ def _register_sizing_tools(
 
     @server.tool(annotations=_READ, structured_output=True)
     def cadence_lookup_registered_mos_sizing(request: PmosDefaultChangeRequest) -> MosSizingLookup:
-        """Read a retained W/L edit outcome without dispatching a writer."""
+        """Read cadence://rules/schematic first.
+
+        Read a retained W/L edit outcome without dispatching a writer."""
         try:
             return current().lookup(request)
         except (OSError, ValueError, BridgeError):
@@ -235,7 +256,9 @@ def _register_sizing_tools(
     async def cadence_compare_registered_mos_sizing(
         request: MosDcCompareRequest,
     ) -> MosDcComparison:
-        """Compare retained fixed-DC measurements for up to three registered W/L edits."""
+        """Read cadence://rules/schematic first.
+
+        Compare retained fixed-DC measurements for up to three registered W/L edits."""
         try:
             context, service = resolved()
             return await compare_registered_mos_dc(context, service, request)
