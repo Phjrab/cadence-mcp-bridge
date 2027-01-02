@@ -6,7 +6,8 @@
   generation requires an explicit label-only choice for stubs.
 - Pack new [schematic plans](docs/examples/placement/README.md) around measured
   bodies, visible notes and routed tracks. Report excessive pitch and supply
-  block views on dense sheets.
+  block views on dense sheets. Keep each name and value together, align
+  like devices in a row and match W/L text height to passive values.
 - Add opt-in [documentation SVGs](docs/examples/documentation/README.md)
   from [#193](https://github.com/Phjrab/cadence-mcp-bridge/pull/193).
   Geometry remains the default. Keep exact values and unresolved links with

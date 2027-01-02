@@ -660,7 +660,7 @@ def render_research_bench(
     # A new bench may accompany an older DUT without world-contact helpers.
     if (
         plan.bench.readability
-        and plan.bench.readability.schema_version == 4
+        and plan.bench.readability.schema_version >= 4
         and MIRRORED_CONTACTS not in dut.generate
     ):
         prelude += MIRRORED_CONTACTS

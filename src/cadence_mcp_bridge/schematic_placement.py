@@ -1,4 +1,4 @@
-"""Local grid packing for newly planned (v4) schematic sheets."""
+"""Local grid packing for newly planned (v4+) schematic sheets."""
 
 from __future__ import annotations
 
@@ -74,6 +74,7 @@ class Packing:
     spans: dict[tuple[int, int], tuple[int, int]] = field(default_factory=dict)
     partner: dict[tuple[int, int], tuple[int, int]] = field(default_factory=dict)
     widths: dict[int, int] = field(default_factory=dict)
+    capped: set[tuple[int, int]] = field(default_factory=set)
 
     def adjust(self, key: tuple[int, int], delta: int) -> None:
         for cut in {key, self.partner.get(key, key)}:
@@ -83,7 +84,7 @@ class Packing:
         options = [
             (abs(problem.at[axis] - pos) + 2 * self.extra.get((axis, i), 0), axis, i)
             for (axis, i), pos in self.cuts.items()
-            if problem.axis is None or axis == problem.axis
+            if (problem.axis is None or axis == problem.axis) and (axis, i) not in self.capped
         ]
         if not options:
             return False
@@ -161,6 +162,14 @@ class Packing:
             return points
 
         xs, ys = positions(0, cols), positions(1, rows)
+        if profile.schema_version >= 5:
+            # A label can never buy horizontal space beyond the two-width
+            # target. A coupled pair must have room on both sides.
+            self.capped.clear()
+            for gap in self.report(()):
+                if gap.pitch_ticks + 1 > 2 * gap.width_ticks:
+                    key = (0, gap.right)
+                    self.capped.update((key, self.partner.get(key, key)))
         return {n: (xs[s.column] + shifts[n], -ys[s.row]) for n, s in slots.items()}
 
     def tracks(self, key: tuple[int, int], segments: tuple[Segment, ...]) -> int:
@@ -204,6 +213,160 @@ class Packing:
                 )
             )
         return tuple(gaps)
+
+
+def caption_guard(body: Box, block: Box) -> tuple[str, Box]:
+    """Reserve both lines, the space between them and the strip to their owner."""
+    a, b, c, d = body
+    x, y, u, v = block
+    if min(c, u) > max(a, x):
+        if y == d + 2:
+            return "above", (x, d + 1, u, v)
+        if v == b - 2:
+            return "below", (x, y, u, b - 1)
+    if min(d, v) > max(b, y):
+        if x == c + 2:
+            return "right", (c + 1, y, u, v)
+        if u == a - 2:
+            return "left", (x, y, a - 1, v)
+    raise ValueError("display caption is detached from its symbol")
+
+
+@dataclass(frozen=True)
+class _Caption:
+    body: Box
+    name: str
+    height: int
+    name_width: int
+    value: str | None
+    value_width: int
+    value_height: int
+    mos: bool
+
+    def layout(self, side: str, offset: int, align: int) -> tuple[Box, list[Annotation]] | None:
+        a, b, c, d = self.body
+        w = max(self.name_width, self.value_width)
+        h = self.height + (self.value_height + 1 if self.value else 0)
+        if side in ("above", "below"):
+            anchor = (a + c) // 2 + offset
+            x = anchor - (w if align < 0 else w // 2 if not align else 0)
+            y = d + 2 if side == "above" else b - 2 - h
+            if min(c, x + w) <= max(a, x):
+                return None
+        else:
+            x = c + 2 if side == "right" else a - 2 - w
+            y = (b + d - h) // 2 + offset
+            if min(d, y + h) <= max(b, y):
+                return None
+
+        def line_x(length: int) -> int:
+            return x + (w - length if align < 0 else w // 2 - length // 2 if not align else 0)
+
+        nx, ny = line_x(self.name_width), y + h - self.height
+        if side in ("above", "below") and min(c, nx + self.name_width) <= max(a, nx):
+            return None
+        _, guard = caption_guard(self.body, (x, y, x + w, y + h))
+        name = Annotation(
+            role="instance",
+            name=self.name,
+            height=self.height,
+            at=(nx, ny),
+            bounds=(nx, ny, nx + self.name_width, ny + self.height),
+        )
+        lines = [name]
+        if self.value:
+            vx = line_x(self.value_width)
+            lines.append(
+                Annotation(
+                    role="dimensions" if self.mos else "value",
+                    name=self.name,
+                    text=self.value,
+                    height=self.value_height,
+                    at=(vx, y),
+                    bounds=(vx, y, vx + self.value_width, y + self.value_height),
+                )
+            )
+        return guard, lines
+
+
+def place_captions(
+    cell: Circuit,
+    profile: Readability,
+    boxes: dict[str, Box],
+    slots: dict[str, StageSlot],
+    obstacles: Iterable[Box],
+) -> tuple[list[Box], list[Annotation]]:
+    """Pick one attachment and alignment per row and device kind before routing."""
+    from cadence_mcp_bridge.research_circuit import Mos
+
+    rows: dict[tuple[int, str], list[_Caption]] = defaultdict(list)
+    spec = profile.overview_labels
+    h = profile.style.text_height
+    for inst in cell.instances:
+        name = inst.name
+        height = spec.height if spec and name in spec.instances else 3
+        value = (
+            dimensions(inst)
+            if isinstance(inst, Mos)
+            else (passive_text(inst) if profile.passive_values else None)
+        )
+        rows[slots[name].row, inst.kind].append(
+            _Caption(
+                boxes[name],
+                name,
+                height,
+                width(profile, name, height),
+                value,
+                width(profile, value, h) if value else 0,
+                h,
+                isinstance(inst, Mos),
+            )
+        )
+    occupied = list(obstacles)
+    guards: list[Box] = []
+    notes: list[Annotation] = []
+    # Every trial has the same two-tick attachment distance. Offset slides the
+    # stack along the symbol edge, keeping pin escape paths free.
+    options = [(side, 0, 0) for side in ("above", "below")]
+    for i in range(0, 33):
+        for side in ("above", "below"):
+            options.extend(((side, i, 1), (side, -i, -1)))
+        for side, sign in (("right", 1), ("left", -1)):
+            options.extend(((side, i, sign), (side, -i, sign)))
+    # Constrain banks before isolated labels, longest text first.
+    for bank in sorted(
+        rows.values(),
+        key=lambda row: (
+            -len(row),
+            -max(max(n.name_width, n.value_width) for n in row),
+            row[0].name,
+        ),
+    ):
+        bank.sort(key=lambda n: n.body)
+        for side, offset, align in options:
+            trial: list[Box] = []
+            lines: list[Annotation] = []
+            for caption in bank:
+                placement = caption.layout(side, offset, align)
+                if not placement:
+                    break
+                guard, content = placement
+                if any(_overlap(guard, other) for other in occupied + trial):
+                    break
+                trial.append(guard)
+                lines.extend(content)
+            else:
+                occupied.extend(trial)
+                guards.extend(trial)
+                notes.extend(lines)
+                break
+        else:
+            a, b, c, d = _bounds(n.body for n in bank)
+            raise Congestion(
+                f"no aligned caption space for {bank[0].name} within two symbol widths",
+                ((a + c) // 2, (b + d) // 2),
+            )
+    return guards, notes
 
 
 def place_notes(
@@ -256,6 +419,8 @@ def place_notes(
         name = inst.name
         body = boxes[name]
         groups[slots[name].group].append(body)
+        if profile.schema_version >= 5:
+            continue
         size = spec.height if spec and name in spec.instances else 3
         note = Annotation(role="instance", name=name, height=size, at=(0, 0), bounds=body)
         add(note, body)

@@ -112,7 +112,7 @@ TextWidths = Annotated[
 
 
 class Readability(VariableModel):
-    schema_version: Literal[1, 2, 3, 4] = 1
+    schema_version: Literal[1, 2, 3, 4, 5] = 1
     text_widths: TextWidths = Field(default_factory=dict, exclude_if=lambda v: not v)
     style: ReadableStyle = ReadableStyle()
     symbols: Annotated[tuple[SymbolFrame, ...], Field(min_length=1, max_length=128)]
@@ -134,7 +134,7 @@ class Readability(VariableModel):
     def measured_bounds(self) -> Self:
         from math import ceil, floor
 
-        if self.text_widths and self.schema_version != 4:
+        if self.text_widths and self.schema_version < 4:
             raise ValueError("measured text widths require adaptive placement")
         if self.passive_values and self.schema_version < 3:
             raise ValueError("passive value lanes require the compact typed display")
@@ -919,6 +919,17 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
         side_ports = [p for p in cell.ports if profile.port_sides[p.name] == side]
         for k, port in enumerate(side_ports, 1):
             a, b, c, d = extent
+            if profile.schema_version >= 5 and side in ("top", "bottom"):
+                # Keep the continuous supply track clear of the two-line caption.
+                tips = rail_sources[port.net, side]
+                if len({x for x, _ in tips}) > 1:
+                    spec = profile.overview_labels
+                    height = spec.height if spec and spec.instances else 3
+                    # The margin already provides two clearances plus the
+                    # line gap and attachment. Preserve one clearance at the rail.
+                    room = max(0, height + h - pad)
+                    b -= room
+                    d += room
             # Allocate enough independent ports even for high fan-out.
             if side in ("top", "bottom"):
                 at = (
@@ -1021,6 +1032,18 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 raise Congestion(f"no clear text anchor for {net}", end)
             if alternate_anchors:
                 break
+    if profile.schema_version >= 5:
+        from cadence_mcp_bridge.schematic_placement import place_captions
+
+        reserves, captions = place_captions(
+            cell,
+            profile,
+            instance_boxes,
+            slots,
+            obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends],
+        )
+        annotations.extend(captions)
+        obstacles.extend(reserves)
     segments, crossings, junctions = _route_leads(
         leads,
         obstacles + occupied_text,
@@ -1074,7 +1097,7 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
             and all(
                 n.height * overview.pixels_per_tick >= st.min_text_px
                 for n in annotations
-                if n.role != "dimensions"
+                if profile.schema_version >= 5 or n.role != "dimensions"
             )
         )
         details = block_views(profile, instance_boxes, annotations, fit)

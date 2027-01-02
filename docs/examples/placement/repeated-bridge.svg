@@ -3,7 +3,7 @@
 <rect width="1528" height="806" fill="#d9e3ec"/>
 <g transform="translate(0,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before</text>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v3</text>
 <text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 2.48×   ·   Device area 4.14%</text>
 <svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-56 -63.8628 180 175.726">
 <title>GsSenseArmQ1 · overview (host drawing preview)</title>
@@ -91,11 +91,11 @@
 </g>
 <g transform="translate(770,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After</text>
-<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.09×   ·   Device area 9.47%</text>
-<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-45 -35.7177 108 105.435">
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.09×   ·   Device area 8.81%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-45 -37.7177 108 105.435">
 <title>GsSenseArmQ1 · overview (host drawing preview)</title>
-<rect x="-45.0" y="-35.71767810026385" width="108.0" height="105.4353562005277" fill="white" />
+<rect x="-45.0" y="-37.71767810026385" width="108.0" height="105.4353562005277" fill="white" />
 <rect x="-13" y="-1" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
 <line x1="0" y1="0" x2="0.0" y2="0.8999999999999999" stroke="#125647" stroke-width="0.45" />
 <line x1="0.0" y1="0.8999999999999999" x2="1.1400000000000001" y2="1.2000000000000002" stroke="#125647" stroke-width="0.45" />
@@ -138,15 +138,21 @@
 <line x1="49" y1="10" x2="42" y2="10" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="19" x2="25" y2="22" stroke="#125647" stroke-width="0.45" />
 <line x1="11" y1="34" x2="11" y2="27" stroke="#125647" stroke-width="0.45" />
-<line x1="-20" y1="10" x2="-20" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="-20" y1="-3" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="10" x2="-20" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="-10" x2="-1" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="-1" y1="-3" x2="-1" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="-1" y1="-3" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="9" x2="11" y2="9" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="9" x2="11" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="-3" x2="25" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="9" x2="11" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="-10" x2="25" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="25" y1="-3" x2="25" y2="-10" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="10" x2="25" y2="9" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="10" x2="42" y2="10" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="27" x2="11" y2="22" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="22" x2="25" y2="22" stroke="#125647" stroke-width="0.45" />
+<line x1="8" y1="36" x2="8" y2="27" stroke="#125647" stroke-width="0.45" />
+<line x1="8" y1="36" x2="24" y2="36" stroke="#125647" stroke-width="0.45" />
+<line x1="8" y1="27" x2="11" y2="27" stroke="#125647" stroke-width="0.45" />
+<line x1="24" y1="36" x2="24" y2="22" stroke="#125647" stroke-width="0.45" />
+<line x1="24" y1="22" x2="25" y2="22" stroke="#125647" stroke-width="0.45" />
 <circle cx="25" cy="10" r="0.7" fill="#125647" />
 <text x="0" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="7" lengthAdjust="spacingAndGlyphs">excite</text>
 <text x="37" y="9" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">pick</text>
@@ -164,14 +170,14 @@
 <text x="-41" y="7" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">excite</text>
 <text x="52" y="7" font-size="3" font-family="sans-serif" fill="#18334d" textLength="7" lengthAdjust="spacingAndGlyphs">pick</text>
 <text x="14" y="40" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">return</text>
-<text x="-13" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RFEED</text>
-<text x="-13" y="-4" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=2 kohm</text>
-<text x="26" y="-2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">RTAP</text>
-<text x="12" y="10" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">R=1 kohm</text>
-<text x="12" y="26" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">RRET</text>
-<text x="24" y="28" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=2 kohm</text>
-<text x="13" y="-4" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Divider</text>
-<text x="19" y="31" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Return</text>
+<text x="-13" y="-6" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RFEED</text>
+<text x="-13" y="-3" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=2 kohm</text>
+<text x="14" y="-6" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">RTAP</text>
+<text x="13" y="-3" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">R=1 kohm</text>
+<text x="14" y="25" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">RRET</text>
+<text x="12" y="28" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=2 kohm</text>
+<text x="27" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Divider</text>
+<text x="12" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Return</text>
 </svg>
 </g>
 </svg>

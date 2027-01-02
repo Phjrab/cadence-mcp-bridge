@@ -3,7 +3,7 @@
 <rect width="1528" height="806" fill="#d9e3ec"/>
 <g transform="translate(0,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before</text>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v3</text>
 <text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 3.00×   ·   Device area 5.28%</text>
 <svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-59 -117.972 255 248.945">
 <title>GsMatchedMirrorA1 · overview (host drawing preview)</title>
@@ -123,11 +123,11 @@
 </g>
 <g transform="translate(770,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After</text>
-<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.25×   ·   Device area 9.45%</text>
-<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-45 -62.3734 137 133.747">
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.40×   ·   Device area 8.88%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-45 -62.8021 143 139.604">
 <title>GsMatchedMirrorA1 · overview (host drawing preview)</title>
-<rect x="-45.0" y="-62.37335092348286" width="137.0" height="133.74670184696572" fill="white" />
+<rect x="-45.0" y="-62.80211081794195" width="143.0" height="139.6042216358839" fill="white" />
 <rect x="-7" y="-5" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
 <line x1="4" y1="-3" x2="2.0" y2="-3" stroke="#125647" stroke-width="0.45" />
 <line x1="4" y1="3" x2="2.0" y2="3" stroke="#125647" stroke-width="0.45" />
@@ -135,104 +135,113 @@
 <line x1="2.0" y1="-3" x2="2.0" y2="3" stroke="#125647" stroke-width="0.45" />
 <line x1="1.0" y1="-2.4000000000000004" x2="1.0" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="0" x2="1.0" y2="0" stroke="#125647" stroke-width="0.45" />
-<rect x="18" y="-5" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
-<line x1="29" y1="-3" x2="27.0" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="3" x2="27.0" y2="3" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="0" x2="27.0" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="27.0" y1="-3" x2="27.0" y2="3" stroke="#125647" stroke-width="0.45" />
-<line x1="26.0" y1="-2.4000000000000004" x2="26.0" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
-<line x1="25" y1="0" x2="26.0" y2="0" stroke="#125647" stroke-width="0.45" />
-<rect x="43" y="-5" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
-<line x1="54" y1="-3" x2="52.0" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="3" x2="52.0" y2="3" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="0" x2="52.0" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="52.0" y1="-3" x2="52.0" y2="3" stroke="#125647" stroke-width="0.45" />
-<line x1="51.0" y1="-2.4000000000000004" x2="51.0" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
-<line x1="50" y1="0" x2="51.0" y2="0" stroke="#125647" stroke-width="0.45" />
+<rect x="21" y="-5" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="32" y1="-3" x2="30.0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="3" x2="30.0" y2="3" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="0" x2="30.0" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="30.0" y1="-3" x2="30.0" y2="3" stroke="#125647" stroke-width="0.45" />
+<line x1="29.0" y1="-2.4000000000000004" x2="29.0" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="28" y1="0" x2="29.0" y2="0" stroke="#125647" stroke-width="0.45" />
+<rect x="49" y="-5" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="60" y1="-3" x2="58.0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="3" x2="58.0" y2="3" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="0" x2="58.0" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="58.0" y1="-3" x2="58.0" y2="3" stroke="#125647" stroke-width="0.45" />
+<line x1="57.0" y1="-2.4000000000000004" x2="57.0" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="56" y1="0" x2="57.0" y2="0" stroke="#125647" stroke-width="0.45" />
 <line x1="4" y1="3" x2="4" y2="8" stroke="#125647" stroke-width="0.45" />
 <line x1="4" y1="0" x2="15" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="3" x2="29" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="0" x2="40" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="3" x2="54" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="0" x2="65" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="28" y1="20" x2="28" y2="13" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="3" x2="32" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="0" x2="43" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="3" x2="60" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="0" x2="71" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="31" y1="23" x2="31" y2="16" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="0" x2="-9" y2="0" stroke="#125647" stroke-width="0.45" />
 <line x1="4" y1="-3" x2="4" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="25" y1="0" x2="16" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="50" y1="0" x2="41" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="28" y1="0" x2="19" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="56" y1="0" x2="47" y2="0" stroke="#125647" stroke-width="0.45" />
 <line x1="-21" y1="1" x2="-14" y2="1" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="-3" x2="29" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="77" y1="7" x2="70" y2="7" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="-3" x2="54" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="77" y1="-5" x2="70" y2="-5" stroke="#125647" stroke-width="0.45" />
-<line x1="3" y1="13" x2="3" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="3" y1="13" x2="15" y2="13" stroke="#125647" stroke-width="0.45" />
-<line x1="3" y1="8" x2="4" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="15" y1="13" x2="15" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="15" y1="13" x2="28" y2="13" stroke="#125647" stroke-width="0.45" />
-<line x1="28" y1="13" x2="29" y2="13" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="13" x2="29" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="13" x2="40" y2="13" stroke="#125647" stroke-width="0.45" />
-<line x1="40" y1="13" x2="40" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="40" y1="13" x2="54" y2="13" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="13" x2="54" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="8" x2="65" y2="8" stroke="#125647" stroke-width="0.45" />
-<line x1="65" y1="8" x2="65" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="-3" x2="32" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="83" y1="7" x2="76" y2="7" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="-3" x2="60" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="83" y1="-5" x2="76" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="16" x2="4" y2="15" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="16" x2="31" y2="16" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="15" x2="9" y2="15" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="8" x2="9" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="9" y1="15" x2="9" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="15" y1="0" x2="18" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="18" y1="0" x2="18" y2="-11" stroke="#125647" stroke-width="0.45" />
+<line x1="18" y1="-11" x2="43" y2="-11" stroke="#125647" stroke-width="0.45" />
+<line x1="31" y1="16" x2="32" y2="16" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="16" x2="32" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="16" x2="60" y2="16" stroke="#125647" stroke-width="0.45" />
+<line x1="43" y1="0" x2="43" y2="-11" stroke="#125647" stroke-width="0.45" />
+<line x1="43" y1="-11" x2="72" y2="-11" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="16" x2="60" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="8" x2="72" y2="8" stroke="#125647" stroke-width="0.45" />
+<line x1="71" y1="0" x2="72" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="72" y1="8" x2="72" y2="0" stroke="#125647" stroke-width="0.45" />
+<line x1="72" y1="0" x2="72" y2="-11" stroke="#125647" stroke-width="0.45" />
 <line x1="-14" y1="1" x2="-14" y2="0" stroke="#125647" stroke-width="0.45" />
 <line x1="-14" y1="0" x2="-9" y2="0" stroke="#125647" stroke-width="0.45" />
 <line x1="-9" y1="0" x2="-9" y2="-7" stroke="#125647" stroke-width="0.45" />
 <line x1="-9" y1="-7" x2="4" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="4" y1="-7" x2="16" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="16" y1="0" x2="16" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="16" y1="-7" x2="17" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="17" y1="-7" x2="17" y2="-11" stroke="#125647" stroke-width="0.45" />
-<line x1="17" y1="-11" x2="41" y2="-11" stroke="#125647" stroke-width="0.45" />
-<line x1="41" y1="0" x2="41" y2="-11" stroke="#125647" stroke-width="0.45" />
-<line x1="29" y1="-7" x2="34" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="34" y1="-7" x2="34" y2="-12" stroke="#125647" stroke-width="0.45" />
-<line x1="34" y1="-12" x2="88" y2="-12" stroke="#125647" stroke-width="0.45" />
-<line x1="70" y1="7" x2="70" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="70" y1="-3" x2="88" y2="-3" stroke="#125647" stroke-width="0.45" />
-<line x1="88" y1="-3" x2="88" y2="-12" stroke="#125647" stroke-width="0.45" />
-<line x1="54" y1="-7" x2="70" y2="-7" stroke="#125647" stroke-width="0.45" />
-<line x1="70" y1="-5" x2="70" y2="-7" stroke="#125647" stroke-width="0.45" />
-<path d="M34 -12 Q35.25 -11 34 -10" stroke="#125647" fill="white" stroke-width="0.5" />
+<line x1="4" y1="-7" x2="17" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="17" y1="-7" x2="17" y2="-13" stroke="#125647" stroke-width="0.45" />
+<line x1="17" y1="-7" x2="19" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="17" y1="-13" x2="47" y2="-13" stroke="#125647" stroke-width="0.45" />
+<line x1="19" y1="0" x2="19" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="47" y1="0" x2="47" y2="-13" stroke="#125647" stroke-width="0.45" />
+<line x1="32" y1="-7" x2="37" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="37" y1="-7" x2="37" y2="-12" stroke="#125647" stroke-width="0.45" />
+<line x1="37" y1="-12" x2="94" y2="-12" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="7" x2="76" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="-3" x2="94" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="94" y1="-3" x2="94" y2="-12" stroke="#125647" stroke-width="0.45" />
+<line x1="60" y1="-7" x2="76" y2="-7" stroke="#125647" stroke-width="0.45" />
+<line x1="76" y1="-5" x2="76" y2="-7" stroke="#125647" stroke-width="0.45" />
+<path d="M18 -8 Q19.25 -7 18 -6" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M37 -12 Q38.25 -11 37 -10" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M47 -12 Q48.25 -11 47 -10" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M47 -13 Q48.25 -12 47 -11" stroke="#125647" fill="white" stroke-width="0.5" />
+<path d="M72 -8 Q73.25 -7 72 -6" stroke="#125647" fill="white" stroke-width="0.5" />
 <circle cx="-9" cy="0" r="0.7" fill="#125647" />
 <circle cx="4" cy="-7" r="0.7" fill="#125647" />
-<circle cx="15" cy="13" r="0.7" fill="#125647" />
-<circle cx="16" cy="-7" r="0.7" fill="#125647" />
-<circle cx="28" cy="13" r="0.7" fill="#125647" />
-<circle cx="29" cy="13" r="0.7" fill="#125647" />
-<circle cx="40" cy="13" r="0.7" fill="#125647" />
-<circle cx="54" cy="8" r="0.7" fill="#125647" />
-<text x="54" y="-8" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">high</text>
-<text x="29" y="-8" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">low</text>
+<circle cx="17" cy="-7" r="0.7" fill="#125647" />
+<circle cx="31" cy="16" r="0.7" fill="#125647" />
+<circle cx="32" cy="16" r="0.7" fill="#125647" />
+<circle cx="43" cy="-11" r="0.7" fill="#125647" />
+<circle cx="60" cy="8" r="0.7" fill="#125647" />
+<circle cx="72" cy="0" r="0.7" fill="#125647" />
+<text x="60" y="-8" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">high</text>
+<text x="32" y="-8" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">low</text>
 <text x="4" y="-8" font-size="2" font-family="sans-serif" fill="#273444" textLength="12" lengthAdjust="spacingAndGlyphs">reference</text>
 <text x="4" y="11" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vss</text>
 <circle cx="-21" cy="1" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>reference</title>
 </circle>
-<circle cx="77" cy="7" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<circle cx="83" cy="7" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>low</title>
 </circle>
-<circle cx="77" cy="-5" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<circle cx="83" cy="-5" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>high</title>
 </circle>
-<circle cx="28" cy="20" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<circle cx="31" cy="23" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>vss</title>
 </circle>
 <text x="-41" y="-2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="17" lengthAdjust="spacingAndGlyphs">reference</text>
-<text x="80" y="4" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">low</text>
-<text x="80" y="-8" font-size="3" font-family="sans-serif" fill="#18334d" textLength="7" lengthAdjust="spacingAndGlyphs">high</text>
-<text x="31" y="26" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
-<text x="-9" y="10" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">MREF</text>
-<text x="-10" y="-8" font-size="1" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
-<text x="22" y="-12" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MLOW</text>
-<text x="22" y="-16" font-size="1" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
-<text x="55" y="12" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MHIGH</text>
-<text x="55" y="14" font-size="1" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
-<text x="42" y="-6" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Branches</text>
-<text x="-11" y="-10" font-size="2" font-family="sans-serif" fill="#945023" textLength="12" lengthAdjust="spacingAndGlyphs">Reference</text>
+<text x="86" y="4" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">low</text>
+<text x="86" y="-8" font-size="3" font-family="sans-serif" fill="#18334d" textLength="7" lengthAdjust="spacingAndGlyphs">high</text>
+<text x="34" y="29" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
+<text x="-7" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">MREF</text>
+<text x="-18" y="14" font-size="2" font-family="sans-serif" fill="#18334d" textLength="21" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="20" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MLOW</text>
+<text x="10" y="14" font-size="2" font-family="sans-serif" fill="#18334d" textLength="21" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="48" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MHIGH</text>
+<text x="38" y="14" font-size="2" font-family="sans-serif" fill="#18334d" textLength="21" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="58" y="-13" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Branches</text>
+<text x="-11" y="-8" font-size="2" font-family="sans-serif" fill="#945023" textLength="12" lengthAdjust="spacingAndGlyphs">Reference</text>
 </svg>
 </g>
 </svg>

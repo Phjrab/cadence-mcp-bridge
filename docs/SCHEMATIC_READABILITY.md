@@ -23,7 +23,7 @@ The profile groups instances by stage and assigns relative rows and columns. Ori
 Geometry remains the default. Select `--preview-style documentation` to redraw
 one sheet for a report. This host command reads the definition and profile and
 writes only to a fresh preview directory. It needs no session, simulation or
-netlist. The same option accepts v4 slots and earlier profiles.
+netlist. The same option accepts v5 slots and earlier profiles.
 
 ```powershell
 python -m cadence_mcp_bridge.schematic_readability docs/examples/research/inverter.synthetic.json docs/examples/research/inverter-readability.synthetic.json --cell Dut --preview-style documentation --preview-dir inverter-doc

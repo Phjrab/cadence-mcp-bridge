@@ -13,6 +13,11 @@ the build to its CI run. Repeat affected checks after any code change.
   observed ratio was 1.46. An intentionally oversized clearance returned
   an explanation. Mirroring, overlap checks, connectivity and the synthetic
   netlist comparison passed.
+* [Grouped labels](../../examples/placement/labels/README.md) use the same
+  height for W/L and passive values. Compared with the previous candidate,
+  the common-source W/L increased from 6.8 to 13.7 pixels. The mirror's
+  three captions align below the devices at 1.40 symbol widths of pitch.
+  The v4 definition, drawing and native program digests remain pinned.
 * Historical definitions, drawing data, native instructions and 55 geometry
   SVGs matched the pre-placement build. The documentation integration also
   preserved all 55 v4 geometry previews and the corresponding native plans.

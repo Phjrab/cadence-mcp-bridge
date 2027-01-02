@@ -82,7 +82,7 @@ def preview_svg(
     from cadence_mcp_bridge.schematic_placement import dimensions
     from cadence_mcp_bridge.schematic_placement import width as advance
 
-    adaptive = profile.schema_version == 4 or comparison
+    adaptive = profile.schema_version >= 4 or comparison
     width, height = profile.style.viewport_px
     scale = view.pixels_per_tick
     w, h = width / scale, height / scale

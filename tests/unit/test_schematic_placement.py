@@ -37,12 +37,13 @@ from cadence_mcp_bridge.variable_contracts import canonical_digest
         "track-hold-r2",
     ],
 )
-def test_adaptive_placement_keeps_public_electrical_graph(example):
+@pytest.mark.parametrize("version", [4, 5])
+def test_adaptive_placement_keeps_public_electrical_graph(example, version):
     for cell in cells(example):
         before = cell.model_dump_json()
         old = cell.readability
         previous = plan_readable(cell, old)
-        profile = old.model_copy(update={"schema_version": 4})
+        profile = old.model_copy(update={"schema_version": version})
         sheet = prepare_sheet(cell, profile)
         current = sheet.drawing
         assert previous.semantic_sha256 == current.semantic_sha256
@@ -105,13 +106,16 @@ def test_real_notes_and_measured_advance_do_not_claim_a_fixed_mos_lane():
         )
 
 
-def test_same_synthetic_spectre_input_still_matches():
+@pytest.mark.parametrize("version", [4, 5])
+def test_same_synthetic_spectre_input_still_matches(version):
     example = case()
     original = example.definition
     fresh = []
     for c in original.circuits:
         fresh.append(
-            prepare_readable_circuit(c, c.readability.model_copy(update={"schema_version": 4}))
+            prepare_readable_circuit(
+                c, c.readability.model_copy(update={"schema_version": version})
+            )
         )
     definition = original.model_copy(update={"circuits": tuple(fresh)})
     result = verify_generic_netlist(
@@ -141,7 +145,7 @@ def test_empty_gap_uses_minimum_and_active_tracks_are_counted():
     )
     fresh = plan_new_sheets(raw, tuple(catalog.values()))
     body, bench = fresh.circuits
-    assert body.readability.schema_version == 4
+    assert body.readability.schema_version == 5
     gaps = plan_readable(bench, bench.readability).column_spacing
     assert any(g.tracks > 0 for g in gaps)
     empty = [g for g in gaps if not g.tracks]
@@ -188,3 +192,137 @@ def test_dense_auto_stage_has_whole_and_larger_block_images():
     assert all(view.pixels_per_tick > report.overview.pixels_per_tick for view in report.blocks)
     for raw in report.svg.values():
         assert ET.fromstring(raw).attrib["width"] == "300"
+
+
+def test_v4_caption_positions_and_native_commands_stay_pinned():
+    # The last build before grouping, e21a373, used independent notes.
+    cell = cells("current-mirror")[0]
+    sheet = prepare_sheet(cell, cell.readability.model_copy(update={"schema_version": 4}))
+    assert canonical_digest(sheet.cell) == (
+        "b5662bd7e48ea31ecfcf9d4c1d6abf8064cb65cf1d17fcfc1a5ce58d2ddd9921"
+    )
+    assert canonical_digest(sheet.drawing) == (
+        "bfe6b614c26075e2fd537684599f7c6ebd584995697c6bcb2333b595d034f80d"
+    )
+    assert hashlib.sha256(json.dumps(render_routes(sheet.cell)).encode()).hexdigest() == (
+        "37dc406faa38c15affebcb979b64b4285a8329d4ee06ec715114b90c518437fc"
+    )
+
+
+def test_grouped_values_share_size_and_remain_with_the_owner():
+    cell = cells("common-source")[0]
+    p = cell.readability.model_copy(update={"schema_version": 5})
+    sheet = prepare_sheet(cell, p)
+    drawing = sheet.drawing
+    notes = {(n.name, n.role): n for n in drawing.annotations}
+    pairs = (("MAMP", "dimensions"), ("RLOAD", "value"), ("CLOAD", "value"))
+    native = native_geometry(sheet)["notes"]
+    for key in pairs:
+        value, name = notes[key], notes[key[0], "instance"]
+        assert value.height == p.style.text_height == 2
+        assert value.bounds[3] + 1 == name.bounds[1]
+        assert max(value.bounds[0], name.bounds[0]) < min(value.bounds[2], name.bounds[2])
+        assert any(
+            role == value.native_role
+            and literal == value.text
+            and height == float(p.style.grid) * p.style.text_height
+            for role, literal, _, height in native
+        )
+    value = notes[pairs[0]]
+    changed = p.model_copy(update={"text_widths": {f"2:{value.text}": 23}})
+    measured = plan_readable(cell, changed)
+    literal = next(n for n in measured.annotations if n.role == "dimensions")
+    assert literal.bounds[2] - literal.bounds[0] == 23
+    assert all(g.ratio <= 2 for g in measured.column_spacing)
+
+
+@pytest.mark.parametrize(
+    "case_name, names",
+    [
+        ("current-mirror", ("MREF", "MLOW", "MHIGH")),
+        ("repeated-bridge", ("RFEED", "RTAP")),
+    ],
+)
+def test_same_kind_row_uses_one_name_baseline_and_anchor(case_name, names):
+    cell = cells(case_name)[0]
+    profile = cell.readability.model_copy(update={"schema_version": 5})
+    d = plan_readable(cell, profile)
+    peers = [n for n in d.annotations if n.role == "instance" and n.name in names]
+    assert len(peers) == len(names)
+    assert len({n.at[1] for n in peers}) == 1
+    assert any(
+        len({anchor(n.bounds) - d.origins[n.name][0] for n in peers}) == 1
+        for anchor in (lambda b: b[0], lambda b: b[2], lambda b: (b[0] + b[2]) // 2)
+    )
+    assert max(g.ratio for g in d.column_spacing) <= 2
+    if case_name == "current-mirror":
+        assert d.origins["MREF"][0] + d.origins["MHIGH"][0] == 2 * d.origins["MLOW"][0]
+
+
+def test_reject_a_wire_between_caption_and_body_and_misaligned_peers():
+    from cadence_mcp_bridge.schematic_readability import Segment
+
+    cell = cells("current-mirror")[0]
+    profile = cell.readability.model_copy(update={"schema_version": 5})
+    d = plan_readable(cell, profile)
+    n = next(n for n in d.annotations if n.name == "MLOW" and n.role == "instance")
+    a, b, c, top = n.bounds
+    assert top < d.origins["MLOW"][1]
+    wire = Segment(net=cell.nets[0], start=(a, top + 1), stop=(c, top + 1))
+    with pytest.raises(ValueError, match="obstruction in device caption"):
+        check_drawing(cell, profile, d.model_copy(update={"segments": (*d.segments, wire)}))
+    moved = n.model_copy(update={"at": (a - 1, b), "bounds": (a - 1, b, c - 1, top)})
+    with pytest.raises(ValueError, match="inconsistent device name positions"):
+        check_drawing(
+            cell,
+            profile,
+            d.model_copy(
+                update={"annotations": tuple(moved if x is n else x for x in d.annotations)}
+            ),
+        )
+
+
+def test_unplaceable_row_reports_limit_without_shrinking_or_detaching():
+    cell = cells("current-mirror")[0]
+    text = next(
+        n.text
+        for n in plan_readable(
+            cell, cell.readability.model_copy(update={"schema_version": 4})
+        ).annotations
+        if n.role == "dimensions"
+    )
+    profile = cell.readability.model_copy(
+        update={"schema_version": 5, "text_widths": {f"2:{text}": 60}}
+    )
+    with pytest.raises(ValueError, match="within two symbol widths"):
+        plan_readable(cell, profile)
+
+
+def test_grouped_five_branch_bank_gets_full_size_block_captions():
+    cell = cells("current-mirror")[0]
+    instances = (
+        *cell.instances,
+        *(cell.instances[-1].model_copy(update={"name": f"MORE{k}"}) for k in range(2)),
+    )
+    profile = cell.readability.model_copy(
+        update={
+            "schema_version": 5,
+            "slots": tuple(
+                StageSlot(instance=i.name, group="Stage", column=k, row=0)
+                for k, i in enumerate(instances)
+            ),
+            "style": ReadableStyle(viewport_px=(300, 240), clearance=2),
+        }
+    )
+    fresh = prepare_readable_circuit(cell.model_copy(update={"instances": instances}), profile)
+    report = placement_previews((fresh,))[cell.name]
+    assert not report.screen_fit and len(report.blocks) > 1
+    assert all(v.pixels_per_tick > report.overview.pixels_per_tick for v in report.blocks)
+    assert max(g.ratio for g in report.column_spacing) <= 2
+    for svg in report.svg.values():
+        lines = [
+            e
+            for e in ET.fromstring(svg).iter("{http://www.w3.org/2000/svg}text")
+            if (e.text or "").startswith("W/L ")
+        ]
+        assert lines and all(e.get("font-size") == str(profile.style.text_height) for e in lines)

@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" viewBox="0 0 1528 806" font-family="Arial, sans-serif">
+<title>common-source-r2 · Equal 758 × 740 px viewports</title>
+<rect width="1528" height="806" fill="#d9e3ec"/>
+<g transform="translate(0,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v4</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.38×   ·   Device area 7.26%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-42 -42.6821 111 108.364">
+<title>GsCommonSourceA2 · overview (host drawing preview)</title>
+<rect x="-42.0" y="-42.6820580474934" width="111.0" height="108.3641160949868" fill="white" />
+<rect x="-7" y="12" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="4" y1="14" x2="2.0" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="20" x2="2.0" y2="20" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="17" x2="2.0" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="2.0" y1="14" x2="2.0" y2="20" stroke="#125647" stroke-width="0.45" />
+<line x1="1.0" y1="14.6" x2="1.0" y2="19.4" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="17" x2="1.0" y2="17" stroke="#125647" stroke-width="0.45" />
+<rect x="-13" y="-1" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="0" y1="0" x2="0.0" y2="0.8999999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="0.0" y1="0.8999999999999999" x2="1.1400000000000001" y2="1.2000000000000002" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="1.2000000000000002" x2="-1.1400000000000001" y2="1.8000000000000003" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="1.8000000000000003" x2="1.1400000000000001" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="2.4000000000000004" x2="-1.1400000000000001" y2="3.0" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="3.0" x2="1.1400000000000001" y2="3.6000000000000005" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="3.6000000000000005" x2="-1.1400000000000001" y2="4.199999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="4.199999999999999" x2="1.1400000000000001" y2="4.800000000000001" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="4.800000000000001" x2="0.0" y2="5.1" stroke="#125647" stroke-width="0.45" />
+<line x1="0.0" y1="5.1" x2="0" y2="6" stroke="#125647" stroke-width="0.45" />
+<rect x="16" y="16" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="29" y1="17" x2="29.0" y2="19.52" stroke="#125647" stroke-width="0.45" />
+<line x1="29.0" y1="20.48" x2="29" y2="23" stroke="#125647" stroke-width="0.45" />
+<line x1="26.84" y1="19.52" x2="31.16" y2="19.52" stroke="#125647" stroke-width="0.45" />
+<line x1="26.84" y1="20.48" x2="31.16" y2="20.48" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="20" x2="4" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="17" x2="15" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="23" x2="29" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="38" x2="13" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="17" x2="-9" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="-27" y1="12" x2="-20" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="14" x2="4" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="6" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="17" x2="29" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="53" y1="12" x2="46" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="0" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="-15" x2="13" y2="-8" stroke="#125647" stroke-width="0.45" />
+<line x1="3" y1="31" x2="3" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="3" y1="31" x2="13" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="3" y1="25" x2="4" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="31" x2="15" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="15" y1="31" x2="15" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="15" y1="31" x2="29" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="31" x2="29" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="17" x2="-20" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="17" x2="-9" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="10" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="10" x2="4" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="10" x2="14" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="14" y1="14" x2="14" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="14" y1="14" x2="29" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="14" x2="46" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="14" x2="46" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="-3" x2="13" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="-3" x2="13" y2="-8" stroke="#125647" stroke-width="0.45" />
+<circle cx="4" cy="10" r="0.7" fill="#125647" />
+<circle cx="13" cy="31" r="0.7" fill="#125647" />
+<circle cx="15" cy="31" r="0.7" fill="#125647" />
+<circle cx="29" cy="14" r="0.7" fill="#125647" />
+<text x="29" y="13" font-size="2" font-family="sans-serif" fill="#273444" textLength="6" lengthAdjust="spacingAndGlyphs">drain</text>
+<text x="-14" y="16" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gate</text>
+<text x="0" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="4" y="28" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vss</text>
+<circle cx="13" cy="-15" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>vdd</title>
+</circle>
+<circle cx="-27" cy="12" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>gate</title>
+</circle>
+<circle cx="53" cy="12" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drain</title>
+</circle>
+<circle cx="13" cy="38" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>vss</title>
+</circle>
+<text x="16" y="-18" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="-38" y="9" font-size="3" font-family="sans-serif" fill="#18334d" textLength="8" lengthAdjust="spacingAndGlyphs">gate</text>
+<text x="56" y="9" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">drain</text>
+<text x="16" y="44" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
+<text x="12" y="2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RLOAD</text>
+<text x="12" y="6" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
+<text x="-10" y="27" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MAMP</text>
+<text x="2" y="9" font-size="1" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="16" y="28" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">CLOAD</text>
+<text x="16" y="13" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">C=100 fF</text>
+<text x="-7" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="5" lengthAdjust="spacingAndGlyphs">Gain</text>
+<text x="-13" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Load</text>
+</svg>
+</g>
+<g transform="translate(770,0)">
+<rect width="758" height="66" fill="#102f47"/>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.38×   ·   Device area 6.97%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-42 -41.1821 111 108.364">
+<title>GsCommonSourceA2 · overview (host drawing preview)</title>
+<rect x="-42.0" y="-41.1820580474934" width="111.0" height="108.3641160949868" fill="white" />
+<rect x="-7" y="12" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="4" y1="14" x2="2.0" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="20" x2="2.0" y2="20" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="17" x2="2.0" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="2.0" y1="14" x2="2.0" y2="20" stroke="#125647" stroke-width="0.45" />
+<line x1="1.0" y1="14.6" x2="1.0" y2="19.4" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="17" x2="1.0" y2="17" stroke="#125647" stroke-width="0.45" />
+<rect x="-13" y="-1" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="0" y1="0" x2="0.0" y2="0.8999999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="0.0" y1="0.8999999999999999" x2="1.1400000000000001" y2="1.2000000000000002" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="1.2000000000000002" x2="-1.1400000000000001" y2="1.8000000000000003" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="1.8000000000000003" x2="1.1400000000000001" y2="2.4000000000000004" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="2.4000000000000004" x2="-1.1400000000000001" y2="3.0" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="3.0" x2="1.1400000000000001" y2="3.6000000000000005" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="3.6000000000000005" x2="-1.1400000000000001" y2="4.199999999999999" stroke="#125647" stroke-width="0.45" />
+<line x1="-1.1400000000000001" y1="4.199999999999999" x2="1.1400000000000001" y2="4.800000000000001" stroke="#125647" stroke-width="0.45" />
+<line x1="1.1400000000000001" y1="4.800000000000001" x2="0.0" y2="5.1" stroke="#125647" stroke-width="0.45" />
+<line x1="0.0" y1="5.1" x2="0" y2="6" stroke="#125647" stroke-width="0.45" />
+<rect x="16" y="16" width="23" height="8" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
+<line x1="29" y1="17" x2="29.0" y2="19.52" stroke="#125647" stroke-width="0.45" />
+<line x1="29.0" y1="20.48" x2="29" y2="23" stroke="#125647" stroke-width="0.45" />
+<line x1="26.84" y1="19.52" x2="31.16" y2="19.52" stroke="#125647" stroke-width="0.45" />
+<line x1="26.84" y1="20.48" x2="31.16" y2="20.48" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="20" x2="4" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="17" x2="15" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="23" x2="29" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="41" x2="13" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="17" x2="-9" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="-27" y1="12" x2="-20" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="14" x2="4" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="6" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="17" x2="29" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="53" y1="12" x2="46" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="0" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="-15" x2="13" y2="-8" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="34" x2="4" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="34" x2="13" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="33" x2="9" y2="33" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="25" x2="9" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="9" y1="33" x2="9" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="34" x2="15" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="15" y1="34" x2="15" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="15" y1="34" x2="29" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="34" x2="29" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="17" x2="-20" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="-20" y1="17" x2="-9" y2="17" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="10" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="10" x2="4" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="4" y1="10" x2="11" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="10" x2="11" y2="7" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="7" x2="28" y2="7" stroke="#125647" stroke-width="0.45" />
+<line x1="28" y1="14" x2="28" y2="7" stroke="#125647" stroke-width="0.45" />
+<line x1="28" y1="14" x2="29" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="29" y1="14" x2="46" y2="14" stroke="#125647" stroke-width="0.45" />
+<line x1="46" y1="14" x2="46" y2="12" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="-3" x2="13" y2="-3" stroke="#125647" stroke-width="0.45" />
+<line x1="13" y1="-3" x2="13" y2="-8" stroke="#125647" stroke-width="0.45" />
+<circle cx="4" cy="10" r="0.7" fill="#125647" />
+<circle cx="13" cy="34" r="0.7" fill="#125647" />
+<circle cx="15" cy="34" r="0.7" fill="#125647" />
+<circle cx="29" cy="14" r="0.7" fill="#125647" />
+<text x="29" y="13" font-size="2" font-family="sans-serif" fill="#273444" textLength="6" lengthAdjust="spacingAndGlyphs">drain</text>
+<text x="-14" y="16" font-size="2" font-family="sans-serif" fill="#273444" textLength="5" lengthAdjust="spacingAndGlyphs">gate</text>
+<text x="0" y="-4" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="4" y="28" font-size="2" font-family="sans-serif" fill="#273444" textLength="4" lengthAdjust="spacingAndGlyphs">vss</text>
+<circle cx="13" cy="-15" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>vdd</title>
+</circle>
+<circle cx="-27" cy="12" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>gate</title>
+</circle>
+<circle cx="53" cy="12" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>drain</title>
+</circle>
+<circle cx="13" cy="41" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<title>vss</title>
+</circle>
+<text x="16" y="-18" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vdd</text>
+<text x="-38" y="9" font-size="3" font-family="sans-serif" fill="#18334d" textLength="8" lengthAdjust="spacingAndGlyphs">gate</text>
+<text x="56" y="9" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">drain</text>
+<text x="16" y="47" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
+<text x="-8" y="28" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MAMP</text>
+<text x="-18" y="31" font-size="2" font-family="sans-serif" fill="#18334d" textLength="21" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="16" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">CLOAD</text>
+<text x="17" y="14" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">C=100 fF</text>
+<text x="-13" y="-6" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RLOAD</text>
+<text x="-13" y="-3" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
+<text x="-7" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="5" lengthAdjust="spacingAndGlyphs">Gain</text>
+<text x="33" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Load</text>
+</svg>
+</g>
+</svg>

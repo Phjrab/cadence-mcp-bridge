@@ -207,7 +207,7 @@ async def test_research_mos_block_mcp_plans_and_checks_pinned_projections(config
     routed = await server.call_tool(name, {"request": {**requested, "measured_symbols": measured}})
     assert routed.structured_content["wiring_mode"] == "routed"
     routed_cell = routed.structured_content["plan"]["circuits"][0]
-    assert routed_cell["readability"]["schema_version"] == 4
+    assert routed_cell["readability"]["schema_version"] == 5
     assert routed_cell["readability"]["slots"]
     assert "overview" in routed.structured_content["placement"][routed_cell["name"]]
     requested["wiring_mode"] = "label_only"

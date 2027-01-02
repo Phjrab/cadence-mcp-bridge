@@ -8,6 +8,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from cadence_mcp_bridge.research_circuit import Circuit
+from cadence_mcp_bridge.schematic_placement import caption_guard
 from cadence_mcp_bridge.schematic_readability import (
     Drawing,
     Readability,
@@ -85,21 +86,26 @@ def panel(cell: Circuit, profile: Readability, drawing: Drawing, x: int, title: 
     )
 
 
-def main() -> None:
-    DESTINATION.mkdir(exist_ok=True)
+def compare(previous_version: int, destination: Path) -> None:
+    destination.mkdir(exist_ok=True)
     table = [
         "| Public sheet | Max pitch | MOS frame (px) | D–S (px) | R frame (px) | C frame (px) | "
         "Drawing | Canvas |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     gallery = []
+    heights = [
+        "| Sheet | W/L height (px) | Name and W/L location |",
+        "| --- | ---: | --- |",
+    ]
     for case in CASES:
         path = EXAMPLES / "generic-schematic" / f"{case}.json"
         for index, raw in enumerate(json.loads(path.read_bytes())["definition"]["circuits"]):
             cell = Circuit.model_validate_json(json.dumps(raw))
             old = cell.readability
             assert old and old.schema_version == 3 and old.style.viewport_px == (758, 740)
-            new = old.model_copy(update={"schema_version": 4})
+            old = old.model_copy(update={"schema_version": previous_version})
+            new = old.model_copy(update={"schema_version": 5})
             before, after = (plan_readable(cell, p) for p in (old, new))
             assert before.semantic_sha256 == after.semantic_sha256
             first, second = measure(cell, old, before), measure(cell, new, after)
@@ -108,6 +114,28 @@ def main() -> None:
             )
             if not first["drawing"]:
                 continue
+            heights_px = []
+            locations = set()
+            for source in (before, after):
+                dimensions = [n for n in source.annotations if n.role == "dimensions"]
+                if dimensions:
+                    heights_px.append(
+                        min(n.height for n in dimensions) * source.overview.pixels_per_tick
+                    )
+            notes = {(n.name, n.role): n for n in after.annotations}
+            frames = {f.master: f for f in new.symbols}
+            slots = {slot.instance: slot for slot in new.slots}
+            for inst in cell.instances:
+                note = notes.get((inst.name, "dimensions"))
+                if not note:
+                    continue
+                assert note.height == new.style.text_height
+                x, y = after.origins[inst.name]
+                frame = frames[_master(inst, slots[inst.name])]
+                a, b, c, d = display_frame(frame, inst.name in new.mirrored_y).bbox
+                block = _bounds([notes[inst.name, "instance"].bounds, note.bounds])
+                side, _ = caption_guard((x + a, y + b, x + c, y + d), block)
+                locations.add(side)
             title = case + (" / array" if index else "")
             slug = case + ("-array" if index else "")
 
@@ -132,16 +160,21 @@ def main() -> None:
                 )
                 + " |"
             )
+            if heights_px:
+                sizes = " → ".join(f"{px:.1f}" for px in heights_px)
+                heights.append(
+                    f"| [{title}]({slug}.svg) | {sizes} | {', '.join(sorted(locations))} |"
+                )
             panels = [
                 '<svg xmlns="http://www.w3.org/2000/svg" width="1528" height="806" '
                 'viewBox="0 0 1528 806" font-family="Arial, sans-serif">',
                 f"<title>{title} · Equal 758 × 740 px viewports</title>",
                 '<rect width="1528" height="806" fill="#d9e3ec"/>',
-                panel(cell, old, before, 0, "Before"),
-                panel(cell, new, after, 770, "After"),
+                panel(cell, old, before, 0, f"Before · v{previous_version}"),
+                panel(cell, new, after, 770, "After · v5"),
                 "</svg>",
             ]
-            (DESTINATION / f"{slug}.svg").write_text(
+            (destination / f"{slug}.svg").write_text(
                 "\n".join(panels) + "\n", encoding="utf8", newline="\n"
             )
             if "-r" not in case and not index:
@@ -157,15 +190,28 @@ def main() -> None:
                 for view in after.details:
                     name = f"{case}-{view.name}.svg"
                     detail = preview_svg(cell, new, after, view, comparison=True)
-                    (DESTINATION / name).write_text(
+                    (destination / name).write_text(
                         detail.replace("><", ">\n<") + "\n", encoding="utf8", newline="\n"
                     )
                     gallery.extend([f"[Zoom into {view.name.removeprefix('block-')}]({name})", ""])
-    introduction = """# Schematic placement comparison
+    heading = (
+        "# Device labels before and after\n\n"
+        "The left panel uses the previous [review build](https://github.com/Phjrab/"
+        "cadence-mcp-bridge/commit/e21a37323eed27fd554dc1dd0346b270f0dd8784) (v4). "
+        "The right panel uses the new grouped labels (v5). "
+        "See also the [original spacing comparison](../README.md)."
+        if previous_version == 4
+        else "# Schematic placement comparison\n\n"
+        "Compare the original v3 geometry with the current v5 placement. "
+        "For the change from v4, see [name and W/L placement](labels/README.md)."
+    )
+    introduction = (
+        heading
+        + """
 
 Each panel uses a 758 × 740 pixel canvas. Open a comparison for full size.
 The two host sketches use identical outlines, glyphs, note strings and scaling
-rules. Only the placement profile changes from v3 to v4. Blue shading marks
+rules. Only the placement profile changes. Blue shading marks
 the measured grid bounds. The headers sit outside the canvas.
 
 Values read **before → after**. Pitch is the largest gap between adjacent
@@ -175,10 +221,16 @@ overview bounds including margins. Canvas uses the entire fixed viewport,
 including letterboxing. D–S measures the distance between MOS contacts.
 Only sheets containing these components appear in the table.
 
+The new W/L text uses the same height as a resistor or capacitor value.
+Each device name and its value share one clear rectangle beside, above
+or below the symbol. The first table reports the smallest W/L height
+in the overview. Smaller text can also be read in the block views.
+
 """
-    (DESTINATION / "README.md").write_text(
+    )
+    (destination / "README.md").write_text(
         introduction
-        + "\n".join(table + ["", *gallery])
+        + "\n".join(heights + ["", *table, "", *gallery])
         + "\nReproduce with `python scripts/compare-schematic-placement.py` from the checkout.\n",
         encoding="utf8",
         newline="\n",
@@ -186,4 +238,5 @@ Only sheets containing these components appear in the table.
 
 
 if __name__ == "__main__":
-    main()
+    compare(3, DESTINATION)
+    compare(4, DESTINATION / "labels")

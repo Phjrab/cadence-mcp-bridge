@@ -3,7 +3,7 @@
 <rect width="1528" height="806" fill="#d9e3ec"/>
 <g transform="translate(0,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before</text>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v3</text>
 <text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 3.24×   ·   Device area 0.62%</text>
 <svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-82 -49.1491 198 193.298">
 <title>GsSenseArrayQ1 · overview (host drawing preview)</title>
@@ -76,11 +76,11 @@
 </g>
 <g transform="translate(770,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After</text>
-<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.46×   ·   Device area 1.37%</text>
-<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-64.423 -28 119.846 117">
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.46×   ·   Device area 1.36%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-64.9351 -29 120.87 118">
 <title>GsSenseArrayQ1 · overview (host drawing preview)</title>
-<rect x="-64.42297297297299" y="-28.0" width="119.84594594594596" height="117.0" fill="white" />
+<rect x="-64.93513513513514" y="-29.0" width="120.87027027027027" height="118.0" fill="white" />
 <rect x="-17" y="-16" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
 <text x="0.0" y="16.5" font-size="2" text-anchor="middle" fill="#18334d" font-family="sans-serif">ARM_A</text>
 <rect x="-17" y="22" width="34" height="33" stroke="#31577a" fill="#edf3fa" stroke-width="0.35" />
@@ -108,8 +108,10 @@
 <line x1="16" y1="38" x2="21" y2="38" stroke="#125647" stroke-width="0.45" />
 <line x1="35" y1="6" x2="35" y2="11" stroke="#125647" stroke-width="0.45" />
 <line x1="-28" y1="0" x2="-21" y2="0" stroke="#125647" stroke-width="0.45" />
-<line x1="21" y1="0" x2="21" y2="-5" stroke="#125647" stroke-width="0.45" />
-<line x1="21" y1="-5" x2="35" y2="-5" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="0" x2="21" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="21" y1="-10" x2="34" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="34" y1="-5" x2="34" y2="-10" stroke="#125647" stroke-width="0.45" />
+<line x1="34" y1="-5" x2="35" y2="-5" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="59" x2="14" y2="59" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="21" x2="29" y2="21" stroke="#125647" stroke-width="0.45" />
 <line x1="14" y1="66" x2="14" y2="59" stroke="#125647" stroke-width="0.45" />
@@ -137,13 +139,13 @@
 <text x="-54" y="-3" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_hi</text>
 <text x="-54" y="35" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">drive_lo</text>
 <text x="17" y="81" font-size="3" font-family="sans-serif" fill="#18334d" textLength="14" lengthAdjust="spacingAndGlyphs">common</text>
-<text x="-6" y="-17" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_A</text>
-<text x="22" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">RDIFF</text>
-<text x="22" y="-2" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
-<text x="-17" y="21" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_B</text>
+<text x="-6" y="-18" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_A</text>
+<text x="-13" y="60" font-size="3" font-family="sans-serif" fill="#18334d" textLength="12" lengthAdjust="spacingAndGlyphs">ARM_B</text>
+<text x="23" y="-6" font-size="3" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">RDIFF</text>
+<text x="22" y="-3" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
 <text x="37" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="8" lengthAdjust="spacingAndGlyphs">Bridge</text>
-<text x="6" y="20" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">High_arm</text>
-<text x="-17" y="58" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Low_arm</text>
+<text x="-17" y="20" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">High_arm</text>
+<text x="6" y="58" font-size="2" font-family="sans-serif" fill="#945023" textLength="11" lengthAdjust="spacingAndGlyphs">Low_arm</text>
 </svg>
 </g>
 </svg>

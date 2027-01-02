@@ -3,7 +3,7 @@
 <rect width="1528" height="806" fill="#d9e3ec"/>
 <g transform="translate(0,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before</text>
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">Before · v3</text>
 <text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 3.10×   ·   Device area 3.63%</text>
 <svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-50 -78.3391 182 177.678">
 <title>GsCommonSourceA3 · overview (host drawing preview)</title>
@@ -88,11 +88,11 @@
 </g>
 <g transform="translate(770,0)">
 <rect width="758" height="66" fill="#102f47"/>
-<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After</text>
-<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.25×   ·   Device area 7.53%</text>
-<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-42 -40.7296 107 104.459">
+<text x="24" y="41" font-size="22" font-weight="bold" fill="#ffffff">After · v5</text>
+<text x="734" y="40" font-size="17" fill="#cee6f2" text-anchor="end">Pitch 1.25×   ·   Device area 7.23%</text>
+<svg y="66" overflow="hidden" xmlns="http://www.w3.org/2000/svg" width="758" height="740" viewBox="-42 -39.2296 107 104.459">
 <title>GsCommonSourceA3 · overview (host drawing preview)</title>
-<rect x="-42.0" y="-40.72955145118734" width="107.0" height="104.45910290237468" fill="white" />
+<rect x="-42.0" y="-39.22955145118734" width="107.0" height="104.45910290237468" fill="white" />
 <rect x="-11" y="12" width="20" height="11" fill="#eff6fc" stroke="#9ab7cb" stroke-width="0.15" stroke-dasharray="1 0.75" />
 <line x1="0" y1="14" x2="-2.0" y2="14" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="20" x2="-2.0" y2="20" stroke="#125647" stroke-width="0.45" />
@@ -119,7 +119,7 @@
 <line x1="0" y1="20" x2="0" y2="25" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="17" x2="10" y2="17" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="23" x2="25" y2="26" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="38" x2="11" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="41" x2="11" y2="34" stroke="#125647" stroke-width="0.45" />
 <line x1="-4" y1="17" x2="-13" y2="17" stroke="#125647" stroke-width="0.45" />
 <line x1="-27" y1="17" x2="-20" y2="17" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="14" x2="0" y2="10" stroke="#125647" stroke-width="0.45" />
@@ -128,21 +128,24 @@
 <line x1="49" y1="10" x2="42" y2="10" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="0" x2="0" y2="-3" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="-15" x2="0" y2="-8" stroke="#125647" stroke-width="0.45" />
-<line x1="0" y1="31" x2="0" y2="25" stroke="#125647" stroke-width="0.45" />
-<line x1="0" y1="31" x2="11" y2="31" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="34" x2="0" y2="25" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="34" x2="11" y2="34" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="25" x2="10" y2="25" stroke="#125647" stroke-width="0.45" />
 <line x1="10" y1="25" x2="10" y2="17" stroke="#125647" stroke-width="0.45" />
-<line x1="11" y1="31" x2="25" y2="31" stroke="#125647" stroke-width="0.45" />
-<line x1="25" y1="31" x2="25" y2="26" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="34" x2="25" y2="34" stroke="#125647" stroke-width="0.45" />
+<line x1="25" y1="34" x2="25" y2="26" stroke="#125647" stroke-width="0.45" />
 <line x1="-20" y1="17" x2="-13" y2="17" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="10" x2="0" y2="9" stroke="#125647" stroke-width="0.45" />
-<line x1="0" y1="10" x2="25" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="0" y1="9" x2="11" y2="9" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="9" x2="11" y2="7" stroke="#125647" stroke-width="0.45" />
+<line x1="11" y1="7" x2="25" y2="7" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="14" x2="25" y2="10" stroke="#125647" stroke-width="0.45" />
+<line x1="25" y1="10" x2="25" y2="7" stroke="#125647" stroke-width="0.45" />
 <line x1="25" y1="10" x2="42" y2="10" stroke="#125647" stroke-width="0.45" />
 <line x1="0" y1="-3" x2="0" y2="-8" stroke="#125647" stroke-width="0.45" />
 <circle cx="0" cy="25" r="0.7" fill="#125647" />
-<circle cx="0" cy="10" r="0.7" fill="#125647" />
-<circle cx="11" cy="31" r="0.7" fill="#125647" />
+<circle cx="0" cy="9" r="0.7" fill="#125647" />
+<circle cx="11" cy="34" r="0.7" fill="#125647" />
 <circle cx="25" cy="10" r="0.7" fill="#125647" />
 <circle cx="0" cy="-15" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>vdd</title>
@@ -153,20 +156,20 @@
 <circle cx="49" cy="10" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>drain</title>
 </circle>
-<circle cx="11" cy="38" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
+<circle cx="11" cy="41" r="0.8" fill="white" stroke="#31577a" stroke-width="0.4">
 <title>vss</title>
 </circle>
 <text x="3" y="-18" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vdd</text>
 <text x="-38" y="14" font-size="3" font-family="sans-serif" fill="#18334d" textLength="8" lengthAdjust="spacingAndGlyphs">gate</text>
 <text x="52" y="7" font-size="3" font-family="sans-serif" fill="#18334d" textLength="9" lengthAdjust="spacingAndGlyphs">drain</text>
-<text x="14" y="44" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
-<text x="12" y="2" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RLOAD</text>
-<text x="12" y="6" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
-<text x="-14" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MAMP</text>
-<text x="-14" y="25" font-size="1" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
-<text x="12" y="15" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">CLOAD</text>
-<text x="12" y="27" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">C=100 fF</text>
-<text x="-11" y="28" font-size="2" font-family="sans-serif" fill="#945023" textLength="5" lengthAdjust="spacingAndGlyphs">Gain</text>
+<text x="14" y="47" font-size="3" font-family="sans-serif" fill="#18334d" textLength="6" lengthAdjust="spacingAndGlyphs">vss</text>
+<text x="-12" y="28" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">MAMP</text>
+<text x="-22" y="31" font-size="2" font-family="sans-serif" fill="#18334d" textLength="21" lengthAdjust="spacingAndGlyphs">W/L 1.5u/250n m1 f1</text>
+<text x="12" y="11" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">CLOAD</text>
+<text x="13" y="14" font-size="2" font-family="sans-serif" fill="#18334d" textLength="10" lengthAdjust="spacingAndGlyphs">C=100 fF</text>
+<text x="-13" y="-6" font-size="3" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">RLOAD</text>
+<text x="-13" y="-3" font-size="2" font-family="sans-serif" fill="#18334d" textLength="11" lengthAdjust="spacingAndGlyphs">R=10 kohm</text>
+<text x="-11" y="11" font-size="2" font-family="sans-serif" fill="#945023" textLength="5" lengthAdjust="spacingAndGlyphs">Gain</text>
 <text x="8" y="-2" font-size="2" font-family="sans-serif" fill="#945023" textLength="6" lengthAdjust="spacingAndGlyphs">Load</text>
 </svg>
 </g>

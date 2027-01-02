@@ -454,8 +454,9 @@ def test_published_redraw_matches_source_terminals_values_and_v4(name: str) -> N
         for port in sheet.ports
     )
     if name != "inverter":
-        v4 = profile.model_copy(update={"schema_version": 4})
-        assert plan_documentation(sheet, v4) == drawing
+        for version in (4, 5):
+            updated = profile.model_copy(update={"schema_version": version})
+            assert plan_documentation(sheet, updated) == drawing
     assert prior == Circuit.model_validate_json(json.dumps(circuit))
     assert default == preview_svg(prior, profile, plan_readable(prior, profile), baseline.overview)
     disconnected = drawing.model_copy(update={"segments": drawing.segments[1:]})

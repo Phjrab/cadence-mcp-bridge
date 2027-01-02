@@ -10,6 +10,9 @@ and [verification limits](QUALIFICATION.md).
 * New automatic profiles use measured symbol and text widths, compact routing
   and local retries. Review reasons for pitch above two symbol widths and
   [same-size comparisons](../../examples/placement/README.md).
+* [Device names and values](../../examples/placement/labels/README.md)
+  stay together. W/L matches passive value height. Like devices on one
+  row share a consistent name position. Earlier profiles keep their geometry.
 * [#193](https://github.com/Phjrab/cadence-mcp-bridge/pull/193) adds
   [documentation figures](../../examples/documentation/README.md).
   Select `--preview-style documentation` for a static SVG, a drawing report

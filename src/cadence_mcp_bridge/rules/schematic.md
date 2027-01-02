@@ -17,7 +17,10 @@ Use the same circuit connections, device values, port directions and stimuli thr
   or routing obstruction and revise the plan. Only an explicit wiring_mode of
   label_only requests named stubs on the research writer. The generic writer
   requires routed geometry. Report the mode of every sheet.
-* On new v4 sheets, provide measured_text_widths when available. Inspect
+* On new v5 sheets, keep the device name and W/L or passive value together.
+  Use one value height and consistent name positions for like devices in a row.
+  Keep wires and other devices clear of the caption and its attachment.
+  Provide measured_text_widths when available. Inspect
   each cell's column_spacing in placement, including reasons for any pitch
   above two symbol widths. Review the overview and block SVGs on dense sheets.
   Keep older profiles intact.

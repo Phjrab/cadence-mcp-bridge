@@ -47,20 +47,24 @@ cadence-mcp-bridge schematic plan --case input.json --symbols frames.json --outp
 See [same-size synthetic comparisons](examples/placement/README.md) for the
 measured device sizes, frame coverage, before/after diagrams and block zooms.
 
-New automatic profiles use readability v4. Keep v1–v3 profiles for reproducible
-replay. When authoring a **new** v4 sheet, retain the stage slots, mirrors,
+New automatic profiles use readability v5. Keep v1–v4 profiles for reproducible
+replay. When authoring a **new** v5 sheet, retain the stage slots, mirrors,
 port anchors, terminal evidence and electrical definition. Review it under a
 new revision. No existing sheet is rewritten.
 
-* The planner starts at the symbol clearance and pin escapes, routes real
-  conductors and fits instance names, MOS dimensions, passive values and group
-  notes into the remaining space. It tries the side and then the area above or
-  below a symbol. A blocked pin or text collision widens a nearby gap by one
-  grid tick. Symmetric banks widen together. The planner retries at most 32
-  increments and removes spare ticks after routing. Each accepted pass repeats
-  the connectivity and overlap checks.
+* The planner starts at symbol clearance and pin escapes. It reserves one
+  rectangle for the instance name and value beside, above or below the
+  symbol. W/L uses the same text height as R and C values. Devices of the
+  same kind in a row share an attachment side and name alignment. Routing
+  keeps the rectangle and the strip to its owner clear. The independent
+  drawing check verifies the final wires, text and symbol bounds.
+* A blocked pin or text collision widens a nearby gap by one grid tick.
+  Symmetric banks widen together. Extra ticks cannot push a column beyond
+  two symbol widths. If no aligned caption fits, the planner reports the
+  obstruction. It retries at most 32 increments and removes spare ticks
+  after routing. See the [label comparisons](examples/placement/labels/README.md).
 * `measured_text_widths` on the MCP request supplies native font measurements
-  for new automatic profiles. A v4 profile stores these as `text_widths`.
+  for new automatic profiles. A v4 or v5 profile stores these as `text_widths`.
   Keys combine the text height in grid ticks, a colon and the exact string.
   For example, `{"3:MAMP": 13}` reserves a measured 13 ticks at height 3.
   Without a measurement the host uses proportional glyph advances and enforces
