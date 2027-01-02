@@ -11,6 +11,10 @@ Capture the actual R0 master bounds and terminal contact centers in drawing unit
 
 Run `python -m cadence_mcp_bridge.schematic_readability` with the definition, style profile, target cell, output definition, drawing JSON and optional preview directory. The synthetic inverter profile in `docs/examples/research/` illustrates the schema. Use measured geometry and functional groups for the actual revision. Inspect the overview, stage details, wire islands, junctions, nonconnecting crosses and reserved label bounds. Adjust the presentation profile when these conflict.
 
+For documentation, give each figure one claim and a one- or two-sentence caption. Start with the block diagram, then use one sheet per amplifier. Give each current branch a column, align like roles by row, center the tail below the input pair and face mirror gates across a single horizontal wire. Leave 15 drawing units between label bounds and detours.
+
+Use the [documentation preview](../../../docs/SCHEMATIC_READABILITY.md#documentation-preview) for a redraw. Keep its definition digest and list unresolved connections. State body ties once in the caption. Separate numbers and units with one space and keep exact values in the source table. Reserve one accent for input and bias tags, compensation passives and devices changed against a reference. In Virtuoso keep measured pin orientations, all four MOS connections, native value text and required conductor trees.
+
 Send a reviewed fresh-revision operation through the existing registered generation path. Compare terminal connectivity, effective netlist and device properties with the reference after save and independent reopen. Keep the resulting OA revision and native receipts. Record headless wire checks, host preview and actual visible-session review separately. The viewport scale applies to the presentation. MOS dimensions remain electrical inputs.
 
 Measure the active drawing canvas and fit the verified terminal spans to its actual dimensions. Align matched branches and confirm symbols and labels in an independently opened native view.

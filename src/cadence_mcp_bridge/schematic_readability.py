@@ -611,6 +611,174 @@ def _cached_plan(cell_json: str, profile_json: str) -> Drawing:
     return result
 
 
+def _route_leads(
+    leads: dict[str, list[tuple[XY, XY]]],
+    obstacles: list[Box],
+    pad: int,
+    label_nets: tuple[str, ...],
+    compact: bool,
+    rail_ports: dict[str, tuple[str, XY]],
+    rail_sources: dict[tuple[str, str], list[XY]],
+    local_ties: dict[str, list[tuple[XY, XY]]],
+    buses: dict[str, tuple[XY, XY]] | None = None,
+    *,
+    packing: Packing | None = None,
+) -> tuple[list[Segment], list[XY], list[XY]]:
+    """Route terminal escapes around symbol and text bounds on either host plan."""
+    ends = [(n, p, q) for n, rows in leads.items() for p, q in rows]
+    segments = [Segment(net=n, start=p, stop=q) for n, p, q in ends]
+    buses = buses or {}
+    boxes = obstacles + [_segment_box(p, q) for _, p, q in ends]
+    tracks_x: set[int] = set()
+    tracks_y: set[int] = set()
+    # Compress all geometry and neighboring clearance tracks; no iteration per physical tick.
+    for box in boxes + [_segment_box(p, q) for p, q in buses.values()]:
+        for v in (box[0], box[2]):
+            tracks_x.update((v - pad, v - 1, v, v + 1, v + pad))
+        for v in (box[1], box[3]):
+            tracks_y.update((v - pad, v - 1, v, v + 1, v + pad))
+    if packing is not None:
+        # Each one-tick expansion must add usable routing capacity, including
+        # inside a gap whose edge coordinates have already been compressed.
+        for key, count in packing.extra.items():
+            center = packing.cuts[key]
+            tracks = tracks_x if key[0] == 0 else tracks_y
+            tracks.update(range(center - count // 2, center + (count + 1) // 2))
+    xs = sorted(tracks_x)
+    ys = sorted(tracks_y)
+    if len(xs) * len(ys) > 500_000:
+        raise ValueError("schematic routing grid exceeds bounded search")
+    ix = {v: i for i, v in enumerate(xs)}
+    iy = {v: i for i, v in enumerate(ys)}
+
+    def idx(p: XY) -> XY:
+        return ix[p[0]], iy[p[1]]
+
+    def point(p: XY) -> XY:
+        return xs[p[0]], ys[p[1]]
+
+    blocked: set[XY] = set()
+    for a, b, c, d in boxes:
+        for i in range(ix[a], ix[c] + 1):
+            for j in range(iy[b], iy[d] + 1):
+                blocked.add((i, j))
+    used: dict[XY, dict[str, set[XY]]] = {}
+
+    def add(net: str, p: XY, q: XY) -> None:
+        used.setdefault(p, {}).setdefault(net, set()).add(q)
+        used.setdefault(q, {}).setdefault(net, set()).add(p)
+
+    for net, rows in sorted(
+        leads.items(),
+        key=lambda kv: (kv[0] not in buses, kv[0] not in rail_ports, len(kv[1]), kv[0]),
+    ):
+        if net in label_nets or (len(rows) < 2 and net not in buses):
+            continue
+        tips = [idx(q) for _, q in rows]
+        rail = rail_ports.get(net)
+        source_tips = sorted(rail_sources[net, rail[0]]) if rail else []
+        if net in buses:
+            left, right = (idx(p) for p in buses[net])
+            chain = [(col, left[1]) for col in range(left[0], right[0] + 1)]
+            tree = set(chain)
+            if tree & blocked:
+                raise ValueError("documentation rail intersects reserved geometry")
+            for first, second in zip(chain, chain[1:], strict=False):
+                add(net, first, second)
+        elif rail and len(source_tips) > 1 and source_tips[0][0] != source_tips[-1][0]:
+            # Connect both ends of a continuous power rail to real device terminals.
+            # The centered port may form a true junction in the middle of the rail.
+            mid = idx(rail[1])
+            left_tip, right_tip = idx(source_tips[0]), idx(source_tips[-1])
+            chain = [(col, mid[1]) for col in range(left_tip[0], right_tip[0] + 1)]
+            tree = set(chain)
+            if (tree - {mid}) & blocked:
+                raise ValueError("power rail intersects reserved geometry")
+            for first, second in zip(chain, chain[1:], strict=False):
+                add(net, first, second)
+            for tip, endpoint in ((left_tip, chain[0]), (right_tip, chain[-1])):
+                path = _route(tip, {endpoint}, xs, ys, (blocked | tree) - {endpoint}, used, net)
+                for first, second in zip(path, path[1:], strict=False):
+                    add(net, first, second)
+                tree.update(path)
+            tips = [tip for tip in tips if tip not in tree]
+        else:
+            tree = {tips.pop(0)}
+        lead_ends = {idx(q) for _, q in rows}
+        while tips:
+            # An existing pin lead contributes one incident edge even before schCreateWire.
+            # Attach new branches at available T vertices. Cadence flags a four-arm solder dot.
+            targets = (
+                {p for p in tree if len(used.get(p, {}).get(net, set())) + int(p in lead_ends) < 3}
+                if compact
+                else tree
+            )
+            if not targets:
+                raise ValueError(f"no free branch vertex on {net}")
+            start = min(tips, key=lambda tip: min(_length(point(tip), point(p)) for p in targets))
+            pairs = [
+                (idx(body), idx(source))
+                for body, source in local_ties[net]
+                if idx(body) in tips and idx(source) in targets
+            ]
+            path = []
+            for body, source in pairs:
+                # A local body tie shares its own source contact. Keep it local only if an
+                # obstacle-safe shortest path exists; otherwise use the normal rail router.
+                try:
+                    direct = _route(body, {source}, xs, ys, (blocked | tree) - {source}, used, net)
+                except ValueError:
+                    continue
+                if sum(
+                    _length(point(a), point(b)) for a, b in zip(direct, direct[1:], strict=False)
+                ) == _length(point(body), point(source)):
+                    start, path = body, direct
+                    break
+            if not path:
+                path = _route(
+                    start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net
+                )
+            tips.remove(start)
+            for first, second in zip(path, path[1:], strict=False):
+                add(net, first, second)
+            # Crossing interiors may not become a shared junction.
+            tree.update(p for p in path if len(used.get(p, {})) <= 1)
+    crossings = []
+    for p, nets in used.items():
+        if len(nets) > 1:
+            crossings.append(point(p))
+    # Merge straight tracks, splitting only at an actual same-net branch or terminal.
+    for net, rows in leads.items():
+        net_tips = {idx(q) for _, q in rows}
+
+        def stop_vertex(p: XY, net: str = net, terminals: set[XY] = net_tips) -> bool:
+            adj = used[p][net]
+            return (
+                p in terminals
+                or len(adj) != 2
+                or len({v[0] for v in adj}) == 2
+                and len({v[1] for v in adj}) == 2
+            )
+
+        for p in sorted(used):
+            if net not in used[p] or not stop_vertex(p):
+                continue
+            for q in sorted(used[p][net]):
+                prev = p
+                while not stop_vertex(q):
+                    (nxt,) = used[q][net] - {prev}
+                    prev, q = q, nxt
+                if p < q:
+                    segments.append(Segment(net=net, start=point(p), stop=point(q)))
+    # Include pin leads in junction degree, even when a tree branches at a lead end.
+    incidence: dict[tuple[str, XY], int] = defaultdict(int)
+    for seg in segments:
+        for at in (seg.start, seg.stop):
+            incidence[seg.net, at] += 1
+    junctions = sorted({at for (_, at), degree in incidence.items() if degree > 2})
+    return segments, crossings, junctions
+
+
 def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawing:
     from cadence_mcp_bridge.schematic_placement import Congestion, block_views, place_notes, width
 
@@ -811,7 +979,6 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
         if any(_overlap(_segment_box(p, q), _segment_box(r, s)) for _, r, s in ends[i + 1 :]):
             raise Congestion(f"overlapping pin escape for {n}", q)
     labels = []
-    segments = [Segment(net=n, start=p, stop=q) for n, p, q in ends]
     occupied_text: list[Box] = []
     for net in sorted(leads):
         # Each connected tree needs a name, including internal nets without schematic ports.
@@ -854,138 +1021,17 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                 raise Congestion(f"no clear text anchor for {net}", end)
             if alternate_anchors:
                 break
-    tracks_x: set[int] = set()
-    tracks_y: set[int] = set()
-    # Compress all geometry and neighboring clearance tracks; no iteration per physical tick.
-    for box in obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends]:
-        for v in (box[0], box[2]):
-            tracks_x.update((v - pad, v - 1, v, v + 1, v + pad))
-        for v in (box[1], box[3]):
-            tracks_y.update((v - pad, v - 1, v, v + 1, v + pad))
-    if packing is not None:
-        # Each one-tick expansion must add usable routing capacity, including
-        # inside a gap whose edge coordinates have already been compressed.
-        for key, count in packing.extra.items():
-            center = packing.cuts[key]
-            tracks = tracks_x if key[0] == 0 else tracks_y
-            tracks.update(range(center - count // 2, center + (count + 1) // 2))
-    xs = sorted(tracks_x)
-    ys = sorted(tracks_y)
-    if len(xs) * len(ys) > 500_000:
-        raise ValueError("schematic routing grid exceeds bounded search")
-    ix = {v: i for i, v in enumerate(xs)}
-    iy = {v: i for i, v in enumerate(ys)}
-
-    def idx(p: XY) -> XY:
-        return ix[p[0]], iy[p[1]]
-
-    def point(p: XY) -> XY:
-        return xs[p[0]], ys[p[1]]
-
-    blocked: set[XY] = set()
-    for a, b, c, d in obstacles + occupied_text + [_segment_box(p, q) for _, p, q in ends]:
-        for i in range(ix[a], ix[c] + 1):
-            for j in range(iy[b], iy[d] + 1):
-                blocked.add((i, j))
-    used: dict[XY, dict[str, set[XY]]] = {}
-
-    def add(net: str, p: XY, q: XY) -> None:
-        used.setdefault(p, {}).setdefault(net, set()).add(q)
-        used.setdefault(q, {}).setdefault(net, set()).add(p)
-
-    for net, rows in sorted(
-        leads.items(), key=lambda kv: (kv[0] not in rail_ports, len(kv[1]), kv[0])
-    ):
-        if net in profile.label_nets or len(rows) < 2:
-            continue
-        tips = [idx(q) for _, q in rows]
-        rail = rail_ports.get(net)
-        source_tips = sorted(rail_sources[net, rail[0]]) if rail else []
-        if rail and len(source_tips) > 1 and source_tips[0][0] != source_tips[-1][0]:
-            # Connect both ends of a continuous power rail to real device terminals.
-            # The centered port may form a true junction in the middle of the rail.
-            mid = idx(rail[1])
-            left_tip, right_tip = idx(source_tips[0]), idx(source_tips[-1])
-            chain = [(col, mid[1]) for col in range(left_tip[0], right_tip[0] + 1)]
-            tree = set(chain)
-            if (tree - {mid}) & blocked:
-                raise ValueError("power rail intersects reserved geometry")
-            for first, second in zip(chain, chain[1:], strict=False):
-                add(net, first, second)
-            for tip, endpoint in ((left_tip, chain[0]), (right_tip, chain[-1])):
-                path = _route(tip, {endpoint}, xs, ys, (blocked | tree) - {endpoint}, used, net)
-                for first, second in zip(path, path[1:], strict=False):
-                    add(net, first, second)
-                tree.update(path)
-            tips = [tip for tip in tips if tip not in tree]
-        else:
-            tree = {tips.pop(0)}
-        lead_ends = {idx(q) for _, q in rows}
-        while tips:
-            # An existing pin lead contributes one incident edge even before schCreateWire.
-            # Attach new branches at available T vertices. Cadence flags a four-arm solder dot.
-            targets = (
-                {p for p in tree if len(used.get(p, {}).get(net, set())) + int(p in lead_ends) < 3}
-                if compact
-                else tree
-            )
-            if not targets:
-                raise ValueError(f"no free branch vertex on {net}")
-            start = min(tips, key=lambda tip: min(_length(point(tip), point(p)) for p in targets))
-            pairs = [
-                (idx(body), idx(source))
-                for body, source in local_ties[net]
-                if idx(body) in tips and idx(source) in targets
-            ]
-            path = []
-            for body, source in pairs:
-                # A local body tie shares its own source contact. Keep it local only if an
-                # obstacle-safe shortest path exists; otherwise use the normal rail router.
-                try:
-                    direct = _route(body, {source}, xs, ys, (blocked | tree) - {source}, used, net)
-                except ValueError:
-                    continue
-                if sum(
-                    _length(point(a), point(b)) for a, b in zip(direct, direct[1:], strict=False)
-                ) == _length(point(body), point(source)):
-                    start, path = body, direct
-                    break
-            if not path:
-                path = _route(
-                    start, targets, xs, ys, (blocked | (tree - targets)) - targets, used, net
-                )
-            tips.remove(start)
-            for first, second in zip(path, path[1:], strict=False):
-                add(net, first, second)
-            # Crossing interiors may not become a shared junction.
-            tree.update(p for p in path if len(used.get(p, {})) <= 1)
-    crossings = []
-    for p, nets in used.items():
-        if len(nets) > 1:
-            crossings.append(point(p))
-    # Merge straight tracks, splitting only at an actual same-net branch or terminal.
-    for net, rows in leads.items():
-        net_tips = {idx(q) for _, q in rows}
-
-        def stop_vertex(p: XY, net: str = net, terminals: set[XY] = net_tips) -> bool:
-            adj = used[p][net]
-            return (
-                p in terminals
-                or len(adj) != 2
-                or len({v[0] for v in adj}) == 2
-                and len({v[1] for v in adj}) == 2
-            )
-
-        for p in sorted(used):
-            if net not in used[p] or not stop_vertex(p):
-                continue
-            for q in sorted(used[p][net]):
-                prev = p
-                while not stop_vertex(q):
-                    (nxt,) = used[q][net] - {prev}
-                    prev, q = q, nxt
-                if p < q:
-                    segments.append(Segment(net=net, start=point(p), stop=point(q)))
+    segments, crossings, junctions = _route_leads(
+        leads,
+        obstacles + occupied_text,
+        pad,
+        profile.label_nets,
+        compact,
+        rail_ports,
+        rail_sources,
+        local_ties,
+        packing=packing,
+    )
     if packing is not None:
         placed_notes = place_notes(
             cell,
@@ -1053,12 +1099,6 @@ def _draw(cell: Circuit, profile: Readability, packing: Packing | None) -> Drawi
                                 item_name, _expanded(instance_boxes[item_name], 3 * pad), st
                             )
                         )
-    # Include pin leads in junction degree, even when a tree branches at a lead end.
-    incidence: dict[tuple[str, XY], int] = defaultdict(int)
-    for seg in segments:
-        for at in (seg.start, seg.stop):
-            incidence[seg.net, at] += 1
-    junctions = sorted({at for (_, at), degree in incidence.items() if degree > 2})
     result = Drawing(
         semantic_sha256=_electrical(cell),
         origins=origins,
@@ -1241,10 +1281,14 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("circuit", type=Path)
-    parser.add_argument("profile", type=Path)
+    parser.add_argument("profile", type=Path, nargs="?")
     parser.add_argument("--cell", help="cell name within a complete research definition")
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--drawing", required=True, type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--drawing", type=Path)
+    parser.add_argument(
+        "--preview-style", "--style", choices=("geometry", "documentation"), default="geometry"
+    )
+    parser.add_argument("--reference", type=Path, help="reference definition for a redraw")
     parser.add_argument(
         "--preview-dir",
         type=Path,
@@ -1252,6 +1296,29 @@ def main() -> None:
     )
     args = parser.parse_args()
     raw = args.circuit.read_bytes()
+    documentation = args.preview_style == "documentation"
+    if args.reference and not documentation:
+        parser.error("--reference requires --preview-style documentation")
+
+    def redraw() -> dict[str, object]:
+        from cadence_mcp_bridge.schematic_readability_preview import write_documentation
+
+        return write_documentation(
+            args.preview_dir,
+            raw,
+            args.cell,
+            Readability.model_validate_json(args.profile.read_bytes()) if args.profile else None,
+            args.reference.read_bytes() if args.reference else None,
+        )
+
+    if documentation:
+        if not args.preview_dir:
+            parser.error("documentation requires --preview-dir")
+        if not args.output and not args.drawing:
+            print(json.dumps(redraw()))
+            return
+    if not (args.profile and args.output and args.drawing):
+        parser.error("native plans require a profile, --output and --drawing")
     definition = ResearchCircuit.model_validate_json(raw) if args.cell else None
     if definition:
         by_name = {c.name: c for c in definition.circuits}
@@ -1280,22 +1347,24 @@ def main() -> None:
     for path, data in zip(outputs, (result, drawing), strict=True):
         with path.open("x", encoding="utf-8") as out:
             out.write(data.model_dump_json(indent=2) + "\n")
-    if args.preview_dir:
+    summary: dict[str, object] = {
+        "semantic_sha256": drawing.semantic_sha256,
+        "display_sha256": canonical_digest(drawing),
+        "segments": len(drawing.segments),
+        "crossings": len(drawing.crossings),
+        "details": len(drawing.details),
+    }
+    if documentation:
+        summary["documentation"] = redraw()
+    elif args.preview_dir:
         from cadence_mcp_bridge.schematic_readability_preview import write_previews
 
         write_previews(args.preview_dir, styled, profile, drawing)
-    print(
-        json.dumps(
-            {
-                "semantic_sha256": drawing.semantic_sha256,
-                "display_sha256": canonical_digest(drawing),
-                "segments": len(drawing.segments),
-                "crossings": len(drawing.crossings),
-                "details": len(drawing.details),
-            }
-        )
-    )
+    print(json.dumps(summary))
 
 
 if __name__ == "__main__":
-    main()
+    # Use a single set of model classes for imported planners and the module CLI.
+    from cadence_mcp_bridge.schematic_readability import main as run
+
+    run()

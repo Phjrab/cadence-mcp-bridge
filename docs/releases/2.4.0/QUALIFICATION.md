@@ -1,21 +1,52 @@
-# 2.4.0 candidate verification scope
+# 2.4.0 candidate qualification
 
-Testing used synthetic inputs and isolated host installations. The installed
-stdio server listed 93 default tools and returned all three rule documents.
-The resource text matched the packaged files. The distribution audit checked
-the wheel and source archive.
+This candidate is unreleased. The host evidence uses public synthetic inputs
+and isolated installations. Use the commit identifier on the
+[review](https://github.com/Phjrab/cadence-mcp-bridge/pull/218) to match
+the build to its CI run. Repeat affected checks after any code change.
 
-The [transition verifier](../../../scripts/verify-version-transition.py)
-used the published 2.3.0 wheel and runtime lock. Upgrade, rollback and
-restoration preserved settings, synthetic journals, operation identities
-and duplicate-claim rejection. Six default layout tools and four conditional
-tools gained guidance. Three conditional tools share the extended readability
-schema. The schematic planner reports spacing and dense-sheet previews.
-See the [synthetic placement comparisons](../../examples/placement/README.md).
+## Passed
 
-Synthetic tests inspect generated wire and reopen instructions. They do
-not establish a native save or visibility in a particular Virtuoso session.
-VM verification, physical sign-off, client qualification and release approval
-are outside these host results. Topology matches are candidates. Power
-metrics describe geometry and estimated segment resistance. Current capacity
-remains unverified.
+* The [placement comparison](../../examples/placement/README.md) covers
+  15 sheets from seven examples. All stayed within two symbol widths.
+  Eight sheets include MOS, resistor or capacitor frames. The maximum
+  observed ratio was 1.46. An intentionally oversized clearance returned
+  an explanation. Mirroring, overlap checks, connectivity and the synthetic
+  netlist comparison passed.
+* Historical definitions, drawing data, native instructions and 55 geometry
+  SVGs matched the pre-placement build. The documentation integration also
+  preserved all 55 v4 geometry previews and the corresponding native plans.
+* [Documentation figures](../../examples/documentation/README.md) from
+  [#193](https://github.com/Phjrab/cadence-mcp-bridge/pull/193) were rendered
+  and inspected for four examples. All 11 devices, 38 terminal assignments
+  including bodies and 18 ports were accounted for. Geometry and direction
+  checks covered text bounds, wire clearance, junctions, source arrows,
+  mirror gates and exact component values. No unresolved links appeared.
+* Clean host installation and stdio discovery returned 93 default tools
+  and three rule resources matching the packaged files. The distribution
+  audit checked both the wheel and source archive.
+* The [transition verifier](../../../scripts/verify-version-transition.py)
+  used the published 2.3.0 wheel and matching lock. Isolated upgrade,
+  rollback and restoration preserved settings, synthetic journals, replay
+  identities and duplicate-claim rejection. It pins the three conditional
+  tool declarations that share the readability schema.
+
+## Failed
+
+No outstanding failures in the completed host checks.
+
+## Unverified
+
+* Native connection and rule discovery with a separate candidate installation.
+* Default routing, save, independent reopen, spacing, screen capture and
+  netlist comparison on a new library and a fresh generic schematic.
+* Agreement of the documentation figure with the saved native circuit,
+  including devices, values and connections.
+* Visibility in the ordinary Library Manager. A change to the user's
+  `cds.lib` requires prior approval.
+* A native DC run, missing-constraint warnings on an analog layout and a
+  separate corrected copy with zero DRC violations and matching LVS.
+* Native rail geometry, shared sections and resistance estimates where
+  sheet data exists. Current capacity remains unverified.
+* Return to the existing 2.3.0 environment and retrieval of prior work.
+  The isolated synthetic transition cannot establish this result.

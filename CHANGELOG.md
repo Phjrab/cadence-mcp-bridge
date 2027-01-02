@@ -4,6 +4,13 @@
 
 - Route new schematic sheets from measured symbols by default. Research
   generation requires an explicit label-only choice for stubs.
+- Pack new [schematic plans](docs/examples/placement/README.md) around measured
+  bodies, visible notes and routed tracks. Report excessive pitch and supply
+  block views on dense sheets.
+- Add opt-in [documentation SVGs](docs/examples/documentation/README.md)
+  from [#193](https://github.com/Phjrab/cadence-mcp-bridge/pull/193).
+  Geometry remains the default. Keep exact values and unresolved links with
+  the figure, separate from saved views and netlists.
 - Review analog matching candidates, missing constraints, intentional
   omissions and supply and ground geometry in personal drawing previews
   and results. Report ordinary Virtuoso library visibility separately.
